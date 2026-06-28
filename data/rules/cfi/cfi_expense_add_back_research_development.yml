@@ -1,0 +1,21 @@
+id: cfi.expense.add_back.r_and_d
+version: "1.0.0"
+name: R&D capitalisation vs expense flag
+ifrs_ref: IAS 38
+cfi_ref: CFI-EBITDA-1.5
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [ResearchExpense, DevelopmentExpense, RDExpense]
+    - op: equals
+      left: { op: line_item.extra, key: capitalised }
+      right: false
+action:
+  type: adjustment
+  target_line_item: self
+  delta: { op: negate, value: { op: line_item.value } }
+  impact_estimate: { op: abs, value: { op: line_item.value } }
+  confidence_weight: 0.6
+rationale: "R&D expensed in period; add back to view normalised EBITDA per peer cap-treatment (IAS 38)."
+source: cfi-base

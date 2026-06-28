@@ -1,0 +1,21 @@
+id: cfi.working_capital.dso_deterioration
+version: "1.0.0"
+name: DSO sharp deterioration
+ifrs_ref: IFRS 15
+cfi_ref: CFI-WC-3.1
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [TradeReceivables, AccountsReceivable]
+    - op: ratio_gt
+      numerator: { op: line_item.value }
+      denominator: { op: relative.value, canonical: Revenue }
+      threshold: 0.25
+action:
+  type: flag
+  category: dso_deterioration
+  materiality: high
+  confidence_weight: 0.75
+  recommended_verification: "Compute 3-year DSO trend; check for revenue pull-forward or uncollected receivables (IFRS 15)."
+source: cfi-base

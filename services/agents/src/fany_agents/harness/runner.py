@@ -1,0 +1,187 @@
+"""Harness runner: starts a pipeline run and drives it to completion (AGENTS_05).
+
+``POST /agents/run?deal_id=...`` starts a pipeline here; ``GET /agents/runs/{id}``
+returns state from :class:`RunStore`. The runner wires the deer-flow harness
+(loop skeleton), the LangGraph router (the graph), the state store, and the
+specialist registry together, then invokes the router.
+
+State is resumable: a killed run resumes from the last LangGraph checkpoint.
+The runner re-uses the existing ``RunState`` envelope (idempotent: a resumed
+run does not re-dispatch specialists that already produced an AgentResult, so
+no duplicate adjustments/flags in the final output).
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+
+from fany_agents.harness.audit import AuditBus, NullAuditBus
+from fany_agents.harness.checkpointer import build_checkpointer
+from fany_agents.harness.deerflow import DeerFlowHarness
+from fany_agents.harness.state import RunState, RunStore, get_run_store
+from fany_agents.router import InMemorySpecialistRegistry, RouterGraph
+
+log = logging.getLogger("fany_agents.runner")
+
+
+class AgentsRunner:
+    """Orchestrates router dispatch + state transitions + audit emission.
+
+    The single entry point for the HTTP API. Keeping one runner means there
+    is one place that emits state-transition audit events and one place that
+    owns the resumability contract.
+    """
+
+    def __init__(
+        self,
+        *,
+        registry: InMemorySpecialistRegistry | None = None,
+        run_store: RunStore | None = None,
+        audit_bus: AuditBus | None = None,
+        checkpointer: Any | None = None,
+        rules_runner: Any | None = None,
+        graph_client: Any | None = None,
+    ) -> None:
+        self.registry = registry or InMemorySpecialistRegistry()
+        self.run_store = run_store or get_run_store()
+        self.audit_bus: AuditBus = audit_bus or NullAuditBus()
+        self.checkpointer = checkpointer
+        self.rules_runner = rules_runner
+        self.graph_client = graph_client
+
+    # ----------------------------------------------------------- public
+    def start_run(
+        self,
+        deal_id: str,
+        *,
+        graph_slice: dict[str, Any] | None = None,
+        rule_adjustments: list[dict[str, Any]] | None = None,
+        rule_flags: list[dict[str, Any]] | None = None,
+        run_id: str | None = None,
+    ) -> RunState:
+        """Start (or resume) a run for ``deal_id``; drive it to completion."""
+        from fany_config import new_id
+
+        run_id = run_id or str(new_id())
+        state = self.run_store.create(run_id, deal_id)
+        state.record_transition("run.started", deal_id=deal_id)
+        self.audit_bus.publish({"event": "run.started", "run_id": run_id, "deal_id": deal_id})
+
+        # Resolve inputs: graph slice from the graph service, rule outputs from
+        # the rules service, unless the caller supplied them (tests/fixtures).
+        graph_slice = graph_slice if graph_slice is not None else self._load_graph_slice(deal_id)
+        rule_outputs = self._load_rule_outputs(deal_id, graph_slice)
+        rule_adjustments = rule_adjustments if rule_adjustments is not None else rule_outputs[0]
+        rule_flags = rule_flags if rule_flags is not None else rule_outputs[1]
+
+        state.graph_slice = graph_slice
+        state.rule_adjustments = rule_adjustments
+        state.rule_flags = rule_flags
+        state.status = "dispatching"
+        self.run_store.update(
+            run_id,
+            graph_slice=graph_slice,
+            rule_adjustments=rule_adjustments,
+            rule_flags=rule_flags,
+            status="dispatching",
+        )
+
+        try:
+            final_state = self._run_router(state)
+            adjusted = final_state.get("adjusted_financials") or {}
+            confidence = float(final_state.get("confidence", 0.0))
+            status = str(final_state.get("status", "completed"))
+            state.adjusted_financials = adjusted
+            state.confidence = confidence
+            state.dispatched = list(final_state.get("dispatched", []))
+            state.failed_agents = list(final_state.get("failed_agents", []))
+            self.run_store.update(
+                run_id,
+                adjusted_financials=adjusted,
+                confidence=confidence,
+                dispatched=state.dispatched,
+                failed_agents=state.failed_agents,
+            )
+            finished = self.run_store.finish(run_id, status)
+            state.record_transition("run.finished", status=status, confidence=confidence)
+            self.audit_bus.publish(
+                {
+                    "event": "run.finished",
+                    "run_id": run_id,
+                    "deal_id": deal_id,
+                    "status": status,
+                    "confidence": confidence,
+                }
+            )
+            state.status = status
+            if finished is not None:
+                state.finished_at = finished.finished_at
+        except Exception as exc:  # noqa: BLE001 - record + mark interrupted
+            log.exception("run %s failed", run_id)
+            self.run_store.finish(run_id, "interrupted")
+            state.record_transition("run.interrupted", error=str(exc))
+            self.audit_bus.publish(
+                {
+                    "event": "run.interrupted",
+                    "run_id": run_id,
+                    "deal_id": deal_id,
+                    "error": str(exc),
+                }
+            )
+            state.status = "interrupted"
+            raise
+        return state
+
+    def get_run(self, run_id: str) -> RunState | None:
+        return self.run_store.get(run_id)
+
+    # ----------------------------------------------------------- internals
+    def _run_router(self, state: RunState) -> dict[str, Any]:
+        checkpointer = self.checkpointer
+        if checkpointer is None:
+            checkpointer = build_checkpointer()
+        harness = DeerFlowHarness(router=None, state_store=self.run_store, audit_bus=self.audit_bus)
+        router = RouterGraph(
+            registry=self.registry,
+            harness=harness,
+            checkpointer=checkpointer,
+        )
+        final = router.run(
+            deal_id=state.deal_id,
+            run_id=state.run_id,
+            graph_slice=state.graph_slice,
+            rule_adjustments=state.rule_adjustments,
+            rule_flags=state.rule_flags,
+        )
+        result: dict[str, Any] = {str(k): v for k, v in final.items()}
+        return result
+
+    def _load_graph_slice(self, deal_id: str) -> dict[str, Any]:
+        """Fetch the deal's graph slice from the graph service (AGENTS_02).
+
+        In hermetic tests the caller injects ``graph_slice`` directly; this
+        path runs only against a live graph service.
+        """
+        if self.graph_client is None:
+            return {"nodes": [], "edges": []}
+        slice_result: dict[str, Any] = self.graph_client.query(deal_id=deal_id, depth=3, limit=500)
+        return slice_result
+
+    def _load_rule_outputs(
+        self, deal_id: str, graph_slice: dict[str, Any]
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        """Evaluate the active rules release against the graph slice.
+
+        Delegates to the rules runner (AGENTS_04). In hermetic tests the
+        caller injects rule outputs directly.
+        """
+        if self.rules_runner is None:
+            return [], []
+        result = self.rules_runner.run(deal_id, graph_slice)
+        adjustments = [a.model_dump(mode="json") for a in result.adjustments]
+        flags = [f.model_dump(mode="json") for f in result.flags]
+        return adjustments, flags
+
+
+__all__ = ["AgentsRunner"]

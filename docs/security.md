@@ -1,0 +1,55 @@
+# Fany — Security & Secrets Management
+
+## v1 (development)
+
+- `.env` file at repo root, never committed. `infra/.env.example` documents every
+  var consumed by any service or shared package.
+- All secrets flow through env vars; no hardcoded values anywhere in the repo.
+- MinIO local encryption keys: `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD`.
+- Client-side document encryption before blob upload uses
+  `DOCUMENT_ENCRYPTION_KEY`.
+- `fany_config.SecretProvider` protocol is the cloud-agnostic abstraction;
+  `EnvSecretProvider` is the dev fallback.
+
+## Production (documented, not implemented in v1)
+
+Use AWS Secrets Manager, HashiCorp Vault, or an equivalent KMS. Implement a
+`SecretProvider` that reads from the chosen backend; shared packages contain
+no AWS-specific SDKs, so cloud migrations are configuration-only.
+
+### Secret rotation procedures
+
+| Key | Rotation impact | Procedure |
+|-----|-----------------|-----------|
+| `LLM_*_API_KEY` | Low — just update env | Rotate on provider dashboard, update env, restart services. No data migration. |
+| `DOCUMENT_ENCRYPTION_KEY` | High — requires re-encrypt | Generate new key; decrypt old blobs with old key; re-encrypt with new key; atomic switch (dual-write window recommended). Document the cutover timestamp in the audit trail. |
+| `MINIO_ROOT_*` | Medium — storage access | Rotate via MinIO console; update env; restart services. Audit existing buckets for unexpected access. |
+| `POSTGRES_*` | Medium — DB access | Rotate via DB admin (`ALTER ROLE`); update env; restart services that hold a connection pool. |
+| `OTEL_*` / observability tokens | Low | Update env, restart. |
+
+### Key per-client isolation (future)
+
+v1 uses a single encryption key across all tenants. Production should move to
+per-client data-encryption keys (DEKs) wrapped by a master key (KMS), so that
+key rotation for one client never requires touching another client's blobs.
+The `SecretProvider` protocol is the extension point.
+
+### Minimum rotation cadence recommendations
+
+- `LLM_*_API_KEY`: every 90 days, or immediately on personnel turnover.
+- `DOCUMENT_ENCRYPTION_KEY`: every 12 months, or on suspected compromise.
+- `MINIO_ROOT_*`: every 90 days.
+- `POSTGRES_*`: every 90 days.
+
+## Inter-service trust model (v1)
+
+All services share the Docker Compose `fany.internal` bridge network. There is
+no per-request auth or mTLS between services at this stage. When migrating to
+cloud, add network policies / mTLS without changing business logic.
+
+## Anonymisation
+
+Microsoft Presidio runs at ingestion (AGENTS_01) and before any external LLM
+call (AGENTS_08). In dev and unit tests, `PRESIDIO_ENABLED=false` routes calls
+to the mock fixture in `packages/fany-config/presidio_fixture.py`, which has
+the same response contract as the real service.

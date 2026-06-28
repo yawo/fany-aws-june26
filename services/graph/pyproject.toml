@@ -1,0 +1,32 @@
+[project]
+name = "fany-graph"
+version = "0.1.0"
+description = "Fany graph schema, IFRS normalisation service, and graph write/read APIs (Layer 2)."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.30,<1",
+    "pydantic>=2.9,<3",
+    "redis>=5,<6",
+    "fany-config",
+    "fany-llm",
+    "fany-obs",
+    "langgraph>=1.2,<2",
+    "langgraph-checkpoint-sqlite>=3.1,<4",
+    "langgraph-checkpoint-redis>=0.5,<1",
+    "aiosqlite>=0.20,<1",
+]
+
+# The FalkorDB python client (``falkordb``) is an optional runtime dependency
+# used only by the live graph container. It requires redis>=7.1, which is
+# incompatible with arq's redis<6 pin used elsewhere in the workspace, so it
+# is NOT declared here. The store layer imports it lazily; install it in the
+# graph container via ``pip install falkordb`` (see infra/Dockerfile.graph).
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fany_graph"]
+force-include = {"src/fany_graph/py.typed" = "src/fany_graph/py.typed"}

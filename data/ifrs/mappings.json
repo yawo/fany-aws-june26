@@ -1,0 +1,609 @@
+{
+  "version": "1.1.0",
+  "ifrs_mapping_version": "1.1.0",
+  "description": "Versioned cross-jurisdiction reported-label -> canonical IFRS mappings. Append-only; deterministic map is queried first, fuzzy + LLM fallback after (AGENTS_02). Jurisdictions: EN (IFRS/IAS), FR (French PCG/IFRS), DE (German HGB/IFRS), IT (Italian OIC/IFRS), ES (Spanish PGC/IFRS), NL (Dutch IFRS). v1.1.0 (AGENTS_11) adds German + English cash-flow, capex and auditor-fee mappings so the Wirecard 2016-2018 dataset resolves every line item deterministically.",
+  "mappings": [
+    {
+      "reported_label": "Chiffre d'affaires",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "Revenue",
+      "rule_id": "fr.revenue.1"
+    },
+    {
+      "reported_label": "Produit des opérations",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "Revenue",
+      "rule_id": "fr.revenue.2"
+    },
+    {
+      "reported_label": "Ventes de marchandises",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "SalesRevenue",
+      "rule_id": "fr.sales.1"
+    },
+    {
+      "reported_label": "Production de l'exercice",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingIncome",
+      "rule_id": "fr.production.1"
+    },
+    {
+      "reported_label": "Achats consommés",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "CostOfMaterials",
+      "rule_id": "fr.costmat.1"
+    },
+    {
+      "reported_label": "Charges de personnel",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "PersonnelExpense",
+      "rule_id": "fr.personnel.1"
+    },
+    {
+      "reported_label": "Dotations aux amortissements",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "fr.depreciation.1"
+    },
+    {
+      "reported_label": "Résultat d'exploitation",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "OperatingProfitOrLoss",
+      "rule_id": "fr.opprofit.1"
+    },
+    {
+      "reported_label": "Résultat financier",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "NetFinancialResult",
+      "rule_id": "fr.finresult.1"
+    },
+    {
+      "reported_label": "Résultat avant impôt",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitBeforeTax",
+      "rule_id": "fr.profitbeforetax.1"
+    },
+    {
+      "reported_label": "Impôt sur les bénéfices",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "IncomeTaxExpense",
+      "rule_id": "fr.tax.1"
+    },
+    {
+      "reported_label": "Résultat net de l'exercice",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "fr.profitnet.1"
+    },
+    {
+      "reported_label": "Capitaux propres",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "TotalEquity",
+      "rule_id": "fr.equity.1"
+    },
+    {
+      "reported_label": "Immobilisations corporelles",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "PropertyPlantAndEquipment",
+      "rule_id": "fr.ppe.1"
+    },
+    {
+      "reported_label": "Stocks",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "Inventories",
+      "rule_id": "fr.inventories.1"
+    },
+    {
+      "reported_label": "Créances clients",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "TradeReceivables",
+      "rule_id": "fr.traderec.1"
+    },
+    {
+      "reported_label": "Disponibilités",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "CashAndCashEquivalents",
+      "rule_id": "fr.cash.1"
+    },
+    {
+      "reported_label": "Umsatzerlöse",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "Revenue",
+      "rule_id": "de.revenue.1"
+    },
+    {
+      "reported_label": "Sonstige betriebliche Erträge",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingIncome",
+      "rule_id": "de.othopinc.1"
+    },
+    {
+      "reported_label": "Materialaufwand",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "CostOfMaterials",
+      "rule_id": "de.material.1"
+    },
+    {
+      "reported_label": "Personalaufwand",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "PersonnelExpense",
+      "rule_id": "de.personnel.1"
+    },
+    {
+      "reported_label": "Abschreibungen auf immaterielle Vermögensgegenstände",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "de.depreciation.1"
+    },
+    {
+      "reported_label": "Sonstige betriebliche Aufwendungen",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingExpense",
+      "rule_id": "de.othopexp.1"
+    },
+    {
+      "reported_label": "Betriebsergebnis",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "OperatingProfitOrLoss",
+      "rule_id": "de.opprofit.1"
+    },
+    {
+      "reported_label": "Erträge aus Beteiligungen",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "FinancialIncome",
+      "rule_id": "de.finincome.1"
+    },
+    {
+      "reported_label": "Finanzergebnis",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "NetFinancialResult",
+      "rule_id": "de.finresult.1"
+    },
+    {
+      "reported_label": "Ergebnis vor Steuern",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitBeforeTax",
+      "rule_id": "de.profitbeforetax.1"
+    },
+    {
+      "reported_label": "Steuern vom Einkommen und Ertrag",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "IncomeTaxExpense",
+      "rule_id": "de.tax.1"
+    },
+    {
+      "reported_label": "Jahresüberschuss",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "de.profitnet.1"
+    },
+    {
+      "reported_label": "Sachanlagen",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "PropertyPlantAndEquipment",
+      "rule_id": "de.ppe.1"
+    },
+    {
+      "reported_label": "Vorräte",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "Inventories",
+      "rule_id": "de.inventories.1"
+    },
+    {
+      "reported_label": "Forderungen aus Lieferungen und Leistungen",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "TradeReceivables",
+      "rule_id": "de.traderec.1"
+    },
+    {
+      "reported_label": "Eigenkapital",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "TotalEquity",
+      "rule_id": "de.equity.1"
+    },
+    {
+      "reported_label": "Liquide Mittel",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "CashAndCashEquivalents",
+      "rule_id": "de.cash.1"
+    },
+    {
+      "reported_label": "Immaterielle Vermögensgegenstände",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "IntangibleAssets",
+      "rule_id": "de.intang.1"
+    },
+    {
+      "reported_label": "Gezahlte Dividenden",
+      "jurisdiction": "DE",
+      "statement": "cf",
+      "canonical_ifrs": "DividendsPaid",
+      "rule_id": "de.divpaid.1"
+    },
+    {
+      "reported_label": "Revenue",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "Revenue",
+      "rule_id": "en.revenue.1"
+    },
+    {
+      "reported_label": "Revenue from contracts with customers",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "Revenue",
+      "rule_id": "en.revenue.2"
+    },
+    {
+      "reported_label": "Other operating income",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingIncome",
+      "rule_id": "en.othopinc.1"
+    },
+    {
+      "reported_label": "Cost of sales",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "CostOfSales",
+      "rule_id": "en.costsales.1"
+    },
+    {
+      "reported_label": "Cost of materials",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "CostOfMaterials",
+      "rule_id": "en.costmat.1"
+    },
+    {
+      "reported_label": "Employee benefits expense",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "PersonnelExpense",
+      "rule_id": "en.personnel.1"
+    },
+    {
+      "reported_label": "Depreciation and amortisation",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "en.depreciation.1"
+    },
+    {
+      "reported_label": "Other operating expenses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingExpense",
+      "rule_id": "en.othopexp.1"
+    },
+    {
+      "reported_label": "Operating profit",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "OperatingProfitOrLoss",
+      "rule_id": "en.opprofit.1"
+    },
+    {
+      "reported_label": "Profit before tax",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitBeforeTax",
+      "rule_id": "en.profitbeforetax.1"
+    },
+    {
+      "reported_label": "Income tax expense",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "IncomeTaxExpense",
+      "rule_id": "en.tax.1"
+    },
+    {
+      "reported_label": "Profit for the period",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "en.profitnet.1"
+    },
+    {
+      "reported_label": "Property, plant and equipment",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "PropertyPlantAndEquipment",
+      "rule_id": "en.ppe.1"
+    },
+    {
+      "reported_label": "Inventories",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "Inventories",
+      "rule_id": "en.inventories.1"
+    },
+    {
+      "reported_label": "Trade and other receivables",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "TradeReceivables",
+      "rule_id": "en.traderec.1"
+    },
+    {
+      "reported_label": "Cash and cash equivalents",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "CashAndCashEquivalents",
+      "rule_id": "en.cash.1"
+    },
+    {
+      "reported_label": "Total equity",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "TotalEquity",
+      "rule_id": "en.equity.1"
+    },
+    {
+      "reported_label": "Intangible assets",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "IntangibleAssets",
+      "rule_id": "en.intang.1"
+    },
+    {
+      "reported_label": "Goodwill",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "Goodwill",
+      "rule_id": "en.goodwill.1"
+    },
+    {
+      "reported_label": "Trade and other payables",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "TradePayables",
+      "rule_id": "en.tradepay.1"
+    },
+    {
+      "reported_label": "Net cash from operating activities",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromOperatingActivities",
+      "rule_id": "en.cfo.1"
+    },
+    {
+      "reported_label": "Net cash from investing activities",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromInvestingActivities",
+      "rule_id": "en.cfi.1"
+    },
+    {
+      "reported_label": "Net cash from financing activities",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromFinancingActivities",
+      "rule_id": "en.cff.1"
+    },
+    {
+      "reported_label": "Ricavi delle vendite",
+      "jurisdiction": "IT",
+      "statement": "pl",
+      "canonical_ifrs": "SalesRevenue",
+      "rule_id": "it.revenue.1"
+    },
+    {
+      "reported_label": "Costi del personale",
+      "jurisdiction": "IT",
+      "statement": "pl",
+      "canonical_ifrs": "PersonnelExpense",
+      "rule_id": "it.personnel.1"
+    },
+    {
+      "reported_label": "Ammortamenti",
+      "jurisdiction": "IT",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "it.depreciation.1"
+    },
+    {
+      "reported_label": "Patrimonio netto",
+      "jurisdiction": "IT",
+      "statement": "bs",
+      "canonical_ifrs": "TotalEquity",
+      "rule_id": "it.equity.1"
+    },
+    {
+      "reported_label": "Immobilizzazioni materiali",
+      "jurisdiction": "IT",
+      "statement": "bs",
+      "canonical_ifrs": "PropertyPlantAndEquipment",
+      "rule_id": "it.ppe.1"
+    },
+    {
+      "reported_label": "Cifra de negocios",
+      "jurisdiction": "ES",
+      "statement": "pl",
+      "canonical_ifrs": "Revenue",
+      "rule_id": "es.revenue.1"
+    },
+    {
+      "reported_label": "Gastos de personal",
+      "jurisdiction": "ES",
+      "statement": "pl",
+      "canonical_ifrs": "PersonnelExpense",
+      "rule_id": "es.personnel.1"
+    },
+    {
+      "reported_label": "Amortización",
+      "jurisdiction": "ES",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "es.depreciation.1"
+    },
+    {
+      "reported_label": "Patrimonio neto",
+      "jurisdiction": "ES",
+      "statement": "bs",
+      "canonical_ifrs": "TotalEquity",
+      "rule_id": "es.equity.1"
+    },
+    {
+      "reported_label": "Inmovilizado material",
+      "jurisdiction": "ES",
+      "statement": "bs",
+      "canonical_ifrs": "PropertyPlantAndEquipment",
+      "rule_id": "es.ppe.1"
+    },
+    {
+      "reported_label": "Netto-omzet",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "NetRevenue",
+      "rule_id": "nl.revenue.1"
+    },
+    {
+      "reported_label": "Personeelskosten",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "PersonnelExpense",
+      "rule_id": "nl.personnel.1"
+    },
+    {
+      "reported_label": "Eigen vermogen",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "TotalEquity",
+      "rule_id": "nl.equity.1"
+    },
+    {
+      "reported_label": "Cashflow aus betrieblicher Tätigkeit",
+      "jurisdiction": "DE",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromOperatingActivities",
+      "rule_id": "de.cfo.1"
+    },
+    {
+      "reported_label": "Cashflow aus betrieblicher Taetigkeit",
+      "jurisdiction": "DE",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromOperatingActivities",
+      "rule_id": "de.cfo.1"
+    },
+    {
+      "reported_label": "Cashflow aus Investitionstätigkeit",
+      "jurisdiction": "DE",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromInvestingActivities",
+      "rule_id": "de.cfi.1"
+    },
+    {
+      "reported_label": "Cashflow aus investitionstischer Tätigkeit",
+      "jurisdiction": "DE",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromInvestingActivities",
+      "rule_id": "de.cfi.1"
+    },
+    {
+      "reported_label": "Cashflow aus Finanzierungstätigkeit",
+      "jurisdiction": "DE",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromFinancingActivities",
+      "rule_id": "de.cff.1"
+    },
+    {
+      "reported_label": "Auszahlungen für Sachanlagen",
+      "jurisdiction": "DE",
+      "statement": "cf",
+      "canonical_ifrs": "CapitalExpenditure",
+      "rule_id": "de.capex.1"
+    },
+    {
+      "reported_label": "Auszahlungen fuer Sachanlagen",
+      "jurisdiction": "DE",
+      "statement": "cf",
+      "canonical_ifrs": "CapitalExpenditure",
+      "rule_id": "de.capex.1"
+    },
+    {
+      "reported_label": "Zahlungen für Sachanlagen",
+      "jurisdiction": "DE",
+      "statement": "cf",
+      "canonical_ifrs": "CapitalExpenditure",
+      "rule_id": "de.capex.2"
+    },
+    {
+      "reported_label": "Jahresüberschuss/Fehlbetrag",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "de.profitnet.2"
+    },
+    {
+      "reported_label": "Abschreibungen auf immaterielle Vermögensgegenstände und Sachanlagen",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "de.depreciation.2"
+    },
+    {
+      "reported_label": "Audit Fee",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "AuditFee",
+      "rule_id": "en.auditfee.1"
+    },
+    {
+      "reported_label": "Auditor's fee",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "AuditFee",
+      "rule_id": "en.auditfee.2"
+    },
+    {
+      "reported_label": "Prüfungshonorar",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "AuditFee",
+      "rule_id": "de.auditfee.1"
+    },
+    {
+      "reported_label": "Abschreibungen auf immaterielle Vermoegensgegenstaende",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "de.depreciation.3"
+    }
+  ]
+}

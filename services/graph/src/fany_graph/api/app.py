@@ -1,0 +1,384 @@
+"""FastAPI application for the graph service (AGENTS_02).
+
+Exposes:
+    POST /ifrs/normalise       IFRS normalisation (deterministic → fuzzy → LLM).
+    POST /graph/entities       Strict-schema graph write (used by AGENTS_03).
+    GET  /graph/query          Server-side graph read for the BFF (AGENTS_10).
+    GET  /healthz  /readyz     Liveness + readiness.
+
+AGENTS_03 surface (mounted on the same graph service):
+    POST /extraction/run          Trigger extraction + linking for a deal.
+    GET  /extraction/runs/{run_id} Progress + counts for a run.
+"""
+
+from __future__ import annotations
+
+import os
+from typing import Annotated, Any
+
+from fastapi import FastAPI, HTTPException, Response
+from pydantic import BaseModel, Field
+
+from fany_graph.extraction.models import LINKER_RELATIONS
+from fany_graph.registry import GraphRegistry
+from fany_graph.run import (
+    DocumentRecord,
+    ExtractionPipeline,
+    RunTracker,
+    get_run_tracker,
+)
+from fany_graph.schema import SCHEMA_VERSION, STATEMENT_KINDS, NodeLabel
+
+# --------------------------------------------------------------------------- models
+
+
+class IFRSRequest(BaseModel):
+    reported_label: str = Field(..., description="Reported line-item label.")
+    jurisdiction: str = Field(..., description="ISO-ish code: FR, DE, EN, IT, ES, NL.")
+    statement: str = Field(
+        ..., description="Statement kind: bs, pl, cf, notes, md&a, external_signal."
+    )
+
+
+class IFRSResponse(BaseModel):
+    reported_label: str
+    jurisdiction: str
+    statement: str
+    canonical_ifrs: str | None
+    confidence: float
+    rule_id: str | None
+    status: str
+    via: str
+    ifrs_mapping_version: str
+
+
+class WriteEntityRequest(BaseModel):
+    label: str = Field(
+        ..., description=f"Node label; one of {[label.value for label in NodeLabel]}."
+    )
+    ulid: str | None = Field(
+        default=None, description="Optional ULID; auto-generated when omitted."
+    )
+    deal_id: str | None = None
+    name: str | None = None
+    value: float | None = None
+    currency: str | None = None
+    statement_kind: str | None = None
+    canonical_ifrs: str | None = None
+    reported_label: str | None = None
+    ifrs_confidence: float | None = None
+    ifrs_rule_id: str | None = None
+    jurisdiction: str | None = None
+    source_document_ulid: str | None = None
+    page: int | None = None
+    bbox: list[float] | None = None
+    extractor_version: str | None = None
+    extra: dict[str, Any] = Field(default_factory=dict)
+
+
+class WriteEntityResponse(BaseModel):
+    ulid: str
+    label: str
+    created: bool
+    schema_version: str
+
+
+class ExtractionRunRequest(BaseModel):
+    deal_id: str | None = Field(
+        default=None, description="Deal ULID whose ingested documents to extract."
+    )
+    jurisdiction: str = Field(default="EN", description="ISO-ish code: FR, DE, EN, IT, ES, NL.")
+    documents: list[dict[str, Any]] | None = Field(
+        default=None,
+        description="Optional inline Docling payloads to extract (tests/fixtures). "
+        "When omitted the loader fetches the deal's ingested documents.",
+    )
+
+
+class ExtractionRunResponse(BaseModel):
+    deal_id: str
+    run_id: str
+    status: str
+
+
+class ExtractionRunProgress(BaseModel):
+    run_id: str
+    deal_id: str
+    status: str
+    started_at: str
+    finished_at: str | None
+    documents: int
+    counts: dict[str, int]
+    nodes_written: int
+    edges_written: int
+    errors: list[str]
+    extra: dict[str, Any]
+
+
+class QueryResponse(BaseModel):
+    nodes: list[dict[str, Any]]
+    edges: list[dict[str, Any]]
+    count: int
+    total: int
+    depth: int
+    limit: int
+    offset: int
+
+
+# --------------------------------------------------------------------------- helpers
+
+
+def _dependency_ready() -> bool:
+    """Readiness = FalkorDB reachable (when configured) or memory store up.
+
+    The service boots with an in-memory store when FalkorDB is unavailable so
+    the API surface stays testable; readiness only flips to False when a live
+    FalkorDB is configured but unreachable.
+    """
+    falkordb_url = os.environ.get("FALKORDB_URL", "")
+    if not falkordb_url:
+        return True
+    import socket
+    from urllib.parse import urlparse
+
+    parsed = urlparse(falkordb_url)
+    if not parsed.hostname or not parsed.port:
+        return True
+    try:
+        with socket.create_connection((parsed.hostname, parsed.port), timeout=1.0):
+            return True
+    except OSError:
+        return False
+
+
+def _build_registry() -> GraphRegistry:
+    """Construct the registry from settings (lazy FalkorDB)."""
+    from fany_config import get_settings
+
+    settings = get_settings()
+    from fany_graph.store import build_store
+
+    store = build_store(falkordb_url=settings.falkordb_url)
+    return GraphRegistry(store=store)
+
+
+def create_app(registry: GraphRegistry | None = None) -> FastAPI:
+    from fany_obs import build_health_app
+
+    base = build_health_app("graph", ready_fn=_dependency_ready)
+    app = base
+    app.state.registry = registry
+
+    def _reg() -> GraphRegistry:
+        if app.state.registry is None:
+            app.state.registry = _build_registry()
+        return app.state.registry  # type: ignore[no-any-return]
+
+    @app.get("/")
+    async def root() -> dict[str, str]:
+        return {"service": "graph", "schema_version": SCHEMA_VERSION}
+
+    @app.get("/schema")
+    async def schema() -> dict[str, Any]:
+        return {
+            "schema_version": SCHEMA_VERSION,
+            "node_labels": [label.value for label in NodeLabel],
+            "statement_kinds": list(STATEMENT_KINDS),
+            "edge_types": [
+                "REPORTS",
+                "CONTAINS",
+                "QUALIFIES",
+                "CONTRADICTS",
+                "EXPLAINS",
+                "ADJUSTED_TO",
+                "SOURCED_FROM",
+                "REFERS_TO",
+            ],
+        }
+
+    @app.post("/ifrs/normalise", response_model=IFRSResponse)
+    async def ifrs_normalise(body: IFRSRequest) -> IFRSResponse:
+        result = _reg().normalise_ifrs(body.reported_label, body.jurisdiction, body.statement)
+        return IFRSResponse(**result.to_dict())
+
+    @app.post("/graph/entities", response_model=WriteEntityResponse)
+    async def write_entity(body: WriteEntityRequest, response: Response) -> WriteEntityResponse:
+        payload: dict[str, Any] = {"label": body.label}
+        for field_name in WriteEntityRequest.model_fields:
+            if field_name in {"label"}:
+                continue
+            value = getattr(body, field_name)
+            if value is None:
+                continue
+            if field_name == "bbox" and isinstance(value, list):
+                payload[field_name] = tuple(value)
+            else:
+                payload[field_name] = value
+        try:
+            node, created = _reg().write_entity(payload)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except Exception as exc:  # noqa: BLE001 - duplicate/conflict path
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        response.status_code = 201 if created else 200
+        return WriteEntityResponse(
+            ulid=node.ulid,
+            label=node.label.value,
+            created=created,
+            schema_version=node.schema_version,
+        )
+
+    @app.get("/graph/query", response_model=QueryResponse)
+    async def graph_query(
+        deal_id: Annotated[str | None, "Filter by deal ULID"] = None,
+        node_type: Annotated[str | None, "Filter by node label"] = None,
+        depth: Annotated[int, "Traversal depth (max 5)"] = 1,
+        limit: Annotated[int, "Page size (max 500)"] = 100,
+        offset: Annotated[int, "Page offset"] = 0,
+    ) -> QueryResponse:
+        result = _reg().query(
+            deal_id=deal_id,
+            node_label=node_type,
+            depth=depth,
+            limit=limit,
+            offset=offset,
+        )
+        return QueryResponse(**result)
+
+    # ----------------------------------------------------------- AGENTS_03
+    # Extraction + cross-document linker surface. The pipeline is injected via
+    # ``app.state.pipeline`` (tests) or built lazily from settings on first use.
+
+    def _pipeline() -> ExtractionPipeline:
+        if getattr(app.state, "pipeline", None) is not None:
+            return app.state.pipeline  # type: ignore[no-any-return]
+        from pathlib import Path
+
+        from fany_graph.ifrs import IFRSNormaliser
+
+        registry = _reg()
+        # Use the repo's IFRS data root (data/ifrs) so the API resolves the
+        # same mappings as the test suite when no FANY_IFRS_DATA_ROOT is set.
+        data_root = Path(__file__).resolve().parents[5] / "data" / "ifrs"
+        ifrs = IFRSNormaliser(data_root=data_root)
+        tracker = getattr(app.state, "run_tracker", None) or get_run_tracker()
+        return ExtractionPipeline(
+            registry=registry,
+            ifrs=ifrs,
+            loader=getattr(app.state, "document_loader", None) or _HttpDocumentLoader(),
+            tracker=tracker,
+        )
+
+    @app.post("/extraction/run", response_model=ExtractionRunResponse, status_code=202)
+    async def extraction_run(
+        body: ExtractionRunRequest,
+        deal_id_query: Annotated[str | None, "Deal ULID (resumability query form)"] = None,
+        run_id: Annotated[str | None, "Resume a prior run by its run_id"] = None,
+    ) -> ExtractionRunResponse:
+        pipeline = _pipeline()
+        deal_id = body.deal_id or deal_id_query or ""
+        if not deal_id:
+            raise HTTPException(422, "deal_id is required (body or ?deal_id=)")
+        records: list[DocumentRecord] | None = None
+        if body.documents is not None:
+            records = [
+                DocumentRecord(
+                    document_ulid=str(doc.get("document_ulid") or doc.get("ulid") or ""),
+                    deal_id=deal_id,
+                    kind=str(doc.get("kind") or "other"),
+                    jurisdiction=str(doc.get("jurisdiction") or body.jurisdiction),
+                    payload=dict(doc.get("payload") or doc.get("extraction") or doc),
+                )
+                for doc in body.documents
+            ]
+        progress = pipeline.run(deal_id, documents=records, run_id=run_id)
+        return ExtractionRunResponse(
+            deal_id=progress.deal_id, run_id=progress.run_id, status=progress.status
+        )
+
+    @app.get("/extraction/runs/{run_id}", response_model=ExtractionRunProgress)
+    async def extraction_run_status(run_id: str) -> ExtractionRunProgress:
+        tracker: RunTracker = getattr(app.state, "run_tracker", None) or get_run_tracker()
+        progress = tracker.get(run_id)
+        if progress is None:
+            raise HTTPException(404, f"run {run_id} not found")
+        data = progress.to_dict()
+        return ExtractionRunProgress(
+            run_id=data["run_id"],
+            deal_id=data["deal_id"],
+            status=data["status"],
+            started_at=data["started_at"],
+            finished_at=data["finished_at"],
+            documents=data["documents"],
+            counts=data["counts"],
+            nodes_written=data["nodes_written"],
+            edges_written=data["edges_written"],
+            errors=data["errors"],
+            extra=data["extra"],
+        )
+
+    @app.get("/extraction/relations")
+    async def extraction_relations() -> dict[str, Any]:
+        return {"relations": list(LINKER_RELATIONS)}
+
+    return app
+
+
+class _HttpDocumentLoader:
+    """Loads Docling JSON from the ingestion service (AGENTS_01).
+
+    Used when no in-memory loader is injected. The ingestion base URL comes
+    from ``INGESTION_BASE_URL`` env (default ``http://ingestion:8081``). Each
+    call hits ``GET /documents?deal_id=...`` then ``GET /documents/{id}/extraction``.
+    Failures degrade to an empty document list so the run still completes with a
+    recorded status rather than crashing the API.
+    """
+
+    def __init__(self, base_url: str | None = None) -> None:
+        self._base_url = base_url or os.environ.get("INGESTION_BASE_URL", "http://ingestion:8081")
+
+    def load_deal_documents(self, deal_id: str) -> list[dict[str, Any]]:
+        import urllib.error
+        import urllib.request
+
+        url = f"{self._base_url}/documents?deal_id={deal_id}"
+        try:
+            with urllib.request.urlopen(url, timeout=10) as resp:  # noqa: S310 - internal
+                import json
+
+                data = json.loads(resp.read().decode("utf-8"))
+        except (urllib.error.URLError, OSError, ValueError):
+            return []
+        docs = data.get("documents", []) if isinstance(data, dict) else []
+        return [
+            {
+                "document_ulid": d.get("ulid"),
+                "deal_id": d.get("deal_id", deal_id),
+                "kind": d.get("kind", "other"),
+                "payload": self.load_document(str(d.get("ulid"))),
+            }
+            for d in docs
+            if d.get("ulid")
+        ]
+
+    def load_document(self, document_ulid: str) -> dict[str, Any]:
+        import json
+        import urllib.error
+        import urllib.request
+
+        url = f"{self._base_url}/documents/{document_ulid}/extraction"
+        try:
+            with urllib.request.urlopen(url, timeout=10) as resp:  # noqa: S310 - internal
+                data = json.loads(resp.read().decode("utf-8"))
+        except (urllib.error.URLError, OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+
+app = create_app()
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("GRAPH_PORT", "8082")))

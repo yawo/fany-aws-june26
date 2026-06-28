@@ -1,0 +1,73 @@
+reported_label,jurisdiction,statement,canonical_ifrs,rule_id
+Chiffre d'affaires,FR,pl,Revenue,fr.revenue.1
+Produit des opérations,FR,pl,Revenue,fr.revenue.2
+Ventes de marchandises,FR,pl,SalesRevenue,fr.sales.1
+Production de l'exercice,FR,pl,OtherOperatingIncome,fr.production.1
+Achats consommés,FR,pl,CostOfMaterials,fr.costmat.1
+Charges de personnel,FR,pl,PersonnelExpense,fr.personnel.1
+Dotations aux amortissements,FR,pl,DepreciationAndAmortisation,fr.depreciation.1
+Résultat d'exploitation,FR,pl,OperatingProfitOrLoss,fr.opprofit.1
+Résultat financier,FR,pl,NetFinancialResult,fr.finresult.1
+Résultat avant impôt,FR,pl,ProfitBeforeTax,fr.profitbeforetax.1
+Impôt sur les bénéfices,FR,pl,IncomeTaxExpense,fr.tax.1
+Résultat net de l'exercice,FR,pl,ProfitForThePeriod,fr.profitnet.1
+Capitaux propres,FR,bs,TotalEquity,fr.equity.1
+Immobilisations corporelles,FR,pl,PropertyPlantAndEquipment,fr.ppe.1
+Stocks,FR,bs,Inventories,fr.inventories.1
+Créances clients,FR,bs,TradeReceivables,fr.traderec.1
+Disponibilités,FR,bs,CashAndCashEquivalents,fr.cash.1
+Umsatzerlöse,DE,pl,Revenue,de.revenue.1
+Sonstige betriebliche Erträge,DE,pl,OtherOperatingIncome,de.othopinc.1
+Materialaufwand,DE,pl,CostOfMaterials,de.material.1
+Personalaufwand,DE,pl,PersonnelExpense,de.personnel.1
+Abschreibungen auf immaterielle Vermögensgegenstände,DE,pl,DepreciationAndAmortisation,de.depreciation.1
+Sonstige betriebliche Aufwendungen,DE,pl,OtherOperatingExpense,de.othopexp.1
+Betriebsergebnis,DE,pl,OperatingProfitOrLoss,de.opprofit.1
+Erträge aus Beteiligungen,DE,pl,FinancialIncome,de.finincome.1
+Finanzergebnis,DE,pl,NetFinancialResult,de.finresult.1
+Ergebnis vor Steuern,DE,pl,ProfitBeforeTax,de.profitbeforetax.1
+Steuern vom Einkommen und Ertrag,DE,pl,IncomeTaxExpense,de.tax.1
+Jahresüberschuss,DE,pl,ProfitForThePeriod,de.profitnet.1
+Sachanlagen,DE,bs,PropertyPlantAndEquipment,de.ppe.1
+Vorräte,DE,bs,Inventories,de.inventories.1
+Forderungen aus Lieferungen und Leistungen,DE,bs,TradeReceivables,de.traderec.1
+Eigenkapital,DE,bs,TotalEquity,de.equity.1
+Liquide Mittel,DE,bs,CashAndCashEquivalents,de.cash.1
+Immaterielle Vermögensgegenstände,DE,bs,IntangibleAssets,de.intang.1
+Gezahlte Dividenden,DE,cf,DividendsPaid,de.divpaid.1
+Revenue,EN,pl,Revenue,en.revenue.1
+Revenue from contracts with customers,EN,pl,Revenue,en.revenue.2
+Other operating income,EN,pl,OtherOperatingIncome,en.othopinc.1
+Cost of sales,EN,pl,CostOfSales,en.costsales.1
+Cost of materials,EN,pl,CostOfMaterials,en.costmat.1
+Employee benefits expense,EN,pl,PersonnelExpense,en.personnel.1
+Depreciation and amortisation,EN,pl,DepreciationAndAmortisation,en.depreciation.1
+Other operating expenses,EN,pl,OtherOperatingExpense,en.othopexp.1
+Operating profit,EN,pl,OperatingProfitOrLoss,en.opprofit.1
+Profit before tax,EN,pl,ProfitBeforeTax,en.profitbeforetax.1
+Income tax expense,EN,pl,IncomeTaxExpense,en.tax.1
+Profit for the period,EN,pl,ProfitForThePeriod,en.profitnet.1
+Property plant and equipment,EN,bs,PropertyPlantAndEquipment,en.ppe.1
+Inventories,EN,bs,Inventories,en.inventories.1
+Trade and other receivables,EN,bs,TradeReceivables,en.traderec.1
+Cash and cash equivalents,EN,bs,CashAndCashEquivalents,en.cash.1
+Total equity,EN,bs,TotalEquity,en.equity.1
+Intangible assets,EN,bs,IntangibleAssets,en.intang.1
+Goodwill,EN,bs,Goodwill,en.goodwill.1
+Trade and other payables,EN,bs,TradePayables,en.tradepay.1
+Net cash from operating activities,EN,cf,CashFlowFromOperatingActivities,en.cfo.1
+Net cash from investing activities,EN,cf,CashFlowFromInvestingActivities,en.cfi.1
+Net cash from financing activities,EN,cf,CashFlowFromFinancingActivities,en.cff.1
+Ricavi delle vendite,IT,pl,SalesRevenue,it.revenue.1
+Costi del personale,IT,pl,PersonnelExpense,it.personnel.1
+Ammortamenti,IT,pl,DepreciationAndAmortisation,it.depreciation.1
+Patrimonio netto,IT,bs,TotalEquity,it.equity.1
+Immobilizzazioni materiali,IT,bs,PropertyPlantAndEquipment,it.ppe.1
+Cifra de negocios,ES,pl,Revenue,es.revenue.1
+Gastos de personal,ES,pl,PersonnelExpense,es.personnel.1
+Amortización,ES,pl,DepreciationAndAmortisation,es.depreciation.1
+Patrimonio neto,ES,bs,TotalEquity,es.equity.1
+Inmovilizado material,ES,bs,PropertyPlantAndEquipment,es.ppe.1
+Netto-omzet,NL,pl,NetRevenue,nl.revenue.1
+Personeelskosten,NL,pl,PersonnelExpense,nl.personnel.1
+Eigen vermogen,NL,bs,TotalEquity,nl.equity.1

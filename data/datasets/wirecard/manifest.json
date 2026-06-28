@@ -1,0 +1,48 @@
+{
+  "version": "1.0.0",
+  "description": "Wirecard AG demo/validation dataset (AGENTS_11). Synthetic, red-flag-bearing representation of Wirecard AG 2016-2018 public annual reports built from publicly documented fraud signals. Used to drive the M9 E2E gate (tests/e2e/test_wirecard.py) and the demo script (docs/demo/wirecard_demo.md).",
+  "case": "Wirecard AG 2016-2018",
+  "currency": "EUR",
+  "scale_note": "Figures are in millions of EUR, rounded for CI; the red-flag-bearing sections are preserved while the dataset stays small enough to run in CI (AGENTS_11 implementation note: subset pages if needed, keep the red-flag-bearing sections).",
+  "documents": [
+    {
+      "kind": "annual_report",
+      "year": 2016,
+      "source_document_ulid": "01J0DOCWIREAR201600000001",
+      "filename": "wirecard_ar_2016.json",
+      "jurisdiction": "DE",
+      "description": "Wirecard AG 2016 consolidated financial statements (synthetic Docling payload). Seeds the prior-period baseline (revenue 1,300m; operating cash flow 230m) for the 2017 growth-vs-cashflow divergence test."
+    },
+    {
+      "kind": "annual_report",
+      "year": 2017,
+      "source_document_ulid": "01J0DOCWIREAR201700000001",
+      "filename": "wirecard_ar_2017.json",
+      "jurisdiction": "DE",
+      "description": "Wirecard AG 2017 consolidated financial statements (synthetic Docling payload). Carries the four PRD red flags: related-party merchant-acquiring revenue, revenue-vs-cashflow growth divergence, third-party acquirer off-balance-sheet exposure, and auditor opinion language deviation."
+    },
+    {
+      "kind": "annual_report",
+      "year": 2018,
+      "source_document_ulid": "01J0DOCWIREAR201800000001",
+      "filename": "wirecard_ar_2018.json",
+      "jurisdiction": "DE",
+      "description": "Wirecard AG 2018 consolidated financial statements (synthetic Docling payload). Carries the escalated signals (goodwill impairment indicator; auditor opinion without confirmatory phrasing) for the regression snapshot."
+    },
+    {
+      "kind": "news",
+      "year": 2017,
+      "source_document_ulid": "01J0DOCWIRESHORTSELLER000001",
+      "filename": "wirecard_shortseller_2017.json",
+      "jurisdiction": "EN",
+      "description": "External contradicting short-seller report (FT-styled) for the AGENTS_03 CONTRADICTS linker test (AGENTS_11 scope: at least one external contradicting signal for the CONTRADICTS linker test)."
+    }
+  ],
+  "red_flags_expected": [
+    "related_party_concentration (merchant acquiring)",
+    "revenue_cashflow_divergence (reported growth vs cash flow)",
+    "off_balance_sheet (third-party acquirer exposure)",
+    "auditor_language_deviation (auditor opinion phrasing)"
+  ],
+  "licence_notes": "Public filings. This fixture is a synthetic representation assembled from publicly documented Wirecard fraud signals; it does not reproduce any filing verbatim and is for engineering validation of the Fany pipeline only. A formal legal opinion is out of scope (AGENTS_11)."
+}

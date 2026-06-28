@@ -1,0 +1,385 @@
+openapi: 3.1.0
+info:
+  title: Fany Graph API (AGENTS_02)
+  version: 1.0.0
+  description: |
+    Layer 2 graph schema + IFRS normalisation service.
+
+    Owns the proprietary financial-entity graph schema in FalkorDB and the IFRS
+    normalisation mapping that converts reported line items into canonical IFRS
+    names across European accounting conventions (FR/DE/EN/IT/ES/NL).
+
+    Contracts published for:
+      - AGENTS_03 (extraction & cross-document linker) — `POST /graph/entities`.
+      - AGENTS_10 (client portal BFF) — `GET /graph/query` (knowledge-graph explorer).
+      - AGENTS_04 (rules engine) — graph read for rule evaluation.
+
+    The schema is additive only across versions; every node carries
+    `schema_version`. Migrations never drop or rename an existing label/type.
+
+    AGENTS_03 (extraction & cross-document linker) is mounted on this same
+    service: `POST /extraction/run` triggers extraction + linking for a deal,
+    `GET /extraction/runs/{run_id}` returns progress + counts. The linker
+    writes QUALIFIES/CONTRADICTS/EXPLAINS edges via `POST /graph/entities` +
+    the linker edge metadata `{relation, confidence, evidence:[...]}`.
+servers:
+  - url: http://localhost:8082
+    description: Local dev (docker compose `graph` service)
+  - url: http://graph:8082
+    description: Internal docker network
+paths:
+  /healthz:
+    get:
+      summary: Liveness
+      description: Process is up.
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: {type: string, example: ok}
+                  service: {type: string, example: graph}
+  /readyz:
+    get:
+      summary: Readiness
+      description: |
+        Backing FalkorDB is reachable (when configured). The service boots with
+        an in-memory store when FalkorDB is unavailable, so readiness only
+        flips to 503 when a live FalkorDB is configured but unreachable.
+      responses:
+        "200": {description: ready}
+        "503": {description: not ready}
+  /schema:
+    get:
+      summary: Schema introspection
+      description: Returns the current schema version, node labels, statement kinds, and edge types.
+      responses:
+        "200":
+          description: schema
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  schema_version: {type: string}
+                  node_labels: {type: array, items: {type: string}}
+                  statement_kinds: {type: array, items: {type: string}}
+                  edge_types: {type: array, items: {type: string}}
+  /ifrs/normalise:
+    post:
+      summary: IFRS normalisation
+      description: |
+        Resolves a reported line-item label in a given jurisdiction + statement
+        to a canonical IFRS name with a confidence score.
+
+        Resolution order:
+          1. Deterministic map (`data/ifrs/mappings.json`) — exact, case + diacritic
+             folded. Confidence 1.0.
+          2. Fuzzy match (difflib ratio). Confidence = ratio.
+          3. LLM fallback via `fany_llm` (`fast_extract`).
+
+        Confidence < 0.7 returns `status="pending_review", canonical_ifrs=null`
+        so AGENTS_08 can route it through the feedback loop.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reported_label, jurisdiction, statement]
+              properties:
+                reported_label: {type: string, example: "Chiffre d'affaires"}
+                jurisdiction: {type: string, example: FR, description: "FR, DE, EN, IT, ES, NL"}
+                statement: {type: string, example: pl, description: "bs, pl, cf, notes, md&a, external_signal"}
+      responses:
+        "200":
+          description: normalised
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IFRSResponse"
+  /extraction/run:
+    post:
+      summary: Run extraction + cross-document linker for a deal (AGENTS_03)
+      description: |
+        Triggers the full extraction pipeline for all `ingested` documents of a
+        deal: statement parsing, footnote/disclosure/management/external-signal
+        extraction, IFRS normalisation (via AGENTS_02), graph writes with
+        provenance, and the LangGraph cross-document linker that establishes
+        QUALIFIES / CONTRADICTS / EXPLAINS edges.
+
+        Resumable: pass `?run_id=<prior_run>` to resume a killed run from its
+        last LangGraph checkpoint without re-writing existing nodes (idempotent
+        on `(source_ulid, page, label)`).
+      parameters:
+        - in: query
+          name: deal_id_query
+          schema: {type: string}
+          description: Deal ULID (query-string form of `body.deal_id`).
+        - in: query
+          name: run_id
+          schema: {type: string}
+          description: Resume a prior run by its run_id.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExtractionRunRequest"
+      responses:
+        "202":
+          description: run accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExtractionRunResponse"
+        "422":
+          description: missing deal_id
+
+  /extraction/runs/{run_id}:
+    get:
+      summary: Extraction run progress + counts (AGENTS_03)
+      description: |
+        Returns the progress + counts for an extraction run: documents, line
+        items, footnotes, disclosures, management statements, external signals,
+        nodes/edges written, and any errors.
+      parameters:
+        - in: path
+          name: run_id
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: progress + counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExtractionRunProgress"
+        "404":
+          description: unknown run_id
+
+  /extraction/relations:
+    get:
+      summary: List linker relation types (AGENTS_03)
+      description: |
+        Returns the relation types the cross-document linker can establish
+        (QUALIFIES, CONTRADICTS, EXPLAINS).
+      responses:
+        "200":
+          description: relations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  relations:
+                    type: array
+                    items: {type: string}
+
+  /graph/entities:
+    post:
+      summary: Graph write (strict schema validation)
+      description: |
+        Strict-schema write of a single node. Used by AGENTS_03 to persist
+        extracted entities. Validated against the schema (`validate_node`):
+          - `label` must be a known node label (else 422).
+          - `statement_kind` (Statement nodes) must be one of STATEMENT_KINDS (else 422).
+
+        Idempotent on ULID: a write of an existing ULID with the same label
+        returns the existing node (200, `created=false`). A conflicting label
+        on an existing ULID returns 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WriteEntityRequest"
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WriteEntityResponse"
+        "200":
+          description: duplicate ULID — returns existing node (created=false)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WriteEntityResponse"
+        "422":
+          description: schema validation error
+        "409":
+          description: ULID conflict (different label)
+  /graph/query:
+    get:
+      summary: Graph read (BFF knowledge-graph explorer)
+      description: |
+        Server-side graph traversal returning nodes + edges for a deal. Used by
+        the AGENTS_10 BFF for the knowledge-graph explorer. Never exposes DB
+        credentials; the store layer only returns node/edge property dicts.
+
+        Depth is capped at 5 and page size at 500 to bound traversal cost.
+      parameters:
+        - in: query
+          name: deal_id
+          schema: {type: string}
+          description: Filter by deal ULID.
+        - in: query
+          name: node_type
+          schema: {type: string}
+          description: Filter by node label (e.g. LineItem, Company).
+        - in: query
+          name: depth
+          schema: {type: integer, default: 1, maximum: 5}
+          description: Traversal depth (BFS hops).
+        - in: query
+          name: limit
+          schema: {type: integer, default: 100, maximum: 500}
+          description: Page size.
+        - in: query
+          name: offset
+          schema: {type: integer, default: 0}
+          description: Page offset.
+      responses:
+        "200":
+          description: nodes + edges
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QueryResponse"
+components:
+  schemas:
+    IFRSResponse:
+      type: object
+      properties:
+        reported_label: {type: string}
+        jurisdiction: {type: string}
+        statement: {type: string}
+        canonical_ifrs: {type: string, nullable: true}
+        confidence: {type: number, format: float}
+        rule_id: {type: string, nullable: true}
+        status: {type: string, enum: [ok, pending_review]}
+        via: {type: string, enum: [deterministic, fuzzy, llm, none]}
+        ifrs_mapping_version: {type: string}
+    WriteEntityRequest:
+      type: object
+      required: [label]
+      properties:
+        label: {type: string, description: "Node label (Company, LineItem, ...)"}
+        ulid: {type: string, nullable: true, description: "Optional ULID; auto-generated when omitted."}
+        deal_id: {type: string, nullable: true}
+        name: {type: string, nullable: true}
+        value: {type: number, nullable: true}
+        currency: {type: string, nullable: true}
+        statement_kind: {type: string, nullable: true}
+        canonical_ifrs: {type: string, nullable: true}
+        reported_label: {type: string, nullable: true}
+        ifrs_confidence: {type: number, nullable: true}
+        ifrs_rule_id: {type: string, nullable: true}
+        jurisdiction: {type: string, nullable: true}
+        source_document_ulid: {type: string, nullable: true}
+        page: {type: integer, nullable: true}
+        bbox: {type: array, items: {type: number}, nullable: true}
+        extractor_version: {type: string, nullable: true}
+        extra: {type: object, additionalProperties: true}
+    WriteEntityResponse:
+      type: object
+      properties:
+        ulid: {type: string}
+        label: {type: string}
+        created: {type: boolean}
+        schema_version: {type: string}
+    QueryResponse:
+      type: object
+      properties:
+        nodes:
+          type: array
+          items: {type: object, additionalProperties: true}
+        edges:
+          type: array
+          items: {type: object, additionalProperties: true}
+        count: {type: integer}
+        total: {type: integer}
+        depth: {type: integer}
+        limit: {type: integer}
+        offset: {type: integer}
+    ExtractionRunRequest:
+      type: object
+      properties:
+        deal_id: {type: string, description: "Deal ULID whose ingested documents to extract."}
+        jurisdiction: {type: string, default: "EN", description: "ISO-ish code: FR, DE, EN, IT, ES, NL."}
+        documents:
+          type: array
+          nullable: true
+          description: "Optional inline Docling payloads (tests/fixtures); else the loader fetches the deal's ingested docs."
+          items: {type: object}
+    ExtractionRunResponse:
+      type: object
+      required: [deal_id, run_id, status]
+      properties:
+        deal_id: {type: string}
+        run_id: {type: string}
+        status: {type: string, description: "running|extracted|linked|completed|failed"}
+    ExtractionRunProgress:
+      type: object
+      required: [run_id, deal_id, status, started_at, documents, counts, nodes_written, edges_written, errors]
+      properties:
+        run_id: {type: string}
+        deal_id: {type: string}
+        status: {type: string}
+        started_at: {type: string, format: date-time}
+        finished_at: {type: string, format: date-time, nullable: true}
+        documents: {type: integer}
+        counts:
+          type: object
+          properties:
+            line_items: {type: integer}
+            footnotes: {type: integer}
+            disclosures: {type: integer}
+            management: {type: integer}
+            external_signals: {type: integer}
+        nodes_written: {type: integer}
+        edges_written: {type: integer}
+        errors: {type: array, items: {type: string}}
+        extra: {type: object}
+    LinkerEdgeMetadata:
+      type: object
+      description: "AGENTS_03 linker edge metadata: {relation, confidence, evidence:[{document_ulid, page, quote}]}."
+      properties:
+        relation: {type: string, enum: [QUALIFIES, CONTRADICTS, EXPLAINS]}
+        confidence: {type: number, format: float}
+        quote: {type: string, description: "Verbatim span (AGENTS_08 audit trail)."}
+        evidence:
+          type: array
+          items:
+            type: object
+            properties:
+              document_ulid: {type: string}
+              page: {type: integer}
+              quote: {type: string}
+
+# AGENTS_04 — Rules Engine API (Layer 4)
+# (Mounted on its own `rules` service at :8084; documented inline here for the
+#  single-source-of-truth contract surface.)
+#
+#   GET  /rules/releases/current       -> {version, rules[]}
+#   GET  /rules/releases               -> [{version, active, rules[]}]
+#   POST /rules/releases               -> create a versioned release
+#   POST /rules/releases/{v}/activate  -> activate (rollback = re-activate old)
+#   GET  /rules?status=...            -> list rules
+#   POST /rules/run?deal_id=...        -> {release_version, adjustments[], flags[], audit_events[]}
+#   POST /rules/feedback               -> FeedbackRecord (confirmed|rejected|modified)
+#   GET  /rules/feedback?rule_id=...    -> [FeedbackRecord]
+#   POST /rules/export-training?deal_id=... -> gated by TRAINING_EXPORT_ENABLED (503 by default)
+#
+# Contracts published:
+#   Adjustment {ulid, deal_id, line_item_ulid, rule_id, rule_version, delta_amount,
+#               rationale, confidence, ifrs_ref, source_refs[], impact_estimate?}
+#   Flag       {ulid, deal_id, target_ulid, rule_id, rule_version, category,
+#               materiality, confidence, recommended_verification, source_refs[]}
+#   GET /rules/releases/current -> {version, rules[]}
+#   POST /rules/feedback request schema -> FeedbackRequest + FeedbackRecord

@@ -1,0 +1,1093 @@
+components:
+  schemas:
+    FeedbackRequest:
+      properties:
+        target_ulid:
+          type: string
+          title: Target Ulid
+        decision:
+          type: string
+          title: Decision
+        reason:
+          type: string
+          title: Reason
+        analyst_id:
+          type: string
+          title: Analyst Id
+        deal_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Deal Id
+        rule_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Rule Id
+        rule_version:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Rule Version
+        modified_payload:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Modified Payload
+      type: object
+      required:
+      - target_ulid
+      - decision
+      - reason
+      - analyst_id
+      title: FeedbackRequest
+      description: 'BFF view of AGENTS_08 ``POST /feedback``.
+
+
+        Validates the modified-payload rule locally so a 400 reaches the analyst
+
+        before the upstream call (mirrors the fany_config.FeedbackRequest
+
+        contract: decision=modified requires modified_payload).'
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    TokenRequest:
+      properties:
+        user_id:
+          type: string
+          minLength: 1
+          title: User Id
+        client_id:
+          type: string
+          minLength: 1
+          title: Client Id
+        deal_ids:
+          items:
+            type: string
+          type: array
+          title: Deal Ids
+      type: object
+      required:
+      - user_id
+      - client_id
+      title: TokenRequest
+      description: 'Issue a BFF bearer token.
+
+
+        v1 accepts an explicit ``client_id`` + ``user_id`` (the portal has no IdP
+
+        wired in yet). Production OIDC replaces this with an authorization-code
+
+        exchange; see ``docs/portal_auth.md``.'
+    TokenResponse:
+      properties:
+        access_token:
+          type: string
+          title: Access Token
+        token_type:
+          type: string
+          title: Token Type
+          default: Bearer
+        expires_in:
+          type: integer
+          title: Expires In
+      type: object
+      required:
+      - access_token
+      - expires_in
+      title: TokenResponse
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+info:
+  title: portal health
+  version: 0.1.0
+openapi: 3.1.0
+paths:
+  /healthz:
+    get:
+      summary: Healthz
+      operationId: healthz_healthz_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties:
+                  type: string
+                type: object
+                title: Response Healthz Healthz Get
+  /readyz:
+    get:
+      summary: Readyz
+      operationId: readyz_readyz_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                title: Response Readyz Readyz Get
+  /bff/auth/token:
+    post:
+      summary: Issue Bearer
+      operationId: issue_bearer_bff_auth_token_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /bff/auth/whoami:
+    get:
+      summary: Whoami
+      operationId: whoami_bff_auth_whoami_get
+      parameters:
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Whoami Bff Auth Whoami Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /bff/documents:
+    post:
+      summary: Upload Document
+      operationId: upload_document_bff_documents_post
+      parameters:
+      - name: X-Deal-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Deal-Id
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Upload Document Bff Documents Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      summary: List Documents
+      operationId: list_documents_bff_documents_get
+      parameters:
+      - name: deal_id
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Deal Id
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response List Documents Bff Documents Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /bff/documents/{document_ulid}:
+    get:
+      summary: Get Document
+      operationId: get_document_bff_documents__document_ulid__get
+      parameters:
+      - name: document_ulid
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Document Ulid
+      - name: deal_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Deal Id
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Document Bff Documents  Document Ulid  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /bff/documents/{deal_id}/checklist:
+    post:
+      summary: Set Checklist
+      operationId: set_checklist_bff_documents__deal_id__checklist_post
+      parameters:
+      - name: deal_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Deal Id
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              title: Body
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Set Checklist Bff Documents  Deal Id  Checklist Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /bff/documents/{deal_id}/checklist/{kind}:
+    patch:
+      summary: Patch Checklist
+      operationId: patch_checklist_bff_documents__deal_id__checklist__kind__patch
+      parameters:
+      - name: deal_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Deal Id
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Kind
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+              title: Body
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Patch Checklist Bff Documents  Deal Id  Checklist  Kind  Patch
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /bff/documents/{deal_id}/coverage:
+    get:
+      summary: Coverage
+      operationId: coverage_bff_documents__deal_id__coverage_get
+      parameters:
+      - name: deal_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Deal Id
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Coverage Bff Documents  Deal Id  Coverage Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /bff/graph:
+    get:
+      summary: Graph Query
+      operationId: graph_query_bff_graph_get
+      parameters:
+      - name: deal_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Deal Id
+      - name: node_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Node Type
+      - name: depth
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 5
+          minimum: 0
+          default: 1
+          title: Depth
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 500
+          minimum: 1
+          default: 100
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Graph Query Bff Graph Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /bff/agents/run:
+    post:
+      summary: Start Run
+      operationId: start_run_bff_agents_run_post
+      parameters:
+      - name: deal_id
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Deal Id
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Start Run Bff Agents Run Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /bff/agents/runs/{run_id}:
+    get:
+      summary: Get Run
+      operationId: get_run_bff_agents_runs__run_id__get
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Run Id
+      - name: deal_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Deal Id
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Run Bff Agents Runs  Run Id  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /bff/agents/runs:
+    get:
+      summary: List Runs
+      operationId: list_runs_bff_agents_runs_get
+      parameters:
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response List Runs Bff Agents Runs Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /bff/models/dcf:
+    post:
+      summary: Run Dcf
+      operationId: run_dcf_bff_models_dcf_post
+      parameters:
+      - name: deal_id
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Deal Id
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Run Dcf Bff Models Dcf Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /bff/models/lbo:
+    post:
+      summary: Run Lbo
+      operationId: run_lbo_bff_models_lbo_post
+      parameters:
+      - name: deal_id
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Deal Id
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Run Lbo Bff Models Lbo Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /bff/models/{run_id}/excel:
+    get:
+      summary: Excel
+      operationId: excel_bff_models__run_id__excel_get
+      parameters:
+      - name: run_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Run Id
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /bff/output/{deal_id}/simulator:
+    get:
+      summary: Simulator Spec
+      operationId: simulator_spec_bff_output__deal_id__simulator_get
+      parameters:
+      - name: deal_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Deal Id
+      - name: model
+        in: query
+        required: false
+        schema:
+          type: string
+          default: dcf
+          title: Model
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Simulator Spec Bff Output  Deal Id  Simulator Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /bff/output/pack:
+    post:
+      summary: Build Pack
+      operationId: build_pack_bff_output_pack_post
+      parameters:
+      - name: deal_id
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Deal Id
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Build Pack Bff Output Pack Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /bff/output/{deal_id}/{kind}.pdf:
+    get:
+      summary: Download Pdf
+      operationId: download_pdf_bff_output__deal_id___kind__pdf_get
+      parameters:
+      - name: deal_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Deal Id
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Kind
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /bff/flags:
+    get:
+      summary: Flags
+      description: 'Rank red flags for a deal via the audit trail.
+
+
+        The portal surfaces flags from the most recent run''s audit events
+
+        (``rule.fired`` / ``agent.completed`` carrying flag payloads). The
+
+        authoritative flag list lives in the run''s ``AdjustedFinancials``;
+
+        the BFF falls back to audit events so the portal stays useful even
+
+        when the run detail has aged out of the in-process store.'
+      operationId: flags_bff_flags_get
+      parameters:
+      - name: deal_id
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Deal Id
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Flags Bff Flags Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /bff/feedback:
+    post:
+      summary: Submit Feedback
+      operationId: submit_feedback_bff_feedback_post
+      parameters:
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedbackRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Submit Feedback Bff Feedback Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /bff/audit/events:
+    get:
+      summary: Audit Events
+      operationId: audit_events_bff_audit_events_get
+      parameters:
+      - name: deal_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Deal Id
+      - name: since
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Since
+      - name: event_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Event Type
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 1000
+          minimum: 1
+          default: 100
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Audit Events Bff Audit Events Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /bff/audit/trace/{entity_ulid}:
+    get:
+      summary: Audit Trace
+      operationId: audit_trace_bff_audit_trace__entity_ulid__get
+      parameters:
+      - name: entity_ulid
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Entity Ulid
+      - name: deal_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Deal Id
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Audit Trace Bff Audit Trace  Entity Ulid  Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /bff/audit/export:
+    post:
+      summary: Audit Export
+      operationId: audit_export_bff_audit_export_post
+      parameters:
+      - name: deal_id
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Deal Id
+      - name: Authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Authorization
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Audit Export Bff Audit Export Post
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /bff/health:
+    get:
+      summary: Bff Health
+      operationId: bff_health_bff_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                additionalProperties:
+                  type: string
+                type: object
+                title: Response Bff Health Bff Health Get
+  /:
+    get:
+      summary: Spa Root
+      description: |
+        Serves the built client portal SPA (index.html + /assets/*) from
+        `FANY_PORTAL_DIST` via `StaticFiles(html=True)`, so the browser and
+        BFF share one origin (cookies/CORS-free; matches the Vite dev proxy).
+        When no dist is configured the BFF returns a JSON "BFF is up"
+        placeholder. Client-side routes fall back to index.html on hard
+        refresh. Browser-facing data calls go through `/bff/*` (auth-aware).
+      operationId: spa_root__get
+      responses:
+        '200':
+          description: SPA index.html (or the JSON placeholder when no dist).
+          content:
+            text/html:
+              schema:
+                type: string
+            application/json:
+              schema:
+                title: Response Spa Root  Get

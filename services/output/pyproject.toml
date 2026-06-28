@@ -1,0 +1,22 @@
+[project]
+name = "fany-output"
+version = "0.1.0"
+description = "Fany output layer: one-page + analysis pack PDFs, EBITDA bridge, Excel export link, audit JSON ref (Layer Output, AGENTS_09)."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.30,<1",
+    "pydantic>=2.9,<3",
+    "reportlab>=4,<5",
+    "openpyxl>=3.1,<4",
+    "fany-config",
+    "fany-obs",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fany_output"]
+force-include = {"src/fany_output/py.typed" = "src/fany_output/py.typed"}

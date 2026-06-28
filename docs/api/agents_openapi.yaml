@@ -1,0 +1,146 @@
+openapi: 3.1.0
+info:
+  title: Fany Agents API (AGENTS_05)
+  version: 1.0.0
+  description: |
+    Layer 3 agent harness: deer-flow in-process orchestration + LangGraph router
+    + confidence aggregation + AdjustedFinancials finalise.
+
+    Owns the harness + router + state machine + confidence aggregation; AGENTS_06
+    owns the individual specialist agent logic (they implement `SpecialistAgent`
+    and produce `AgentResult`; the harness `finalise` node aggregates into the
+    canonical `AdjustedFinancials` contract published in `packages/fany-config`).
+
+    Contracts published for:
+      - AGENTS_06 (specialists) — `SpecialistAgent` protocol + `AgentResult`.
+      - AGENTS_07/09 (models/output) — `AdjustedFinancials`.
+      - AGENTS_08 (audit) — every state transition emits an audit event on the bus.
+
+    State is resumable: a killed run resumes from the LangGraph checkpoint
+    (Redis in production, sqlite in dev/CI) without re-dispatching specialists
+    that already produced an `AgentResult`.
+servers:
+  - url: http://localhost:8085
+    description: Local dev (docker compose `agents` service)
+  - url: http://agents:8085
+    description: Internal docker network
+paths:
+  /healthz:
+    get:
+      summary: Liveness
+      responses:
+        "200":
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: {type: string, example: ok}
+                  service: {type: string, example: agents}
+  /readyz:
+    get:
+      summary: Readiness
+      responses:
+        "200":
+          description: ready
+        "503":
+          description: not ready
+  /agents/run:
+    post:
+      summary: Start (or resume) a pipeline run for a deal
+      description: |
+        Starts the deer-flow harness in-process: plan → dispatch → collect →
+        aggregate_confidence → finalise. Returns the run envelope with the
+        final `AdjustedFinancials`. When `graph_slice` / rule outputs are
+        omitted the harness fetches them from the graph (AGENTS_02) and rules
+        (AGENTS_04) services.
+      parameters:
+        - name: deal_id
+          in: query
+          required: true
+          schema: {type: string}
+          description: Deal ULID to run the pipeline for.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                graph_slice:
+                  type: object
+                  description: Optional deal graph slice (AGENTS_02 GET /graph/query shape).
+                rule_adjustments:
+                  type: array
+                  items: {type: object}
+                rule_flags:
+                  type: array
+                  items: {type: object}
+      responses:
+        "201":
+          description: run completed (or partial)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunResponse"
+  /agents/runs/{run_id}:
+    get:
+      summary: Return run state
+      parameters:
+        - name: run_id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: run state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunDetailResponse"
+        "404":
+          description: run not found
+  /agents/runs:
+    get:
+      summary: List all runs
+      responses:
+        "200":
+          description: runs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  runs:
+                    type: array
+                    items: {type: object}
+                  count: {type: integer}
+components:
+  schemas:
+    RunResponse:
+      type: object
+      properties:
+        run_id: {type: string}
+        deal_id: {type: string}
+        status: {type: string, description: "completed | partial | interrupted"}
+        confidence: {type: number, nullable: true}
+        adjusted_financials: {type: object, nullable: true}
+        started_at: {type: string}
+        finished_at: {type: string, nullable: true}
+    RunDetailResponse:
+      type: object
+      properties:
+        run_id: {type: string}
+        deal_id: {type: string}
+        status: {type: string}
+        started_at: {type: string}
+        finished_at: {type: string, nullable: true}
+        dispatched: {type: array, items: {type: string}}
+        failed_agents: {type: array, items: {type: string}}
+        results_count: {type: integer}
+        adjusted_financials: {type: object, nullable: true}
+        confidence: {type: number, nullable: true}
+        transitions:
+          type: array
+          items: {type: object}

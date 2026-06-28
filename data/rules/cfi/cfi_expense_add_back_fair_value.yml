@@ -1,0 +1,18 @@
+id: cfi.expense.add_back.fair_value_movement
+version: "1.0.0"
+name: Fair-value remeasurement add-back
+ifrs_ref: IFRS 9
+cfi_ref: CFI-EBITDA-1.8
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [FairValueMovement, FairValueGain, FairValueLoss]
+action:
+  type: adjustment
+  target_line_item: self
+  delta: { op: negate, value: { op: line_item.value } }
+  impact_estimate: { op: abs, value: { op: line_item.value } }
+  confidence_weight: 0.85
+rationale: "Fair-value remeasurement is non-cash; add back to normalised EBITDA (IFRS 9)."
+source: cfi-base

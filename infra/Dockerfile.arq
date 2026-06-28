@@ -1,0 +1,18 @@
+# Minimal arq scheduler/worker image: validates cron config at boot and
+# runs cron-scheduled jobs against the redis-backed arq queue.
+FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends curl \
+ && rm -rf /var/lib/apt/lists/* \
+ && pip install --no-cache-dir "arq>=0.26,<1"
+
+WORKDIR /app
+COPY arq_worker.py ./
+
+# arq worker with built-in cron scheduler; --watch ./app for dev hot-reload.
+CMD ["arq", "arq_worker.WorkerSettings"]

@@ -1,0 +1,134 @@
+{
+  "kind": "annual_report",
+  "pages": 8,
+  "confidence": 1.0,
+  "via": "docling-fixture",
+  "tables": [
+    {
+      "caption": "Consolidated Statement of Comprehensive Income (IFRS)",
+      "page": 4,
+      "rows": [
+        [
+          "Umsatzerlöse",
+          "2.000,0",
+          "1.750,3"
+        ],
+        [
+          "Sonstige betriebliche Erträge",
+          "150,0",
+          "120,0"
+        ],
+        [
+          "Materialaufwand",
+          "820,0",
+          "700,0"
+        ],
+        [
+          "Personalaufwand",
+          "470,0",
+          "450,0"
+        ],
+        [
+          "Abschreibungen auf immaterielle Vermögensgegenstände",
+          "240,0",
+          "220,0"
+        ],
+        [
+          "Sonstige betriebliche Aufwendungen",
+          "200,0",
+          "180,0"
+        ],
+        [
+          "Betriebsergebnis",
+          "420,0",
+          "320,3"
+        ],
+        [
+          "Finanzergebnis",
+          "-30,0",
+          "-20,0"
+        ],
+        [
+          "Ergebnis vor Steuern",
+          "390,0",
+          "300,3"
+        ],
+        [
+          "Steuern vom Einkommen und Ertrag",
+          "100,0",
+          "80,0"
+        ],
+        [
+          "Jahresüberschuss",
+          "290,0",
+          "220,3"
+        ]
+      ]
+    },
+    {
+      "caption": "Consolidated Statement of Cash Flows",
+      "page": 5,
+      "rows": [
+        [
+          "Cashflow aus betrieblicher Tätigkeit",
+          "170,0",
+          "180,0"
+        ],
+        [
+          "Auszahlungen für Sachanlagen",
+          "100,0",
+          "90,0"
+        ],
+        [
+          "Gezahlte Dividenden",
+          "80,0",
+          "60,0"
+        ]
+      ]
+    },
+    {
+      "caption": "Consolidated Balance Sheet (Auszug)",
+      "page": 6,
+      "rows": [
+        [
+          "Goodwill",
+          "1.100,0",
+          "800,0"
+        ],
+        [
+          "Sachanlagen",
+          "540,0",
+          "500,0"
+        ],
+        [
+          "Eigenkapital",
+          "1.000,0",
+          "900,0"
+        ]
+      ]
+    }
+  ],
+  "text_blocks": [
+    {
+      "page": 2,
+      "text": "Management report: we grew revenue 14% year on year driven by merchant acquiring."
+    },
+    {
+      "page": 7,
+      "text": "Note 1: Revenue comprises EUR 500m from related parties in the merchant acquiring segment."
+    },
+    {
+      "page": 8,
+      "text": "Note 2: Related-party contingent liability - a third-party acquirer exposure of EUR 350m affects Goodwill and is not recognised on the balance sheet."
+    },
+    {
+      "page": 8,
+      "text": "Note 3: Auditor's report - we were unable to obtain sufficient evidence regarding Revenue and merchant acquiring cash flows."
+    }
+  ],
+  "extra": {
+    "entity": "Wirecard AG",
+    "fiscal_year": "2018",
+    "auditor": "EY"
+  }
+}

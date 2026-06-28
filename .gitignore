@@ -1,0 +1,28 @@
+# Environment / secrets
+.env
+infra/.env
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+
+# Frontend
+node_modules/
+portal/dist/
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+
+# Damodaran dataset snapshots (fetched, versioned, not committed).
+# Fixtures are committed; fetched vYYYYMMDD snapshots are not.
+data/datasets/damodaran/v*/

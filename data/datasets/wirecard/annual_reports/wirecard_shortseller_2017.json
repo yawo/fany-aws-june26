@@ -1,0 +1,13 @@
+{
+  "kind": "news",
+  "pages": 1,
+  "confidence": 0.95,
+  "via": "docling-fixture",
+  "text_blocks": [
+    {
+      "page": 1,
+      "text": "Short-seller report: Wirecard revenue is overstated. Reported Revenue of EUR 1,750m is inconsistent with internal sales records; operating cash flow does not support the reported growth."
+    }
+  ],
+  "extra": {"source": "press_release", "url": "https://example.test/wirecard-shortseller-2017", "title": "Wirecard revenue overstated, short-seller report"}
+}

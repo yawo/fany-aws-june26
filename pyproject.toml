@@ -1,0 +1,146 @@
+[project]
+name = "fany"
+version = "0.1.0"
+description = "Fany — rules-based adjusted-financials engine for European mid-market PE."
+requires-python = ">=3.12"
+readme = "README.md"
+# Root project has no runtime deps of its own; shared logic lives in workspace members.
+dependencies = []
+
+[project.optional-dependencies]
+ingestion = [
+    "cryptography>=43,<46",
+    "docling>=2.30,<3",
+    "minio>=7.2,<8",
+    "pypdf>=5,<6",
+    "python-multipart>=0.0.12,<1",
+    "reportlab>=4,<5",
+]
+
+[tool.uv.workspace]
+members = [
+    "packages/fany-config",
+    "packages/fany-llm",
+    "packages/fany-obs",
+    "services/ingestion",
+    "services/graph",
+    "services/rules",
+    "services/agents",
+    "services/models",
+    "services/audit",
+    "services/output",
+    "services/portal",
+]
+
+[tool.uv.sources]
+fany-config = { workspace = true }
+fany-llm = { workspace = true }
+fany-obs = { workspace = true }
+fany-ingestion = { workspace = true }
+fany-graph = { workspace = true }
+fany-rules = { workspace = true }
+fany-agents = { workspace = true }
+fany-models = { workspace = true }
+fany-audit = { workspace = true }
+fany-output = { workspace = true }
+fany-portal = { workspace = true }
+
+[tool.uv]
+dev-dependencies = [
+    "ruff==0.6.9",
+    "mypy==1.11.2",
+    "pytest==8.3.4",
+    "pytest-asyncio==0.24.0",
+    "respx==0.21.1",
+    "httpx==0.27.2",
+    "prometheus-client==0.21.0",
+    "pypdf>=5,<6",
+    "reportlab>=4,<5",
+    "openpyxl>=3.1,<4",
+    "types-PyYAML>=6,<7",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["data", "portal"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "W"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["B011"]
+"tests/**/__init__.py" = ["F401"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+packages = ["packages.fany_config", "packages.fany_llm", "packages.fany_obs"]
+exclude = "data/"
+
+[[tool.mypy.overrides]]
+module = ["tests.*"]
+disallow_untyped_decorators = false
+
+[[tool.mypy.overrides]]
+module = ["fany_rules.*"]
+# The rules service is built to the same strict standard as the graph service;
+# declared here so `make typecheck` covers it once it is wired into the target.
+strict = true
+
+[[tool.mypy.overrides]]
+module = ["fany_models.*"]
+# The models service is built to the same strict standard as the agents service.
+strict = true
+[[tool.mypy.overrides]]
+module = ["fany_audit.*"]
+# The audit service is built to the same strict standard as the rules/models services.
+strict = true
+[[tool.mypy.overrides]]
+module = ["fany_portal.*"]
+# The portal BFF is built to the same strict standard as the other services.
+strict = true
+[[tool.mypy.overrides]]
+module = ["fany_output.*"]
+# The output service is built to the same strict standard as the audit/models services.
+strict = true
+
+[[tool.mypy.overrides]]
+# openpyxl ships no type stubs; imported by the Excel exporter. Treat the
+# missing stub as non-fatal (the exporter is exhaustively tested instead).
+module = ["openpyxl", "openpyxl.*"]
+ignore_missing_imports = true
+[[tool.mypy.overrides]]
+# reportlab ships no type stubs; imported by the output PDF renderer. Treat the
+# missing stub as non-fatal (the renderer is exhaustively tested instead).
+module = ["reportlab", "reportlab.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# The FalkorDB python client is installed only in the graph container (its
+# redis>=7.1 pin is incompatible with the workspace's arq pin). It is imported
+# lazily by the live store backend; treat the missing stub as non-fatal.
+module = ["falkordb", "falkordb.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Docling is an optional runtime dependency (services/ingestion extras). It is
+# imported lazily inside try/except so the service boots without it; treat the
+# missing stub as non-fatal.
+module = ["docling", "docling.*", "docling_core", "docling_core.*"]
+ignore_missing_imports = true
+[[tool.mypy.overrides]]
+# psycopg2 is imported lazily inside the postgres audit store (integration
+# only). Treat the missing stub as non-fatal.
+module = ["psycopg2", "psycopg2.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+addopts = "-q"
+markers = [
+    "integration: requires live docker infra (set REQUIRES_INFRA=1)",
+    "load: long-running load tests (set REQUIRES_LOAD_TEST=1)",
+]

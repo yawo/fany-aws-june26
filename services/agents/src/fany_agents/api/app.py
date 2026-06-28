@@ -1,0 +1,141 @@
+"""FastAPI application for the agent harness service (AGENTS_05).
+
+Exposes:
+    GET  /healthz /readyz        Liveness + readiness (via fany_obs).
+    POST /agents/run?deal_id=... Start a pipeline run; returns the run envelope.
+    GET  /agents/runs/{id}       Return run state (resumable).
+
+The harness runs deer-flow in-process (no per-subagent docker) and dispatches
+to specialist agents registered in the in-process registry. AGENTS_06 registers
+AGENTS_06's default specialists are registered on boot via
+`fany_agents.specialists.default_registry`; with no specialists registered
+a valid (empty) AdjustedFinancials.
+"""
+
+from __future__ import annotations
+
+import os
+from typing import Annotated, Any
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
+
+from fany_agents.harness import AgentsRunner, get_run_store
+from fany_agents.harness.audit import NullAuditBus
+from fany_agents.harness.runner import AgentsRunner as _Runner  # noqa: F401  (re-export)
+from fany_agents.specialists import default_registry
+
+# --------------------------------------------------------------------------- models
+
+
+class RunRequest(BaseModel):
+    graph_slice: dict[str, Any] | None = Field(
+        default=None,
+        description=(
+            "Optional deal graph slice as returned by AGENTS_02 GET /graph/query. "
+            "When omitted the harness fetches it from the graph service."
+        ),
+    )
+    rule_adjustments: list[dict[str, Any]] | None = Field(
+        default=None,
+        description="Optional rule adjustments (AGENTS_04). Fetched from the rules service when omitted.",
+    )
+    rule_flags: list[dict[str, Any]] | None = Field(
+        default=None,
+        description="Optional rule flags (AGENTS_04). Fetched from the rules service when omitted.",
+    )
+
+
+class RunResponse(BaseModel):
+    run_id: str
+    deal_id: str
+    status: str
+    confidence: float | None
+    adjusted_financials: dict[str, Any] | None
+    started_at: str
+    finished_at: str | None
+
+
+class RunDetailResponse(BaseModel):
+    run_id: str
+    deal_id: str
+    status: str
+    started_at: str
+    finished_at: str | None
+    dispatched: list[str]
+    failed_agents: list[str]
+    results_count: int
+    adjusted_financials: dict[str, Any] | None
+    confidence: float | None
+    transitions: list[dict[str, Any]]
+
+
+# --------------------------------------------------------------------------- app
+
+
+def create_app(runner: AgentsRunner | None = None) -> FastAPI:
+    from fany_obs import build_health_app
+
+    base = build_health_app("agents", ready_fn=lambda: True)
+    app = base
+    app.state.runner = runner
+
+    def _runner() -> AgentsRunner:
+        if app.state.runner is not None:
+            return app.state.runner  # type: ignore[no-any-return]
+        r = AgentsRunner(
+            registry=default_registry(),
+            audit_bus=NullAuditBus(),
+        )
+        app.state.runner = r
+        return r
+
+    @app.get("/")
+    async def root() -> dict[str, str]:
+        return {"service": "agents"}
+
+    @app.post("/agents/run", response_model=RunResponse, status_code=201)
+    async def start_run(
+        body: RunRequest,
+        deal_id: Annotated[str, "Deal ULID to run the pipeline for"],
+    ) -> RunResponse:
+        runner = _runner()
+        state = runner.start_run(
+            deal_id,
+            graph_slice=body.graph_slice,
+            rule_adjustments=body.rule_adjustments,
+            rule_flags=body.rule_flags,
+        )
+        return RunResponse(
+            run_id=state.run_id,
+            deal_id=state.deal_id,
+            status=state.status,
+            confidence=state.confidence,
+            adjusted_financials=state.adjusted_financials,
+            started_at=state.started_at,
+            finished_at=state.finished_at,
+        )
+
+    @app.get("/agents/runs/{run_id}", response_model=RunDetailResponse)
+    async def get_run(run_id: str) -> RunDetailResponse:
+        state = _runner().get_run(run_id)
+        if state is None:
+            raise HTTPException(404, f"run {run_id!r} not found")
+        data = state.to_dict()
+        return RunDetailResponse(**data)
+
+    @app.get("/agents/runs")
+    async def list_runs() -> dict[str, Any]:
+        store = get_run_store()
+        return {"runs": [r.to_dict() for r in store.all_runs()], "count": len(store.all_runs())}
+
+    return app
+
+
+app = create_app()
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("AGENTS_PORT", "8085")))

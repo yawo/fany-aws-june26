@@ -1,0 +1,5 @@
+region,country,implied_erp,historical_erp
+Europe,Germany,0.055,0.06
+Europe,France,0.058,0.062
+Europe,Eurozone,0.056,0.06
+Global,United States,0.045,0.05
