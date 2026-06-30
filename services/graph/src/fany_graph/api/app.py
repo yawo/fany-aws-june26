@@ -293,7 +293,8 @@ def create_app(registry: GraphRegistry | None = None) -> FastAPI:
         if vector_store is None:
             import os
 
-            if os.environ.get("FANY_USE_VECTOR_STORE", "0") == "1":
+            # ponytail: vector store ON by default (set FANY_USE_VECTOR_STORE=0 to disable)
+            if os.environ.get("FANY_USE_VECTOR_STORE", "1") != "0":
                 dsn = os.environ.get("FANY_VECTOR_STORE_DSN") or os.environ.get("POSTGRES_DSN")
                 vector_store = build_vector_store(dsn=dsn, use_memory=not dsn)
         return ExtractionPipeline(

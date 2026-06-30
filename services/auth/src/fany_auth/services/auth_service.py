@@ -40,10 +40,55 @@ _audit = logging.getLogger("fany_auth.audit")
 
 
 def _audit_event(event: str, *, user_id: str = "", ip: str = "", **extra: Any) -> None:
-    """Structured audit log for auth events (SOC2/ISO 27001 trail)."""
+    """Structured audit log + Redis stream publish for auth events (S9)."""
     import json
 
-    _audit.info(json.dumps({"event": event, "user_id": user_id, "ip": ip, **extra}))
+    payload = {"event": event, "user_id": user_id, "ip": ip, **extra}
+    _audit.info(json.dumps(payload))
+    # S9: publish to the shared audit Redis stream for persistence by AGENTS_08
+    _publish_to_audit_stream(event, user_id=user_id, ip=ip, extra=extra)
+
+
+def _publish_to_audit_stream(
+    event: str, *, user_id: str, ip: str, extra: dict[str, Any]
+) -> None:
+    """Best-effort publish to fany:audit Redis stream."""
+    import json
+    import os
+    from datetime import UTC, datetime
+
+    redis_url = os.environ.get("AUTH_REDIS_URL", "") or os.environ.get("REDIS_URL", "")
+    if not redis_url:
+        return
+    try:
+        from fany_config import AuditEvent, AuditEventType, new_id
+
+        # Map auth event strings to canonical types (best-effort)
+        type_map = {
+            "login_success": AuditEventType.AUTH_LOGIN_SUCCESS,
+            "login_failed": AuditEventType.AUTH_LOGIN_FAILED,
+            "login_locked": AuditEventType.AUTH_LOGIN_LOCKED,
+            "password_changed": AuditEventType.AUTH_PASSWORD_CHANGED,
+            "password_reset": AuditEventType.AUTH_PASSWORD_RESET,
+            "mfa_enabled": AuditEventType.AUTH_MFA_ENABLED,
+            "mfa_disabled": AuditEventType.AUTH_MFA_DISABLED,
+        }
+        event_type = type_map.get(event)
+        if event_type is None:
+            return
+        audit_event = AuditEvent(
+            ulid=new_id(),
+            ts=datetime.now(UTC).isoformat(),
+            event=event_type,
+            actor=user_id or "anonymous",
+            extra={"ip": ip, **extra},
+        )
+        import redis
+
+        r = redis.from_url(redis_url, decode_responses=True)
+        r.xadd("fany:audit", {"event": json.dumps(audit_event.model_dump(mode="json"))})
+    except Exception:
+        pass  # ponytail: best-effort, never block login on audit publish failure
 
 
 class AuthError(Exception):
@@ -149,15 +194,27 @@ class AuthService:
         user_agent: str | None = None,
         ip_address: str | None = None,
     ) -> TokenPair:
+        from fany_auth.middleware.rate_limit import (
+            clear_failed_logins,
+            is_account_locked,
+            record_failed_login,
+        )
+
+        if is_account_locked(email):
+            _audit_event("login_locked", ip=ip_address or "", reason="account_locked")
+            raise AuthError("account temporarily locked", status=423)
         user = self._store.get_user_by_email(email)
         if user is None or not user.password_hash:
+            record_failed_login(email)
             _audit_event("login_failed", ip=ip_address or "", reason="unknown_user")
             raise AuthError("invalid credentials", status=401)
         if not self._passwords.verify(user.password_hash, password):
+            record_failed_login(email)
             _audit_event("login_failed", user_id=user.id, ip=ip_address or "", reason="bad_password")
             raise AuthError("invalid credentials", status=401)
         if user.status == "inactive":
             raise AuthError("account is inactive", status=403)
+        clear_failed_logins(email)
         # AGENTS_16 §2.5: if MFA is enabled, require the second factor. The
         # route returns ``mfa_required: true`` so the SPA prompts for the
         # TOTP code; the second step is ``POST /auth/login/mfa``.
@@ -181,10 +238,20 @@ class AuthService:
         ip_address: str | None = None,
     ) -> TokenPair:
         """``POST /auth/login/mfa`` (AGENTS_16 §2.5)."""
+        from fany_auth.middleware.rate_limit import (
+            clear_failed_logins,
+            is_account_locked,
+            record_failed_login,
+        )
+
+        if is_account_locked(email):
+            raise AuthError("account temporarily locked", status=423)
         user = self._store.get_user_by_email(email)
         if user is None or not user.password_hash:
+            record_failed_login(email)
             raise AuthError("invalid credentials", status=401)
         if not self._passwords.verify(user.password_hash, password):
+            record_failed_login(email)
             raise AuthError("invalid credentials", status=401)
         if user.status == "inactive":
             raise AuthError("account is inactive", status=403)
@@ -194,11 +261,13 @@ class AuthService:
         if mfa is None or not mfa.mfa_enabled or not mfa.mfa_secret_encrypted:
             raise AuthError("MFA not enabled for this account", status=400)
         secret = self._decrypt_mfa_secret(mfa.mfa_secret_encrypted)
-        if not self._totp.verify(secret=secret, code=mfa_code):
+        if not self._totp.verify(secret=secret, code=mfa_code, user_id=user.id):
             # Backup-code fallback (AGENTS_16 §2.5: "Backup codes work as
             # fallback"). Consumes the code on success (single-use).
             if not self._mfa_store.consume_backup_code(user.id, mfa_code):
+                record_failed_login(email)
                 raise AuthError("invalid MFA code", status=401)
+        clear_failed_logins(email)
         self._store.update_user(
             user.id,
             UserUpdate(last_login_at=datetime.now(UTC).isoformat()),
@@ -292,6 +361,13 @@ class AuthService:
         user_id = self._store.consume_password_reset(_hash_token(token))
         if user_id is None:
             raise AuthError("invalid or expired reset token", status=400)
+        # S3: validate password strength before hashing
+        from fany_auth.services.password_service import validate_strength
+
+        try:
+            validate_strength(new_password)
+        except ValueError as exc:
+            raise AuthError(str(exc), status=422) from exc
         new_hash = self._passwords.hash(new_password)
         self._store.set_password_hash(user_id, new_hash)
         self._sessions.revoke_all_for_user(user_id)
@@ -305,25 +381,39 @@ class AuthService:
             user.password_hash, current_password
         ):
             raise AuthError("current password is incorrect", status=400)
+        # S3: validate password strength before hashing
+        from fany_auth.services.password_service import validate_strength
+
+        try:
+            validate_strength(new_password)
+        except ValueError as exc:
+            raise AuthError(str(exc), status=422) from exc
         self._store.set_password_hash(user_id, self._passwords.hash(new_password))
         self._sessions.revoke_all_for_user(user_id)
         _audit_event("password_changed", user_id=user_id)
 
     # ----------------------------------------------------------- MFA (AGENTS_16 §2.7)
 
-    def enable_mfa(self, *, user_id: str) -> MfaSetup:
+    def enable_mfa(self, *, user_id: str, password: str | None = None) -> MfaSetup:
         """Generate a TOTP secret + QR URL + backup codes (AGENTS_16 §2.5).
 
         The secret is encrypted at rest (AES-256-GCM, §5) before the store
         persists it; the plaintext secret is returned exactly once so the
         authenticator app can enroll it. Backup codes are bcrypt-hashed before
         storage and returned as plaintext exactly once (§5).
+
+        S8: requires password re-confirmation before enabling MFA.
         """
         if self._mfa_store is None or self._totp is None:
             raise AuthError("MFA not available on this store", status=503)
         user = self._store.get_user(user_id)
         if user is None:
             raise AuthError("user not found", status=404)
+        # S8: verify password before proceeding
+        if not password:
+            raise AuthError("password is required to enable MFA", status=400)
+        if not user.password_hash or not self._passwords.verify(user.password_hash, password):
+            raise AuthError("invalid credentials", status=401)
         secret = self._totp.generate_secret()
         backup_codes = self._totp.generate_backup_codes()
         encrypted = self._encrypt_mfa_secret(secret)
@@ -354,6 +444,7 @@ class AuthService:
         if mfa is None or not mfa.mfa_secret_encrypted:
             raise AuthError("MFA not set up for this account", status=400)
         secret = self._decrypt_mfa_secret(mfa.mfa_secret_encrypted)
+        # ponytail: don't track replay for the enrollment verify step
         ok = self._totp.verify(secret=secret, code=code)
         if ok and not mfa.mfa_enabled:
             self._mfa_store.upsert_mfa(
@@ -361,7 +452,12 @@ class AuthService:
             )
             _audit_event("mfa_enabled", user_id=user_id)
         elif not ok:
-            # Backup-code fallback (one-shot; does not enable MFA).
+            # During enrollment (mfa_enabled=False), reject backup codes —
+            # they should only be consumed after MFA is fully enabled.
+            if not mfa.mfa_enabled:
+                return MfaVerifyResponse(
+                    verified=False, recovery_codes_remaining=len(mfa.backup_codes)
+                )
             if not self._mfa_store.consume_backup_code(user_id, code):
                 return MfaVerifyResponse(
                     verified=False, recovery_codes_remaining=len(mfa.backup_codes)
@@ -383,7 +479,7 @@ class AuthService:
         # Require a valid TOTP code OR a backup code.
         if mfa.mfa_secret_encrypted and self._totp is not None:
             secret = self._decrypt_mfa_secret(mfa.mfa_secret_encrypted)
-            if self._totp.verify(secret=secret, code=code):
+            if self._totp.verify(secret=secret, code=code, user_id=user_id):
                 self._mfa_store.delete_mfa(user_id)
                 _audit_event("mfa_disabled", user_id=user_id)
                 return True

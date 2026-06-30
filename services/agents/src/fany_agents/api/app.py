@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field
 from fany_agents.harness import AgentsRunner
 from fany_agents.harness.audit import NullAuditBus
 from fany_agents.harness.runner import AgentsRunner as _Runner  # noqa: F401  (re-export)
+from fany_agents.signal import compute_signal
 from fany_agents.specialists import default_registry
 
 # --------------------------------------------------------------------------- models
@@ -151,6 +152,44 @@ def create_app(runner: AgentsRunner | None = None) -> FastAPI:
     async def list_runs() -> dict[str, Any]:
         store = _run_store()
         return {"runs": [r.to_dict() for r in store.all_runs()], "count": len(store.all_runs())}
+
+    @app.get("/agents/signal/{deal_id}")
+    async def get_signal(deal_id: str) -> dict[str, Any]:
+        """Investment signal for a deal — PROCEED / CAUTION / DO_NOT_PROCEED.
+
+        Derives from the latest run's per-agent confidence scores and
+        the red-flag count (flags with materiality='high').
+        """
+        # ponytail: reuse _runner() to find the latest run for the deal
+        store = _run_store()
+        runs = [r for r in store.all_runs() if r.deal_id == deal_id]
+        if not runs:
+            raise HTTPException(404, f"no runs found for deal {deal_id!r}")
+        latest = max(runs, key=lambda r: r.started_at)
+        # Extract confidence scores from component breakdown
+        components = latest.to_dict().get("components", []) if hasattr(latest, "to_dict") else []
+        af = latest.to_dict().get("adjusted_financials") if hasattr(latest, "to_dict") else None
+        # Gather per-agent confidence values
+        confidence_scores: list[float] = []
+        for comp in components:
+            if isinstance(comp, dict) and "value" in comp:
+                confidence_scores.append(float(comp["value"]))
+        # ponytail: fall back to overall confidence if no component breakdown
+        if not confidence_scores and latest.confidence is not None:
+            confidence_scores = [latest.confidence]
+        # Count red flags (materiality=high flags from adjusted financials)
+        red_flags = 0
+        if isinstance(af, dict):
+            for flag in af.get("flags", []):
+                if isinstance(flag, dict) and flag.get("materiality") == "high":
+                    red_flags += 1
+        signal = compute_signal(confidence_scores, red_flags)
+        avg = sum(confidence_scores) / len(confidence_scores) if confidence_scores else 0.0
+        return {
+            "signal": signal.value,
+            "confidence_avg": round(avg, 4),
+            "red_flags": red_flags,
+        }
 
     return app
 

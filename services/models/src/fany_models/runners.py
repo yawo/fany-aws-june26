@@ -75,10 +75,31 @@ class ModelsRunner:
         return self.loader.load(deal_id)
 
     def run_dcf(
-        self, deal_id: str, *, run_id: str, af: AdjustedFinancials | None = None
+        self,
+        deal_id: str,
+        *,
+        run_id: str,
+        af: AdjustedFinancials | None = None,
+        country: str | None = None,
+        region: str | None = None,
+        sector: str | None = None,
     ) -> DCFResult:
         af = af or self.load_adjusted_financials(deal_id)
-        return self.dcf.run(af, run_id=run_id, audit_bus=self.audit_bus)
+        # ponytail: override DCF model params only when caller provides them
+        dcf = self.dcf
+        if country or region or sector:
+            dcf = DCFModel(
+                loader=dcf.loader,
+                horizon=dcf.horizon,
+                growth=dcf.growth,
+                terminal_growth=dcf.terminal_growth,
+                cost_of_debt=dcf.cost_of_debt,
+                debt_weight=dcf.debt_weight,
+                country=country or dcf.country,
+                region=region or dcf.region,
+                sector=sector or dcf.sector,
+            )
+        return dcf.run(af, run_id=run_id, audit_bus=self.audit_bus)
 
     def run_lbo(
         self, deal_id: str, *, run_id: str, af: AdjustedFinancials | None = None

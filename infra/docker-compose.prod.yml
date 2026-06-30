@@ -13,70 +13,288 @@
 #     attachment except for `portal`);
 #   - un-publishes the data-store + internal-service host ports so they are
 #     not bound on the host at all (the portal reaches them over the bridge);
-#   - leaves only `portal` published on the host edge.
+#   - leaves only `portal` published on the host edge;
+#   - adds resource limits (I1) and production hardening (I5): restart policy,
+#     env_file, and deploy constraints for all services.
 #
 # Usage:
 #   docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml up -d
 name: fany
 
 services:
-  # Data stores: no host port binding in production (reachable only over the
-  # internal bridge by the fany services). The dev compose publishes these for
-  # local psql/redis inspection; prod drops them.
+  # ---------------------------------------------------------------------------
+  # Infrastructure: data stores
+  # ---------------------------------------------------------------------------
   postgres:
     ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 2G
+
   falkordb:
     ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+
   minio:
     ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+
   redis:
     ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+
   presidio:
     ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+
   presidio-anonymizer:
     ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
 
-  # Internal fany services: no host port binding in production. The portal BFF
-  # is the sole browser ingress; every other service is reachable only over
-  # fany.internal.
+  # ---------------------------------------------------------------------------
+  # Internal fany services: medium tier (cpu: 1.0, memory: 1G)
+  # ---------------------------------------------------------------------------
   ingestion:
     ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+
   graph:
     ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+
   rules:
     ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+
   models:
     ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+
   agents:
     ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+
   audit:
     ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+
   output:
     ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1G
+
+  # ---------------------------------------------------------------------------
+  # Internal fany services: small tier (cpu: 0.5, memory: 512M)
+  # ---------------------------------------------------------------------------
   branding:
     ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
   dashboard:
     ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
   settings:
     ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
   admin:
     ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
   auth:
     ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
   billing:
     ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
   teams:
     ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
   integrations:
     ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
   notifications:
     ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
+  # ---------------------------------------------------------------------------
+  # Utility services: small tier (cpu: 0.5, memory: 512M)
+  # ---------------------------------------------------------------------------
   smoke:
     ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
 
-  # Portal stays on both networks + keeps its host port so the browser can
-  # reach it. Every other service is internal-only.
+  arq-scheduler:
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
+  jaeger:
+    ports: !reset []
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+
+  # ---------------------------------------------------------------------------
+  # Portal BFF: small tier, stays on both networks + keeps its host port so
+  # the browser can reach it. Every other service is internal-only.
+  # ---------------------------------------------------------------------------
   portal:
+    restart: unless-stopped
+    env_file: .env
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
     networks:
       - fany.internal
       - fany.edge

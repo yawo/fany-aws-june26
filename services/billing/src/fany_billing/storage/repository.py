@@ -25,6 +25,7 @@ from fany_billing.models import (
     BillingAccount,
     BillingAccountCreate,
     BillingAccountUpdate,
+    DealEngagement,
     InvoiceRow,
     SubscriptionStatus,
     Tier,
@@ -116,6 +117,7 @@ class InMemoryBillingStore:
         self._invoices_by_account: dict[str, list[str]] = {}
         # org_id -> {"used": deals run, "remaining": deal_credits_remaining}
         self._credits: dict[str, dict[str, int]] = {}
+        self._engagements: list[DealEngagement] = []
         self._seed()
 
     def _seed(self) -> None:
@@ -328,6 +330,17 @@ class InMemoryBillingStore:
             # which is additive on ``deal_credits_remaining``.
             return None
 
+    # ------------------------------------------------------- deal engagements
+
+    def create_engagement(self, engagement: DealEngagement) -> DealEngagement:
+        with self._lock:
+            self._engagements.append(engagement)
+            return engagement
+
+    def list_engagements(self, organization_id: str) -> list[DealEngagement]:
+        with self._lock:
+            return [e for e in self._engagements if e.organization_id == organization_id]
+
     def close(self) -> None:
         with self._lock:
             self._accounts.clear()
@@ -336,6 +349,7 @@ class InMemoryBillingStore:
             self._invoices.clear()
             self._invoices_by_account.clear()
             self._credits.clear()
+            self._engagements.clear()
             self._tiers.clear()
             self._tiers_by_price.clear()
             self._seed()

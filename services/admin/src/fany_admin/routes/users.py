@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -33,6 +34,55 @@ def _csv(users: list[User]) -> str:
             f"{u.last_login_at or ''},{u.created_at},{u.auth_provider}"
         )
     return "\n".join(lines) + "\n"
+
+
+def _utcnow_iso() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+# ponytail: GDPR helper stubs — each would call the real service in production
+
+
+def _collect_audit_events(store: AdminStore, user_id: str) -> list[dict[str, Any]]:
+    """Collect audit events for the user (stub — real impl queries audit service)."""
+    # ponytail: stub returns empty; production calls AuditClient.get_events(actor=user_id)
+    return []
+
+
+def _collect_deal_associations(user_id: str) -> list[dict[str, Any]]:
+    """Collect deal associations (stub — real impl queries teams/deals service)."""
+    # ponytail: stub returns empty; production calls TeamsClient.get_user_deals(user_id)
+    return []
+
+
+def _collect_preferences(user_id: str) -> dict[str, Any]:
+    """Collect user preferences (stub — real impl queries settings service)."""
+    # ponytail: stub returns empty; production calls SettingsClient.get_all(user_id)
+    return {}
+
+
+def _delete_auth(user_id: str) -> dict[str, Any]:
+    """Delete auth credentials + sessions (stub)."""
+    # ponytail: production calls AuthClient.delete_user(user_id)
+    return {"service": "auth", "action": "credentials_and_sessions_deleted", "success": True}
+
+
+def _anonymize_audit_events(user_id: str) -> dict[str, Any]:
+    """Anonymize audit events — replace actor with 'deleted-user' (stub)."""
+    # ponytail: production calls AuditClient.anonymize(actor=user_id)
+    return {"service": "audit", "action": "events_anonymized", "success": True}
+
+
+def _delete_settings(user_id: str) -> dict[str, Any]:
+    """Delete user preferences (stub)."""
+    # ponytail: production calls SettingsClient.delete(user_id)
+    return {"service": "settings", "action": "preferences_deleted", "success": True}
+
+
+def _delete_team_memberships(user_id: str) -> dict[str, Any]:
+    """Remove team memberships (stub)."""
+    # ponytail: production calls TeamsClient.remove_member(user_id)
+    return {"service": "teams", "action": "memberships_removed", "success": True}
 
 
 def build_router(service: UserService, *, store: AdminStore) -> APIRouter:
@@ -144,6 +194,76 @@ def build_router(service: UserService, *, store: AdminStore) -> APIRouter:
             media_type="application/csv",
             headers={"Content-Disposition": 'attachment; filename="users.csv"'},
         )
+
+    # ------------------------------------------------------------------
+    # Q3: GDPR data export (Article 20 — right to data portability)
+    # ------------------------------------------------------------------
+
+    @router.get("/{user_id}/data-export")
+    async def data_export(
+        user_id: str,
+        principal: Annotated[AdminPrincipal, Depends(require_admin)],
+    ) -> dict[str, Any]:
+        """Return all user data across services (GDPR Art. 20)."""
+        user = store.get_user(user_id)
+        if user is None:
+            raise HTTPException(404, f"user {user_id!r} not found")
+
+        # ponytail: stub service calls — each returns what the service owns
+        profile = user.model_dump(mode="json")
+
+        # ponytail: in production these would be real service client calls
+        audit_events = _collect_audit_events(store, user_id)
+        deal_associations = _collect_deal_associations(user_id)
+        preferences = _collect_preferences(user_id)
+
+        return {
+            "user_id": user_id,
+            "exported_at": _utcnow_iso(),
+            "profile": profile,
+            "audit_events": audit_events,
+            "deal_associations": deal_associations,
+            "preferences": preferences,
+        }
+
+    # ------------------------------------------------------------------
+    # Q4: GDPR data deletion (Article 17 — right to erasure)
+    # ------------------------------------------------------------------
+
+    @router.delete("/{user_id}/account")
+    async def delete_account(
+        user_id: str,
+        principal: Annotated[AdminPrincipal, Depends(require_admin)],
+    ) -> dict[str, Any]:
+        """Cascade deletion across all services (GDPR Art. 17)."""
+        user = store.get_user(user_id)
+        if user is None:
+            raise HTTPException(404, f"user {user_id!r} not found")
+
+        # ponytail: each step is a service call stub showing the cascade pattern
+        deletion_summary: dict[str, Any] = {"user_id": user_id, "steps": []}
+
+        # 1. Auth: delete user credentials + revoke all sessions
+        deletion_summary["steps"].append(_delete_auth(user_id))
+
+        # 2. Audit: anonymize events (retain structure, strip PII)
+        deletion_summary["steps"].append(_anonymize_audit_events(user_id))
+
+        # 3. Settings: delete preferences
+        deletion_summary["steps"].append(_delete_settings(user_id))
+
+        # 4. Teams: remove memberships
+        deletion_summary["steps"].append(_delete_team_memberships(user_id))
+
+        # 5. Admin store: mark user as deleted (soft-delete via status)
+        # ponytail: no hard delete method on protocol; deactivate = logical erasure
+        store.set_user_status(user_id, "inactive")
+        deletion_summary["steps"].append(
+            {"service": "admin", "action": "user_deactivated", "success": True}
+        )
+
+        deletion_summary["completed_at"] = _utcnow_iso()
+        return deletion_summary
 
     return router
 

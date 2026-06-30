@@ -31,7 +31,7 @@ def test_reset_password_flow(client) -> None:
     token = _reset_token(client, SEED_ADMIN_EMAIL)
     resp = client.post(
         "/auth/reset-password",
-        json={"token": token, "new_password": "new-password-123"},
+        json={"token": token, "new_password": "NewPass#123x"},
     )
     assert resp.status_code == 200, resp.text
 
@@ -42,7 +42,7 @@ def test_reset_password_flow(client) -> None:
     assert old.status_code == 401
     new = client.post(
         "/auth/login",
-        json={"email": SEED_ADMIN_EMAIL, "password": "new-password-123"},
+        json={"email": SEED_ADMIN_EMAIL, "password": "NewPass#123x"},
     )
     assert new.status_code == 200
 
@@ -50,7 +50,7 @@ def test_reset_password_flow(client) -> None:
 def test_reset_password_invalid_token(client) -> None:
     resp = client.post(
         "/auth/reset-password",
-        json={"token": "not-a-real-token", "new_password": "new-password-123"},
+        json={"token": "not-a-real-token", "new_password": "NewPass#123x"},
     )
     assert resp.status_code == 400
 
@@ -59,12 +59,12 @@ def test_reset_token_single_use(client) -> None:
     token = _reset_token(client, SEED_ADMIN_EMAIL)
     first = client.post(
         "/auth/reset-password",
-        json={"token": token, "new_password": "new-password-123"},
+        json={"token": token, "new_password": "NewPass#123x"},
     )
     assert first.status_code == 200
     second = client.post(
         "/auth/reset-password",
-        json={"token": token, "new_password": "another-password-456"},
+        json={"token": token, "new_password": "AnotherP@55w"},
     )
     assert second.status_code == 400
 
@@ -72,7 +72,7 @@ def test_reset_token_single_use(client) -> None:
 def test_change_password_requires_auth(client) -> None:
     resp = client.post(
         "/auth/change-password",
-        json={"current_password": "x", "new_password": "new-password-123"},
+        json={"current_password": "x", "new_password": "NewPass#123x"},
     )
     assert resp.status_code == 401
 
@@ -81,7 +81,7 @@ def test_change_password_wrong_current(client) -> None:
     data = login_as(client, SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD)
     resp = client.post(
         "/auth/change-password",
-        json={"current_password": "wrong", "new_password": "new-password-123"},
+        json={"current_password": "wrong", "new_password": "NewPass#123x"},
         headers=auth_headers(data["access_token"]),
     )
     assert resp.status_code == 400
@@ -91,13 +91,13 @@ def test_change_password_success(client) -> None:
     data = login_as(client, SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD)
     resp = client.post(
         "/auth/change-password",
-        json={"current_password": SEED_ADMIN_PASSWORD, "new_password": "changed-pw-123"},
+        json={"current_password": SEED_ADMIN_PASSWORD, "new_password": "ChangedP@55!"},
         headers=auth_headers(data["access_token"]),
     )
     assert resp.status_code == 200, resp.text
     # New password logs in.
     new = client.post(
         "/auth/login",
-        json={"email": SEED_ADMIN_EMAIL, "password": "changed-pw-123"},
+        json={"email": SEED_ADMIN_EMAIL, "password": "ChangedP@55!"},
     )
     assert new.status_code == 200

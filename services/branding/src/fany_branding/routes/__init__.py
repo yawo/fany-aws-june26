@@ -9,14 +9,25 @@ can proxy logo bytes back to the browser.
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import Response
+from pydantic import BaseModel
 
 from fany_branding.services.domain_verifier import DomainVerifier
 from fany_branding.services.template_renderer import EmailTemplateRenderer
 from fany_branding.services.tls_provisioner import TLSProvisioner
 from fany_branding.storage import BrandingStore
 from fany_branding.storage.logo_store import LogoStore
+
+
+class _RenderEmailRequest(BaseModel):
+    """Request body for POST /branding/render-email (Year 2 stub)."""
+
+    template_name: str
+    context: dict[str, Any]
+    brand_id: str
 
 
 def register_routes(
@@ -54,6 +65,27 @@ def register_routes(
             raise HTTPException(status_code=404, detail="brand asset not found")
         data, content_type = blob
         return Response(content=data, media_type=content_type)
+
+    # ponytail: stub for Year 2 — white-label email notifications
+    @app.post("/branding/render-email")
+    async def render_email(body: _RenderEmailRequest) -> dict[str, str]:
+        """Render a branded notification email (Year 2).
+
+        Accepts a template name, context variables, and brand_id. Returns
+        the rendered HTML with branding applied.
+        """
+        from fany_branding.services.template_renderer import render_notification_email
+
+        # Resolve brand config from store (simplified: use brand_id as org lookup)
+        brand_row = store.get_brand_config(body.brand_id)
+        brand_config: dict[str, Any] = {}
+        if brand_row is not None:
+            brand_config = {
+                "company_name": getattr(brand_row, "company_name", "Fany"),
+                "primary_color": getattr(brand_row, "primary_color", "#1a56db"),
+            }
+        html = render_notification_email(body.template_name, body.context, brand_config)
+        return {"html": html}
 
 
 __all__ = ["register_routes"]

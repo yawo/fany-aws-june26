@@ -1,5 +1,30 @@
 country,tenor,rate,pct
 Germany,10y,0.025,2.5
+France,10y,0.030,3.0
+United Kingdom,10y,0.042,4.2
+Italy,10y,0.040,4.0
+Spain,10y,0.035,3.5
+Netherlands,10y,0.027,2.7
+Belgium,10y,0.030,3.0
+Switzerland,10y,0.010,1.0
+Sweden,10y,0.025,2.5
+Norway,10y,0.035,3.5
+Denmark,10y,0.022,2.2
+Finland,10y,0.028,2.8
+Austria,10y,0.028,2.8
+Ireland,10y,0.028,2.8
+Portugal,10y,0.032,3.2
+Greece,10y,0.038,3.8
+Poland,10y,0.055,5.5
+Czech Republic,10y,0.040,4.0
+Hungary,10y,0.065,6.5
+Romania,10y,0.060,6.0
+Luxembourg,10y,0.025,2.5
 Eurozone,10y,0.025,2.5
-United States,10y,0.04,4.0
-France,10y,0.03,3.0
+United States,10y,0.040,4.0
+Japan,10y,0.008,0.8
+China,10y,0.028,2.8
+India,10y,0.072,7.2
+Brazil,10y,0.105,10.5
+Canada,10y,0.032,3.2
+Australia,10y,0.038,3.8

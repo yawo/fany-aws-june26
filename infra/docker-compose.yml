@@ -2,6 +2,12 @@
 # All services share the fany.internal network; no per-request auth in v1.
 name: fany
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   postgres:
     # pgvector provides the `vector` extension; pgvectorscale ships in the
@@ -25,6 +31,7 @@ services:
       retries: 12
     networks:
       - fany.internal
+    logging: *default-logging
 
   falkordb:
     image: falkordb/falkordb:latest
@@ -43,6 +50,7 @@ services:
       retries: 12
     networks:
       - fany.internal
+    logging: *default-logging
 
   minio:
     image: quay.io/minio/minio:latest
@@ -64,6 +72,7 @@ services:
       retries: 12
     networks:
       - fany.internal
+    logging: *default-logging
 
   redis:
     image: redis:7-alpine
@@ -81,6 +90,7 @@ services:
       retries: 12
     networks:
       - fany.internal
+    logging: *default-logging
 
   arq-scheduler:
     # arq worker with built-in cron scheduler; runs cron-scheduled jobs
@@ -104,6 +114,7 @@ services:
       retries: 6
     networks:
       - fany.internal
+    logging: *default-logging
 
   presidio:
     # Microsoft Presidio analyzer + anonymizer (AGENTS_00 owns the image;
@@ -129,6 +140,7 @@ services:
       retries: 12
     networks:
       - fany.internal
+    logging: *default-logging
 
   presidio-anonymizer:
     # Presidio anonymizer sidecar (FULL_REVIEW_1 B1): the analyzer detects
@@ -149,6 +161,7 @@ services:
       retries: 12
     networks:
       - fany.internal
+    logging: *default-logging
 
   smoke:
     # Minimal FastAPI service exposing /healthz + /readyz via fany_obs.
@@ -169,6 +182,8 @@ services:
         condition: service_healthy
       falkordb:
         condition: service_healthy
+      minio:
+        condition: service_healthy
       redis:
         condition: service_healthy
     ports:
@@ -180,6 +195,7 @@ services:
       retries: 12
     networks:
       - fany.internal
+    logging: *default-logging
 
   ingestion:
     # Layer 1 ingestion & document management service (FastAPI + Docling).
@@ -218,6 +234,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      falkordb:
+        condition: service_healthy
       minio:
         condition: service_healthy
       redis:
@@ -231,6 +249,7 @@ services:
       retries: 12
     networks:
       - fany.internal
+    logging: *default-logging
 
   graph:
     # Layer 2 graph schema + IFRS normalisation service (AGENTS_02), and the
@@ -284,6 +303,8 @@ services:
         condition: service_healthy
       falkordb:
         condition: service_healthy
+      minio:
+        condition: service_healthy
       redis:
         condition: service_healthy
       ingestion:
@@ -297,6 +318,7 @@ services:
       retries: 12
     networks:
       - fany.internal
+    logging: *default-logging
 
   rules:
     # Layer 4 rules engine service (AGENTS_04): versioned CFI/SEC/ESMA rule
@@ -336,6 +358,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      falkordb:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
       redis:
         condition: service_healthy
     ports:
@@ -347,6 +373,7 @@ services:
       retries: 12
     networks:
       - fany.internal
+    logging: *default-logging
 
   models:
     # Layer 5 financial models service (AGENTS_07): DCF + LBO from adjusted
@@ -381,6 +408,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      falkordb:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
       redis:
         condition: service_healthy
     ports:
@@ -392,6 +423,7 @@ services:
       retries: 12
     networks:
       - fany.internal
+    logging: *default-logging
 
   agents:
     # Layer 3 agent harness (AGENTS_05): deer-flow in-process orchestration +
@@ -432,6 +464,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      falkordb:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
       redis:
         condition: service_healthy
     ports:
@@ -443,6 +479,8 @@ services:
       retries: 12
     networks:
       - fany.internal
+    logging: *default-logging
+
   audit:
     # Layer 3 audit trail + Presidio anonymisation + feedback pipeline
     # (AGENTS_08). Owns the append-only, versioned JSON audit trail consumed
@@ -473,6 +511,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      falkordb:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
       redis:
         condition: service_healthy
     ports:
@@ -484,6 +526,7 @@ services:
       retries: 12
     networks:
       - fany.internal
+    logging: *default-logging
 
   output:
     # Layer Output service (AGENTS_09): one-page + analysis pack PDFs,
@@ -521,6 +564,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      falkordb:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
       redis:
         condition: service_healthy
     ports:
@@ -532,6 +579,7 @@ services:
       retries: 12
     networks:
       - fany.internal
+    logging: *default-logging
 
   branding:
     # Branding service (AGENTS_19): custom branding, custom domains
@@ -563,6 +611,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      minio:
+        condition: service_healthy
     ports:
       - "${BRANDING_PORT:-8097}:8097"
     healthcheck:
@@ -572,6 +622,7 @@ services:
       retries: 12
     networks:
       - fany.internal
+    logging: *default-logging
 
   portal:
     # Client portal BFF (AGENTS_10): auth-aware gateway that proxies browser
@@ -633,6 +684,7 @@ services:
     networks:
       - fany.internal
       - fany.edge
+    logging: *default-logging
 
 
   dashboard:
@@ -669,6 +721,7 @@ services:
       retries: 12
     networks:
       - fany.internal
+    logging: *default-logging
 
   settings:
     # User preferences & settings service (AGENTS_13): per-user notifications,
@@ -696,6 +749,7 @@ services:
       retries: 12
     networks:
       - fany.internal
+    logging: *default-logging
 
 
   admin:
@@ -726,6 +780,7 @@ services:
       retries: 12
     networks:
       - fany.internal
+    logging: *default-logging
 
   auth:
     # Auth & RBAC service (AGENTS_15): email/password, Google OAuth, JWT
@@ -772,6 +827,7 @@ services:
       retries: 12
     networks:
       - fany.internal
+    logging: *default-logging
 
   billing:
     # Billing service (AGENTS_16): Stripe billing integration, subscription
@@ -810,6 +866,7 @@ services:
       retries: 12
     networks:
       - fany.internal
+    logging: *default-logging
 
   teams:
     # Teams service (AGENTS_17): team management with sub-organizations, team
@@ -840,6 +897,7 @@ services:
       retries: 12
     networks:
       - fany.internal
+    logging: *default-logging
 
   integrations:
     # Integrations service (AGENTS_18): webhook notifications, data room
@@ -877,6 +935,7 @@ services:
       retries: 12
     networks:
       - fany.internal
+    logging: *default-logging
 
   notifications:
     # Notifications service (PLAN_ADDITION_1 §15): per-user notification inbox
@@ -908,6 +967,26 @@ services:
       retries: 12
     networks:
       - fany.internal
+    logging: *default-logging
+
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    container_name: fany-jaeger
+    restart: unless-stopped
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "${JAEGER_UI_PORT:-16686}:16686"
+      - "${JAEGER_OTLP_HTTP_PORT:-4318}:4318"
+      - "${JAEGER_OTLP_GRPC_PORT:-4317}:4317"
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:16687"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - fany.internal
+    logging: *default-logging
 
 
 networks:

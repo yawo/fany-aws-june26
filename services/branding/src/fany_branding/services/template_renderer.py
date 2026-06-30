@@ -170,4 +170,43 @@ class EmailTemplateRenderer:
         )
 
 
-__all__ = ["DEFAULT_TEMPLATES", "EmailTemplateRenderer", "extract_variables"]
+def render_notification_email(
+    template_name: str, context: dict[str, Any], brand_config: dict[str, Any]
+) -> str:
+    """Render a notification email with branding applied.
+
+    # ponytail: stub for Year 2
+    Applies brand colours/logo from ``brand_config`` to a notification
+    template. Currently renders the template body with Jinja2 and wraps it
+    in a minimal branded HTML shell. Full brand theming (fonts, colours,
+    header/footer) will be implemented in Year 2.
+    """
+    env = Environment(autoescape=True)
+    # Resolve template from defaults (custom template lookup deferred to Year 2)
+    template_data = DEFAULT_TEMPLATES.get(template_name)
+    if template_data is None:
+        # Fall back to a generic notification wrapper
+        body_html = env.from_string(
+            "<h2>{{ title }}</h2><p>{{ message }}</p>"
+        ).render(**context)
+    else:
+        body_html = env.from_string(template_data["body"]).render(**context)
+
+    # Wrap in branded shell
+    brand_name = brand_config.get("company_name", "Fany")
+    primary_color = brand_config.get("primary_color", "#1a56db")
+    return (
+        f'<html><body style="font-family: sans-serif;">'
+        f'<div style="border-bottom: 3px solid {primary_color}; padding: 16px;">'
+        f"<strong>{brand_name}</strong></div>"
+        f'<div style="padding: 16px;">{body_html}</div>'
+        f"</body></html>"
+    )
+
+
+__all__ = [
+    "DEFAULT_TEMPLATES",
+    "EmailTemplateRenderer",
+    "extract_variables",
+    "render_notification_email",
+]

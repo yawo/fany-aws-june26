@@ -67,6 +67,16 @@ class AuditEventType(StrEnum):
     AUDIT_EXPORTED = "audit.exported"
     FEEDBACK_RECORDED = "feedback.recorded"
 
+    # Auth service — authentication events (S9 audit trail).
+    AUTH_LOGIN_SUCCESS = "auth.login.success"
+    AUTH_LOGIN_FAILED = "auth.login.failed"
+    AUTH_LOGIN_LOCKED = "auth.login.locked"
+    AUTH_PASSWORD_CHANGED = "auth.password.changed"
+    AUTH_PASSWORD_RESET = "auth.password.reset"
+    AUTH_MFA_ENABLED = "auth.mfa.enabled"
+    AUTH_MFA_DISABLED = "auth.mfa.disabled"
+    AUTH_LOGOUT = "auth.logout"
+
     # AGENTS_14 — admin panel actions (every admin action emits an audit event;
     # AGENTS_14 §4). Additive members of the closed vocabulary.
     USER_INVITED = "user.invited"

@@ -35,6 +35,14 @@ class MfaSetup(BaseModel):
     backup_codes: list[str]
 
 
+class MfaEnableRequest(BaseModel):
+    """``POST /auth/mfa/enable`` body (S8: password re-confirmation)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    password: str
+
+
 class MfaVerifyRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -81,6 +89,7 @@ __all__ = [
     "MfaBackupRequest",
     "MfaBackupResponse",
     "MfaDisableRequest",
+    "MfaEnableRequest",
     "MfaLoginRequest",
     "MfaSetup",
     "MfaVerifyRequest",

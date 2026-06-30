@@ -19,6 +19,7 @@ justify in docs/portal_auth.md"); OIDC is the documented upgrade path.
 
 import logging
 import os
+from collections import deque
 from typing import Annotated, Any
 
 import httpx
@@ -135,11 +136,53 @@ def create_app(
     branding_client: BrandingClient | None = None,
     notifications_client: NotificationsClient | None = None,
 ) -> FastAPI:
-    from fany_obs import build_health_app
+    from fany_obs import API_VERSION, build_health_app
 
     base = build_health_app("portal", ready_fn=lambda: True)
     app = base
     app.state.settings = settings or PortalSettings()
+
+    # Q6: deprecation header middleware for unversioned /bff/ routes
+    @app.middleware("http")
+    async def deprecation_header_middleware(request: Request, call_next):
+        """Add Deprecation header to unversioned BFF routes (Q6)."""
+        response = await call_next(request)
+        path = request.url.path
+        # ponytail: only tag old /bff/ routes that lack /v1/ prefix
+        if path.startswith("/bff/") and f"/{API_VERSION}/" not in path:
+            response.headers["Deprecation"] = "true"
+            response.headers["Sunset"] = "2027-06-30"
+        return response
+
+    # Q7: general rate limiter for all BFF endpoints (100 req/min)
+    _portal_rl_enabled = os.environ.get("PORTAL_RATE_LIMIT_ENABLED", "1") == "1"
+    _portal_rl_max = int(os.environ.get("PORTAL_RATE_LIMIT_MAX", "100"))
+    _portal_rl_hits: dict[str, deque] = {}
+
+    @app.middleware("http")
+    async def portal_rate_limit_middleware(request: Request, call_next):
+        """Per-IP rate limiting on BFF routes (Q7, 100 req/min default)."""
+        if not _portal_rl_enabled:
+            return await call_next(request)
+        path = request.url.path
+        # ponytail: only rate-limit BFF routes, not health/metrics/SPA
+        if not path.startswith("/bff/") and not path.startswith(f"/{API_VERSION}/"):
+            return await call_next(request)
+        import time as _time
+
+        ip = request.client.host if request.client else "unknown"
+        now = _time.monotonic()
+        q = _portal_rl_hits.setdefault(ip, deque())
+        while q and now - q[0] > 60:
+            q.popleft()
+        if len(q) >= _portal_rl_max:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "rate limit exceeded"},
+                headers={"Retry-After": "60"},
+            )
+        q.append(now)
+        return await call_next(request)
 
     @app.on_event("startup")
     def _validate_secrets() -> None:
@@ -230,9 +273,7 @@ def create_app(
 
     def _notifications() -> NotificationsClient:
         if app.state.notifications_client is None:
-            app.state.notifications_client = NotificationsClient(
-                _settings().notifications_base_url
-            )
+            app.state.notifications_client = NotificationsClient(_settings().notifications_base_url)
         return app.state.notifications_client  # type: ignore[no-any-return]
 
     def _admin_role(principal: Principal) -> str:
@@ -246,7 +287,7 @@ def create_app(
         """
         try:
             return _admin().get_user_role(principal.user_id)
-        except Exception as exc:  # noqa: BLE001 - BFF must degrade, not 500
+        except Exception as exc:
             log.warning("admin role lookup failed for %s: %s", principal.user_id, exc)
             return "analyst"
 
@@ -443,7 +484,7 @@ def create_app(
         defaults: dict[str, Any] = {}
         try:
             defaults = _settings_client().analysis_defaults(user_id=principal.user_id)
-        except Exception as exc:  # noqa: BLE001 - never block a run on prefs
+        except Exception as exc:
             log.warning("settings fan-out failed for analysis_defaults: %s", exc)
         merged = {**defaults, **(body or {})}
         return _agents().start_run(deal_id, body=merged or None)
@@ -1657,7 +1698,17 @@ def create_app(
     async def bff_health() -> dict[str, str]:
         return {"status": "ok", "service": "portal"}
 
+    # Q6: mount versioned aliases — /v1/bff/* mirrors /bff/* for new clients
+    @app.get(f"/{API_VERSION}/bff/health")
+    async def bff_health_v1() -> dict[str, str]:
+        return {"status": "ok", "service": "portal", "api_version": API_VERSION}
+
     _mount_spa(app, _settings().portal_dist_dir)
+
+    # ponytail: stub for Year 2 — real-time collaboration WebSocket
+    from fany_portal.ws import mount_ws
+
+    mount_ws(app)
 
     return app
 

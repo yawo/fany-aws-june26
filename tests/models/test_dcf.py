@@ -27,13 +27,13 @@ def test_wacc_components_traceable_to_damodaran(dcf_model: DCFModel, adjusted_fi
     result = dcf_model.run(adjusted_financials, run_id="r1")
     comp = result.components
     assert comp.snapshot_version == result.snapshot_version
-    # Germany 10y fixture = 2.5%; Europe ERP = 5.5%; Financials beta = 1.3.
+    # Germany 10y fixture = 2.5%; Europe ERP = 5.5%; Technology beta = 1.28.
     assert comp.risk_free_rate == pytest.approx(0.025)
     assert comp.equity_risk_premium == pytest.approx(0.055)
-    assert comp.beta == pytest.approx(1.3)
-    # CAPM cost of equity = 0.025 + 1.3 * 0.055 = 0.0965.
-    assert comp.cost_of_equity == pytest.approx(0.0965)
-    assert result.wacc == pytest.approx(0.0965)  # debt_weight=0 -> WACC = cost of equity
+    assert comp.beta == pytest.approx(1.28)
+    # CAPM cost of equity = 0.025 + 1.28 * 0.055 = 0.0954.
+    assert comp.cost_of_equity == pytest.approx(0.025 + 1.28 * 0.055)
+    assert result.wacc == pytest.approx(0.025 + 1.28 * 0.055)  # debt_weight=0 -> WACC = cost of equity
 
 
 def test_sensitivity_moves_output_with_driving_assumption(

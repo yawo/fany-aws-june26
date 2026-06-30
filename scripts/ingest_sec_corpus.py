@@ -40,8 +40,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 log = logging.getLogger("ingest_sec_corpus")
 
@@ -52,6 +52,10 @@ SEC_USER_AGENT = "FanyBot/0.1 (contact@example.com)"
 
 EDGAR_SEARCH_URL = "https://efts.sec.gov/LATESTSearch"
 EDGAR_FILING_URL = "https://www.sec.gov/Archives/edgar/data"
+
+SEC_CORPUS_DIR = Path("data/sec_corpus")
+EDGAR_FULLTEXT_SEARCH = "https://efts.sec.gov/LATEST/search-index?q={query}&dateRange=custom&startdt={start}&enddt={end}&forms=CORRESP&from={offset}&size={size}"
+MAX_RATE_PER_SEC = 10  # SEC mandates max 10 requests/second
 
 
 @dataclass
@@ -143,6 +147,137 @@ def search_sec_comment_letters(
                     break
             time.sleep(0.1)
     return letters[:limit]
+
+
+def fetch_edgar_fulltext_letters(
+    count: int = 500,
+    query: str = '"comment letter" OR "no-action letter"',
+    start_year: int = 2018,
+) -> list[dict[str, Any]]:
+    """Fetch SEC EDGAR comment/no-action letter URLs via FULL-TEXT search.
+
+    Targets comment letters and no-action letters from EDGAR's full-text
+    search endpoint. Respects SEC's 10 req/sec rate limit.
+    """
+    from datetime import date
+
+    end_date = date.today().isoformat()
+    start_date = f"{start_year}-01-01"
+    letters: list[dict[str, Any]] = []
+    offset = 0
+    page_size = 50
+    max_retries = 3
+
+    while len(letters) < count:
+        url = EDGAR_FULLTEXT_SEARCH.format(
+            query=query.replace(" ", "+"),
+            start=start_date,
+            end=end_date,
+            offset=offset,
+            size=page_size,
+        )
+        req = Request(url, headers={"User-Agent": SEC_USER_AGENT})
+
+        for attempt in range(max_retries):
+            try:
+                with urlopen(req, timeout=30) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                break
+            except (HTTPError, URLError) as exc:
+                log.warning(
+                    "EDGAR fulltext search attempt %d failed: %s", attempt + 1, exc
+                )
+                if attempt < max_retries - 1:
+                    time.sleep(2 ** attempt)
+                else:
+                    log.error("Giving up on EDGAR fulltext search after %d retries", max_retries)
+                    return letters
+
+        hits = data.get("hits", {}).get("hits", [])
+        if not hits:
+            break
+
+        for hit in hits:
+            source = hit.get("_source", {})
+            filing_id = hit.get("_id", "")
+            letters.append({
+                "filing_id": filing_id,
+                "accession_no": source.get("file_num", filing_id),
+                "company_name": source.get("display_names", [None])[0] if source.get("display_names") else None,
+                "date": source.get("file_date"),
+                "form_type": source.get("form_type", "CORRESP"),
+                "url": source.get("file_url"),
+            })
+            if len(letters) >= count:
+                break
+
+        offset += page_size
+        # Rate limiting: 10 req/sec max
+        time.sleep(1.0 / MAX_RATE_PER_SEC)
+
+    return letters[:count]
+
+
+def download_letters(
+    letters: list[dict[str, Any]],
+    output_dir: Path,
+    *,
+    max_retries: int = 3,
+) -> int:
+    """Download letter content and save with metadata JSON.
+
+    Each letter is saved as:
+      - <filing_id>.txt (content)
+      - <filing_id>.meta.json (metadata)
+
+    Returns the number of successfully downloaded letters.
+    """
+    output_dir.mkdir(parents=True, exist_ok=True)
+    downloaded = 0
+
+    for meta in letters:
+        filing_id = meta.get("filing_id", "").replace("/", "_")
+        if not filing_id:
+            continue
+
+        txt_path = output_dir / f"{filing_id}.txt"
+        meta_path = output_dir / f"{filing_id}.meta.json"
+
+        # Skip if already downloaded
+        if txt_path.exists():
+            downloaded += 1
+            continue
+
+        url = meta.get("url")
+        if not url:
+            continue
+
+        # Fetch with retries
+        content = None
+        for attempt in range(max_retries):
+            req = Request(url, headers={"User-Agent": SEC_USER_AGENT})
+            try:
+                with urlopen(req, timeout=30) as resp:
+                    raw = resp.read().decode("utf-8", errors="replace")
+                # Strip HTML tags
+                content = re.sub(r"<[^>]+>", " ", raw)
+                content = re.sub(r"\s+", " ", content).strip()
+                break
+            except (HTTPError, URLError) as exc:
+                log.warning("Download attempt %d for %s failed: %s", attempt + 1, filing_id, exc)
+                if attempt < max_retries - 1:
+                    time.sleep(2 ** attempt)
+
+        if content:
+            txt_path.write_text(content, encoding="utf-8")
+            meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+            downloaded += 1
+            log.info("Downloaded %s (%d/%d)", filing_id, downloaded, len(letters))
+
+        # Rate limiting
+        time.sleep(1.0 / MAX_RATE_PER_SEC)
+
+    return downloaded
 
 
 def fetch_filing_document(accession_no: str) -> str | None:
@@ -254,8 +389,8 @@ Examples:
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        default=True,
-        help="Scan and validate without ingesting (default)",
+        default=False,
+        help="Scan and validate without ingesting",
     )
     parser.add_argument(
         "--ingest",
@@ -272,6 +407,12 @@ Examples:
         type=int,
         default=10,
         help="Maximum number of letters to fetch (default: 10)",
+    )
+    parser.add_argument(
+        "--count",
+        type=int,
+        default=500,
+        help="Number of letters to fetch for the full pipeline (default: 500)",
     )
     parser.add_argument(
         "--source-dir",
@@ -306,6 +447,18 @@ Examples:
 
     output_dir: Path = args.output_dir
     cache_dir: Path = args.cache_dir
+
+    # Full EDGAR fetch pipeline (--count mode)
+    if not args.fetch_sample and not args.source_dir and not args.ingest:
+        corpus_dir = SEC_CORPUS_DIR
+        log.info("Running full EDGAR fetch pipeline (count=%d)", args.count)
+        letters = fetch_edgar_fulltext_letters(count=args.count)
+        log.info("Found %d letter URLs from EDGAR fulltext search", len(letters))
+        if letters:
+            downloaded = download_letters(letters, corpus_dir)
+            log.info("Downloaded %d/%d letters to %s", downloaded, len(letters), corpus_dir)
+            print(json.dumps({"found": len(letters), "downloaded": downloaded, "output_dir": str(corpus_dir)}, indent=2))
+        return 0
 
     if args.fetch_sample:
         log.info("Fetching sample SEC comment letters (limit=%d)", args.limit)

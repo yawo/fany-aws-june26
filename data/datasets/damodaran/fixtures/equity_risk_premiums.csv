@@ -1,5 +1,30 @@
 region,country,implied_erp,historical_erp
-Europe,Germany,0.055,0.06
+Europe,Germany,0.055,0.060
 Europe,France,0.058,0.062
-Europe,Eurozone,0.056,0.06
-Global,United States,0.045,0.05
+Europe,United Kingdom,0.052,0.057
+Europe,Italy,0.068,0.072
+Europe,Spain,0.063,0.067
+Europe,Netherlands,0.050,0.055
+Europe,Belgium,0.055,0.060
+Europe,Switzerland,0.045,0.050
+Europe,Sweden,0.052,0.057
+Europe,Norway,0.048,0.053
+Europe,Denmark,0.047,0.052
+Europe,Finland,0.053,0.058
+Europe,Austria,0.055,0.060
+Europe,Ireland,0.054,0.059
+Europe,Portugal,0.070,0.075
+Europe,Greece,0.088,0.092
+Europe,Poland,0.062,0.067
+Europe,Czech Republic,0.058,0.063
+Europe,Hungary,0.068,0.073
+Europe,Romania,0.072,0.077
+Europe,Luxembourg,0.048,0.053
+Europe,Eurozone,0.056,0.060
+Global,United States,0.045,0.050
+Global,Japan,0.052,0.057
+Global,China,0.062,0.067
+Global,India,0.070,0.075
+Global,Brazil,0.078,0.083
+Global,Canada,0.048,0.053
+Global,Australia,0.050,0.055

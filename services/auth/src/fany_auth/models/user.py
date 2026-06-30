@@ -14,7 +14,7 @@ from fany_config import ULID
 from pydantic import BaseModel, ConfigDict, EmailStr
 
 Role = Literal["analyst", "admin"]
-UserStatus = Literal["pending", "active", "inactive"]
+UserStatus = Literal["pending", "active", "inactive", "pending_verification"]
 AuthProvider = Literal["email", "google", "sso"]
 
 #: Closed permission vocabulary (AGENTS_15 §2.5). RBAC middleware checks

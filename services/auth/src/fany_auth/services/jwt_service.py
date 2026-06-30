@@ -33,6 +33,22 @@ def _permissions(role: str) -> list[str]:
     return sorted(permissions_for_role(role))
 
 
+def _signing_key(settings: AuthSettings) -> str:
+    """Return the key used for signing (private key for RS256, secret for HS256)."""
+    # S6: use private key for RS256 when available
+    if settings.jwt_algorithm == "RS256" and settings.jwt_private_key:
+        return settings.jwt_private_key
+    return settings.jwt_secret
+
+
+def _verify_key(settings: AuthSettings) -> str:
+    """Return the key used for verification (public key for RS256, secret for HS256)."""
+    # S6: use public key for RS256 when available
+    if settings.jwt_algorithm == "RS256" and settings.jwt_public_key:
+        return settings.jwt_public_key
+    return settings.jwt_secret
+
+
 def create_access_token(
     *,
     user_id: str,
@@ -58,7 +74,7 @@ def create_access_token(
         "jti": new_id(),
         "type": "access",
     }
-    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+    return jwt.encode(payload, _signing_key(settings), algorithm=settings.jwt_algorithm)
 
 
 def create_refresh_token(
@@ -81,7 +97,7 @@ def create_refresh_token(
         "jti": new_id(),
         "type": "refresh",
     }
-    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+    return jwt.encode(payload, _signing_key(settings), algorithm=settings.jwt_algorithm)
 
 
 def decode_access_token(token: str, settings: AuthSettings) -> dict[str, Any]:
@@ -91,7 +107,7 @@ def decode_access_token(token: str, settings: AuthSettings) -> dict[str, Any]:
     try:
         payload = jwt.decode(
             token,
-            settings.jwt_secret,
+            _verify_key(settings),
             algorithms=[settings.jwt_algorithm],
         )
     except jwt.ExpiredSignatureError as exc:
@@ -110,7 +126,7 @@ def decode_refresh_token(token: str, settings: AuthSettings) -> dict[str, Any]:
     try:
         payload = jwt.decode(
             token,
-            settings.jwt_secret,
+            _verify_key(settings),
             algorithms=[settings.jwt_algorithm],
         )
     except jwt.ExpiredSignatureError as exc:

@@ -1,0 +1,55 @@
+/* Mobile-responsive portal breakpoints (Year 2).
+ * ponytail: stub for Year 2
+ *
+ * Ensures the main layout collapses gracefully on mobile and tablet
+ * viewports. The existing Tailwind utilities handle most responsive
+ * behavior; this file adds explicit breakpoint overrides for the
+ * portal shell structure.
+ */
+
+/* Mobile: max-width 768px */
+@media (max-width: 768px) {
+  .max-w-6xl {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  nav[role="tablist"] {
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  nav[role="tablist"] button {
+    width: 100%;
+    text-align: left;
+  }
+
+  header .flex {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+
+  .flex-wrap {
+    flex-direction: column;
+  }
+
+  input.max-w-md {
+    max-width: 100%;
+  }
+}
+
+/* Tablet: 769px to 1024px */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .max-w-6xl {
+    max-width: 100%;
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+  }
+
+  nav[role="tablist"] {
+    flex-wrap: wrap;
+  }
+}
+
+/* Desktop: 1025px and above — default layout applies */

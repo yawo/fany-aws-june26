@@ -85,6 +85,24 @@ class AuthSettings:
             database_url if database_url is not None else (os.environ.get("AUTH_DATABASE_URL", ""))
         )
 
+        # S6: RS256 asymmetric JWT signing (optional upgrade from HS256).
+        self.jwt_private_key_path: str = os.environ.get("AUTH_JWT_PRIVATE_KEY_PATH", "")
+        self.jwt_public_key_path: str = os.environ.get("AUTH_JWT_PUBLIC_KEY_PATH", "")
+        self.jwt_private_key: str | None = None
+        self.jwt_public_key: str | None = None
+        if (
+            self.jwt_private_key_path
+            and self.jwt_public_key_path
+            and self.jwt_algorithm == "RS256"
+        ):
+            try:
+                with open(self.jwt_private_key_path) as f:
+                    self.jwt_private_key = f.read()
+                with open(self.jwt_public_key_path) as f:
+                    self.jwt_public_key = f.read()
+            except OSError:
+                pass  # ponytail: fall back to HS256 if files missing
+
         # AGENTS_16 §3: MFA + SSO encryption keys (AES-256-GCM envelope).
         self.mfa_encryption_key = (
             mfa_encryption_key

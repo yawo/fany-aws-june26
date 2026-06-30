@@ -18,19 +18,31 @@ def build_health_app(
     ready_fn: ReadyFn | None = None,
     lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]] | None = None,
 ) -> FastAPI:
-    """Return a FastAPI app with /healthz and /readyz for ``service_name``.
+    """Return a FastAPI app with /healthz, /readyz, and /metrics for ``service_name``.
 
     ``lifespan`` is an optional async context manager that FastAPI runs on
     startup/shutdown; services use it to start background pollers (e.g. the
     AGENTS_04 feedback consumer, the AGENTS_08 audit-bus consumer) that must
     run for the lifetime of the app, not just per-request.
     """
+    import os
+
+    from prometheus_client import generate_latest
+
+    # D7: enable Swagger UI /docs in non-production environments
+    enable_docs = os.environ.get("FANY_ENV", "production") != "production"
     app = FastAPI(
-        title=f"{service_name} health",
-        docs_url=None,
-        redoc_url=None,
+        title=f"fany-{service_name}",
+        docs_url="/docs" if enable_docs else None,
+        redoc_url="/redoc" if enable_docs else None,
         lifespan=lifespan,
     )
+
+    @app.get("/metrics")
+    async def prometheus_metrics() -> Any:
+        from fastapi import Response
+
+        return Response(content=generate_latest(), media_type="text/plain; version=0.0.4")
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:

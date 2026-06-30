@@ -151,6 +151,45 @@ def create_app(service: DashboardService | None = None) -> FastAPI:
         """
         return {"company_id": company_id, "snapshots": [], "status": "not_implemented"}
 
+    # ponytail: stub for Year 2 — portfolio monitoring via dedicated module
+    @app.get("/dashboard/portfolio/{company_id}", response_model=None)
+    async def dashboard_portfolio(company_id: str) -> dict[str, Any]:
+        """Portfolio monitoring endpoint (Year 2).
+
+        Returns stored metric snapshots for a portfolio company.
+        """
+        from fany_dashboard.portfolio import get_snapshots
+
+        snapshots = get_snapshots(company_id)
+        return {
+            "company_id": company_id,
+            "snapshots": [
+                {
+                    "company_id": s.company_id,
+                    "deal_id": s.deal_id,
+                    "metrics": s.metrics,
+                    "captured_at": s.captured_at,
+                }
+                for s in snapshots
+            ],
+        }
+
+    # ponytail: stub for Year 2 — comparative deal analytics
+    @app.get("/dashboard/compare", response_model=None)
+    async def dashboard_compare(
+        deal_ids: Annotated[str, Query(description="Comma-separated deal ULIDs")],
+        metrics: Annotated[str, Query(description="Comma-separated metric names")],
+    ) -> dict[str, Any]:
+        """Comparative deal analytics endpoint (Year 2).
+
+        Returns a comparison matrix for the specified deals and metrics.
+        """
+        from fany_dashboard.comparatives import compare_deals
+
+        ids = [d.strip() for d in deal_ids.split(",") if d.strip()]
+        metric_list = [m.strip() for m in metrics.split(",") if m.strip()]
+        return compare_deals(ids, metric_list)
+
     return app
 
 

@@ -1,0 +1,29 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - "alerts.yml"
+
+scrape_configs:
+  - job_name: "fany-services"
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - "ingestion:8080"
+          - "rules:8081"
+          - "agents:8082"
+          - "models:8083"
+          - "output:8084"
+          - "graph:8085"
+          - "portal:8090"
+          - "admin:8091"
+          - "auth:8092"
+          - "billing:8093"
+          - "teams:8094"
+          - "settings:8095"
+          - "integrations:8096"
+          - "branding:8097"
+          - "notifications:8098"
+          - "dashboard:8099"
+          - "audit:8100"

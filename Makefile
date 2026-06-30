@@ -12,6 +12,19 @@ help: ## Show this help
 install: ## Install uv workspace + dev deps
 	uv sync
 
+dev-setup: ## One-command dev environment bootstrap (D6)
+	@echo "==> Installing Python dependencies..."
+	uv sync --all-packages --all-extras
+	@echo "==> Copying .env template (if missing)..."
+	@test -f infra/.env || cp infra/.env.example infra/.env 2>/dev/null || echo "  (no .env.example found, skipping)"
+	@echo "==> Starting infra containers..."
+	$(COMPOSE) -f $(COMPOSE_FILE) up -d postgres redis minio falkordb
+	@echo "==> Waiting for services to be healthy..."
+	@sleep 3
+	@echo "==> Installing portal dependencies..."
+	@test -d portal/node_modules || (cd portal && npm install)
+	@echo "==> Dev environment ready. Run 'make up-dev' for full stack."
+
 up: ## Start base infra containers (detached)
 	$(COMPOSE) -f $(COMPOSE_FILE) up -d
 
@@ -62,6 +75,9 @@ typecheck: ## Run mypy --strict on shared packages + services
 
 test: ## Run unit tests (skips infra/load-gated tests)
 	uv run pytest tests -m "not integration and not load"
+
+test-coverage: ## Run unit tests with 80% coverage gate (D1)
+	uv run pytest tests -m "not integration and not load" --cov=packages --cov=services --cov-report=term-missing --cov-fail-under=80
 
 test-integration: ## Run infra-gated integration tests
 	REQUIRES_INFRA=1 uv run pytest tests -m integration

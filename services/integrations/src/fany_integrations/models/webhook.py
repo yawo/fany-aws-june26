@@ -23,6 +23,7 @@ WEBHOOK_EVENTS: tuple[str, ...] = (
     "deal.status_changed",
     "document.uploaded",
     "credit.low",
+    "pipeline.completed",  # ponytail: stub for Year 2
 )
 
 

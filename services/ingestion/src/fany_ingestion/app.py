@@ -51,10 +51,11 @@ def _get_client_ip(request: Request) -> str:
 def _rate_limit_decorator(app: FastAPI) -> None:
     """Configure per-IP rate limiting on upload endpoint.
 
-    Feature-flagged via INGESTION_RATE_LIMIT_ENABLED (default off).
+    Q7: now default-on (was opt-in). Set INGESTION_RATE_LIMIT_ENABLED=0 to disable.
     Limit configurable via INGESTION_RATE_LIMIT_PER_MINUTE (default 10).
     """
-    enabled = os.environ.get("INGESTION_RATE_LIMIT_ENABLED", "0") == "1"
+    # ponytail: flipped default from "0" to "1" for Q7 rate limiting expansion
+    enabled = os.environ.get("INGESTION_RATE_LIMIT_ENABLED", "1") == "1"
     if not enabled:
         return
 

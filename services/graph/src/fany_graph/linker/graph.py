@@ -30,6 +30,7 @@ from fany_graph.linker.judgment import (
     keyword_verdict,
     llm_verdict,
 )
+from fany_graph.linker.rerank import rerank
 from fany_graph.linker.state import (
     CandidateEdge,
     ClassifiedEdge,
@@ -60,7 +61,8 @@ SIM_THRESHOLD = float(os.environ.get("FANY_SIM_THRESHOLD", "0.05"))
 #: (the adjustment-dataset moat, PRD Moat 1). The in-memory backend is the
 #: hermetic default; set FANY_VECTOR_STORE_DSN (or the shared POSTGRES_DSN)
 #: + FANY_USE_VECTOR_STORE=1 to use the pgvector backend against live infra.
-FANY_USE_VECTOR_STORE = os.environ.get("FANY_USE_VECTOR_STORE", "0") == "1"
+# ponytail: flipped to opt-out — vector store ON by default (set =0 to disable)
+FANY_USE_VECTOR_STORE = os.environ.get("FANY_USE_VECTOR_STORE", "1") != "0"
 
 #: Max candidate pairs classified per run (keeps LLM cost bounded).
 MAX_CANDIDATES = 100
@@ -230,6 +232,14 @@ class LinkerGraph:
                     break
             if len(retrieved) >= self.max_candidates:
                 break
+        # F5: rerank retrieved candidates for better precision
+        if retrieved:
+            query_text = " ".join(
+                _node_text(pair["from"]) for pair in retrieved[:5]
+            )
+            for pair in retrieved:
+                pair["text"] = _node_text(pair["to"])
+            retrieved = rerank(query_text, retrieved, top_k=self.max_candidates)
         progress = dict(state.get("progress", {}))
         progress["retrieved"] = len(retrieved)
         return {"retrieved": retrieved, "progress": progress}

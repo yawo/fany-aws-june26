@@ -32,9 +32,12 @@ key middleware (``Authorization: Bearer fany_...``).
 from __future__ import annotations
 
 import os
+import time
+from collections import deque
 from typing import Any, cast
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
 from fany_integrations.middleware.api_key_auth import build_api_key_middleware
 from fany_integrations.routes import register_routes
@@ -132,6 +135,34 @@ def create_app(
     # surface (/settings/*) is browser-only behind the portal BFF (mirrors the
     # AGENTS_16/17 posture).
     app.middleware("http")(build_api_key_middleware(integrations_keys))
+
+    # Q7: rate limiting on /api/v1/* and /settings/* endpoints
+    _integ_rl_enabled = os.environ.get("INTEGRATIONS_RATE_LIMIT_ENABLED", "1") == "1"
+    _integ_rl_max = int(os.environ.get("INTEGRATIONS_RATE_LIMIT_MAX", "60"))
+    _integ_rl_hits: dict[str, deque] = {}
+
+    @app.middleware("http")
+    async def integrations_rate_limit(request: Request, call_next):
+        """Per-IP rate limiting on API endpoints (Q7, 60 req/min default)."""
+        if not _integ_rl_enabled:
+            return await call_next(request)
+        path = request.url.path
+        # ponytail: only rate-limit API and settings routes
+        if not (path.startswith("/api/") or path.startswith("/settings/")):
+            return await call_next(request)
+        ip = request.client.host if request.client else "unknown"
+        now = time.monotonic()
+        q = _integ_rl_hits.setdefault(ip, deque())
+        while q and now - q[0] > 60:
+            q.popleft()
+        if len(q) >= _integ_rl_max:
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "rate limit exceeded"},
+                headers={"Retry-After": "60"},
+            )
+        q.append(now)
+        return await call_next(request)
 
     return app
 

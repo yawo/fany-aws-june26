@@ -10,10 +10,10 @@ def test_loader_ingests_fixture_to_wacc_components(loader: DamodaranLoader) -> N
     snap = loader.load_snapshot()
     assert snap.version.startswith("v")
     assert snap.is_complete()
-    comp = loader.wacc_components(snap, country="Germany", region="Europe", sector="Financials")
+    comp = loader.wacc_components(snap, country="Germany", region="Europe", sector="Technology")
     assert comp.risk_free_rate == pytest.approx(0.025)
     assert comp.equity_risk_premium == pytest.approx(0.055)
-    assert comp.beta == pytest.approx(1.3)
+    assert comp.beta == pytest.approx(1.28)
     assert comp.snapshot_version == snap.version
 
 

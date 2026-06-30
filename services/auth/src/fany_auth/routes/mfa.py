@@ -19,6 +19,7 @@ from fany_auth.models.mfa import (
     MfaBackupRequest,
     MfaBackupResponse,
     MfaDisableRequest,
+    MfaEnableRequest,
     MfaLoginRequest,
     MfaVerifyRequest,
     MfaVerifyResponse,
@@ -32,10 +33,11 @@ def build_router(service: AuthService) -> APIRouter:
 
     @router.post("/mfa/enable")
     async def enable_mfa(
+        body: MfaEnableRequest,
         user: Annotated[CurrentUser, Depends(get_current_user)],
     ) -> dict[str, Any]:
         try:
-            setup = service.enable_mfa(user_id=user.user_id)
+            setup = service.enable_mfa(user_id=user.user_id, password=body.password)
         except AuthError as exc:
             raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
         return setup.model_dump(mode="json")

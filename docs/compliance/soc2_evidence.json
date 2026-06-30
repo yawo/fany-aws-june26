@@ -1,0 +1,107 @@
+{
+  "report_type": "SOC 2 Type II Evidence Pack",
+  "generated_at": "2026-06-30T12:14:29.073723+00:00",
+  "framework": "AICPA Trust Service Criteria (2017)",
+  "controls": {
+    "CC1": {
+      "name": "Control Environment",
+      "description": "The entity demonstrates a commitment to integrity and ethical values.",
+      "evidence_events": [
+        "user.invited",
+        "user.role_changed",
+        "organization.created",
+        "organization.credits_adjusted",
+        "organization.tier_changed",
+        "feature.enabled",
+        "feature.disabled",
+        "feature.override_set"
+      ],
+      "event_count": 8,
+      "status": "covered"
+    },
+    "CC2": {
+      "name": "Communication and Information",
+      "description": "The entity internally and externally communicates information necessary to achieve objectives.",
+      "evidence_events": [
+        "feedback.received",
+        "audit.exported",
+        "feedback.recorded",
+        "system.maintenance_enabled",
+        "system.maintenance_disabled"
+      ],
+      "event_count": 5,
+      "status": "covered"
+    },
+    "CC6": {
+      "name": "Logical and Physical Access Controls",
+      "description": "The entity restricts logical and physical access to authorized personnel.",
+      "evidence_events": [
+        "auth.login.success",
+        "auth.login.failed",
+        "auth.login.locked",
+        "auth.password.changed",
+        "auth.password.reset",
+        "auth.mfa.enabled",
+        "auth.mfa.disabled",
+        "auth.logout",
+        "user.invited",
+        "user.deactivated",
+        "user.role_changed",
+        "user.password_reset"
+      ],
+      "event_count": 12,
+      "status": "covered"
+    },
+    "CC7": {
+      "name": "System Operations",
+      "description": "The entity detects and monitors anomalies that indicate risks to objectives.",
+      "evidence_events": [
+        "document.ingested",
+        "document.classified",
+        "document.anonymised",
+        "entity.extracted",
+        "edge.written",
+        "ifrs.normalised",
+        "rule.fired",
+        "feedback.received",
+        "run.started",
+        "run.finished",
+        "run.interrupted",
+        "agent.dispatched",
+        "agent.completed",
+        "model.assumption",
+        "model.run",
+        "feedback.recorded",
+        "auth.login.failed",
+        "auth.login.locked",
+        "system.maintenance_enabled",
+        "system.maintenance_disabled"
+      ],
+      "event_count": 20,
+      "status": "covered"
+    },
+    "CC8": {
+      "name": "Change Management",
+      "description": "The entity authorizes, designs, develops, configures, documents, tests, approves, and implements changes.",
+      "evidence_events": [
+        "rule.fired",
+        "rule.release.activated",
+        "feature.enabled",
+        "feature.disabled",
+        "feature.override_set"
+      ],
+      "event_count": 5,
+      "status": "covered"
+    }
+  },
+  "coverage_summary": {
+    "total_event_types": 38,
+    "mapped_to_controls": 38,
+    "unmapped": 0,
+    "coverage_percent": 100.0,
+    "controls_with_evidence": 5,
+    "controls_total": 5
+  },
+  "unmapped_events": [],
+  "gaps": []
+}

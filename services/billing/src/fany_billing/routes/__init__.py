@@ -46,5 +46,8 @@ def register_routes(
     app.include_router(build_webhooks_router(stripe, webhooks))
     app.include_router(build_admin_router(store, stripe))
 
+    from fany_billing.routes.engagements import build_router as build_engagements_router
+    app.include_router(build_engagements_router(store))
+
 
 __all__ = ["register_routes"]

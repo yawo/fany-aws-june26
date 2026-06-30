@@ -17,6 +17,15 @@ from fany_billing.models.checkout import (
     CheckoutResponse,
     PortalSessionResponse,
 )
+from fany_billing.models.engagement import (
+    ENGAGEMENT_PRICES,
+    DealEngagement,
+    DealEngagementCreate,
+    DealEngagementListResponse,
+    DealEngagementResponse,
+    EngagementStatus,
+    EngagementTier,
+)
 from fany_billing.models.invoice import (
     BillingHistoryResponse,
     InvoiceRow,
@@ -60,4 +69,11 @@ __all__ = [
     "TierRow",
     "TiersResponse",
     "UpdateTierConfigRequest",
+    "DealEngagement",
+    "DealEngagementCreate",
+    "DealEngagementListResponse",
+    "DealEngagementResponse",
+    "EngagementStatus",
+    "EngagementTier",
+    "ENGAGEMENT_PRICES",
 ]

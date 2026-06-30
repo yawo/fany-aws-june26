@@ -1,0 +1,36 @@
+# Fany database backup service.
+# Usage:
+#   docker compose -f infra/docker-compose.yml -f infra/backup/docker-compose.backup.yml run --rm backup
+#
+# For scheduled backups, use cron on the host:
+#   0 2 * * * cd /path/to/fany && docker compose -f infra/docker-compose.yml -f infra/backup/docker-compose.backup.yml run --rm backup
+
+services:
+  backup:
+    image: timescale/timescaledb-ha:pg16
+    container_name: fany-backup
+    entrypoint: ["/bin/bash", "/scripts/backup.sh"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-fany}
+      POSTGRES_DB: ${POSTGRES_DB:-fany}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      PGPASSWORD: ${POSTGRES_PASSWORD:-fany_dev_password}
+      BACKUP_DIR: /backups
+      RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
+    volumes:
+      - ./backup.sh:/scripts/backup.sh:ro
+      - fany-backups:/backups
+    networks:
+      - fany.internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+networks:
+  fany.internal:
+    external: true
+    name: fany_fany.internal
+
+volumes:
+  fany-backups:

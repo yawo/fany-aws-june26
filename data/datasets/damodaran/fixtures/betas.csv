@@ -1,5 +1,96 @@
 sector,industry,unlevered_beta,relevered_beta
-Technology,Software,1.10,1.20
-Financials,Payments,1.30,1.45
-Industrials,Manufacturing,0.95,1.05
-Consumer,Services,1.00,1.10
+Technology,Software (System & Application),1.28,1.41
+Technology,Software (Internet),1.20,1.32
+Technology,Software (Entertainment),1.15,1.28
+Technology,Semiconductor,1.30,1.47
+Technology,Semiconductor Equipment,1.22,1.38
+Technology,Computer Services,1.10,1.21
+Technology,Information Services,0.95,1.05
+Technology,Electronics (General),1.05,1.17
+Technology,Electronics (Consumer & Office),1.00,1.12
+Healthcare,Healthcare Products,1.01,1.12
+Healthcare,Healthcare Services,0.90,1.02
+Healthcare,Healthcare Information,1.15,1.27
+Healthcare,Pharmaceutical,0.80,0.92
+Healthcare,Biotechnology,1.40,1.54
+Healthcare,Medical Devices,0.95,1.08
+Financial Services,Banks (Regional),0.45,0.72
+Financial Services,Banks (Large),0.55,0.85
+Financial Services,Insurance (General),0.75,0.92
+Financial Services,Insurance (Life),0.80,0.98
+Financial Services,Insurance (Property/Casualty),0.70,0.87
+Financial Services,Brokerage & Investment Banking,1.10,1.38
+Financial Services,Financial Services (Non-bank),0.65,0.82
+Financial Services,Investment Companies,0.85,1.05
+Energy,Oil/Gas (Production & Exploration),1.10,1.35
+Energy,Oil/Gas (Integrated),0.85,1.05
+Energy,Oil/Gas Distribution,0.70,0.88
+Energy,Coal & Related Energy,1.20,1.52
+Energy,Green & Renewable Energy,1.08,1.30
+Consumer Discretionary,Retail (General),0.90,1.02
+Consumer Discretionary,Retail (Online),1.20,1.35
+Consumer Discretionary,Retail (Special Lines),0.95,1.08
+Consumer Discretionary,Retail (Automotive),0.85,0.98
+Consumer Discretionary,Apparel,1.00,1.12
+Consumer Discretionary,Auto & Truck,0.80,1.10
+Consumer Discretionary,Auto Parts,0.95,1.15
+Consumer Discretionary,Entertainment,1.05,1.18
+Consumer Discretionary,Hotel/Gaming,0.85,1.05
+Consumer Discretionary,Homebuilding,0.90,1.12
+Consumer Discretionary,Restaurant/Dining,0.75,0.88
+Consumer Discretionary,Recreation,0.90,1.05
+Consumer Staples,Food Processing,0.60,0.72
+Consumer Staples,Food Wholesalers,0.55,0.68
+Consumer Staples,Beverage (Alcoholic),0.65,0.78
+Consumer Staples,Beverage (Soft),0.60,0.72
+Consumer Staples,Household Products,0.65,0.75
+Consumer Staples,Tobacco,0.55,0.68
+Consumer Staples,Farming/Agriculture,0.70,0.85
+Industrials,Aerospace/Defense,1.00,1.15
+Industrials,Air Transport,0.90,1.18
+Industrials,Trucking,0.80,0.98
+Industrials,Railroad,0.75,0.92
+Industrials,Shipbuilding & Marine,0.85,1.05
+Industrials,Industrial Services,0.90,1.02
+Industrials,Machinery,0.95,1.10
+Industrials,Electrical Equipment,1.00,1.12
+Industrials,Building Materials,0.85,1.00
+Industrials,Engineering/Construction,0.90,1.08
+Industrials,Environmental & Waste Services,0.78,0.90
+Industrials,Packaging & Container,0.72,0.85
+Industrials,Business & Consumer Services,0.85,0.97
+Materials,Chemical (Basic),0.80,0.98
+Materials,Chemical (Diversified),0.85,1.02
+Materials,Chemical (Specialty),0.90,1.05
+Materials,Metals & Mining,1.10,1.35
+Materials,Steel,1.05,1.30
+Materials,Paper/Forest Products,0.80,0.98
+Materials,Precious Metals,1.05,1.25
+Materials,Construction Materials,0.82,0.97
+Real Estate,REIT,0.55,0.75
+Real Estate,Real Estate (General/Diversified),0.65,0.85
+Real Estate,Real Estate (Development),0.80,1.05
+Real Estate,Real Estate (Operations & Services),0.70,0.88
+Utilities,Utility (General),0.35,0.55
+Utilities,Utility (Water),0.30,0.48
+Utilities,Power,0.40,0.62
+Utilities,Natural Gas Utility,0.38,0.58
+Communication Services,Telecom (Wireless),0.70,0.90
+Communication Services,Telecom Services,0.60,0.78
+Communication Services,Cable TV,0.75,0.95
+Communication Services,Broadcasting,0.80,0.98
+Communication Services,Publishing & Newspapers,0.75,0.90
+Communication Services,Advertising,0.95,1.10
+Communication Services,Media (General),0.85,1.00
+Transportation,Air Transport,0.90,1.18
+Transportation,Trucking,0.80,0.98
+Transportation,Railroad,0.75,0.92
+Transportation,Transportation (Diversified),0.82,1.00
+Diversified,Diversified,0.75,0.92
+Education,Education,0.85,0.98
+Healthcare Support,Healthcare Support Services,0.80,0.92
+Oilfield Services,Oilfield Services/Equipment,1.15,1.42
+Supply Chain,Supply Chain Management,0.88,1.02
+Office Equipment,Office Equipment & Services,0.82,0.95
+Rubber & Tires,Rubber & Tires,0.90,1.10
+Total Market,Total Market (Average),0.85,1.00

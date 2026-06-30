@@ -155,6 +155,48 @@ def create_app(
         return {"service": "auth"}
 
     register_routes(app, service=service, google=_google())
+
+    # Q6: mount versioned routes under /v1/auth/* (backwards compat: /auth/ stays)
+    from fany_obs import API_VERSION
+
+    from fany_auth.routes.mfa import build_router as _build_mfa_v1
+    from fany_auth.routes.password import build_router as _build_password_v1
+    from fany_auth.routes.session import build_router as _build_session_v1
+
+    _session_router = _build_session_v1(service)
+    _password_router = _build_password_v1(service)
+    _mfa_router = _build_mfa_v1(service)
+    app.include_router(_session_router, prefix=f"/{API_VERSION}")
+    app.include_router(_password_router, prefix=f"/{API_VERSION}")
+    app.include_router(_mfa_router, prefix=f"/{API_VERSION}")
+
+    # Q6: deprecation header on unversioned /auth/ routes
+    @app.middleware("http")
+    async def auth_deprecation_middleware(request, call_next):
+        response = await call_next(request)
+        path = request.url.path
+        # ponytail: tag old /auth/ routes only (not /healthz, /readyz, /v1/*)
+        if path.startswith("/auth/") and not path.startswith(f"/{API_VERSION}/"):
+            response.headers["Deprecation"] = "true"
+            response.headers["Sunset"] = "2027-06-30"
+        return response
+
+    # S7: CORS middleware
+    from fastapi.middleware.cors import CORSMiddleware
+
+    cors_origins_raw = os.environ.get("AUTH_CORS_ORIGINS", "")
+    if cors_origins_raw:
+        cors_origins = [o.strip() for o in cors_origins_raw.split(",") if o.strip()]
+    else:
+        # ponytail: sensible dev defaults
+        cors_origins = ["http://localhost:3000", "http://localhost:5173"]
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
     return app
 
 

@@ -48,6 +48,14 @@ class AuthStore(Protocol):
     def consume_password_reset(self, token_hash: str) -> str | None:
         """Consume a reset token; return the user id if valid, else None."""
 
+    # --- email verification (S5) ----------------------------------------
+    def create_email_verification(
+        self, *, user_id: str, token_hash: str, expires_at: str
+    ) -> str: ...
+
+    def consume_email_verification(self, token_hash: str) -> str | None:
+        """Consume a verification token; return the user id if valid, else None."""
+
     # --- MFA (AGENTS_16 §2.2) -------------------------------------------
     def get_mfa(self, user_id: str) -> UserMfa | None: ...
 

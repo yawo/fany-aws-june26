@@ -1,0 +1,6 @@
+apiVersion: v2
+name: fany
+description: Fany — rules-based adjusted-financials engine for European mid-market PE
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

@@ -75,6 +75,7 @@ class InMemoryAuthStore:
         self._users_by_email: dict[str, str] = {}
         self._users_by_provider: dict[tuple[str, str], str] = {}
         self._password_resets: dict[str, dict[str, Any]] = {}
+        self._email_verifications: dict[str, dict[str, Any]] = {}  # S5
         self._password_service = password_service or PasswordService()
         # AGENTS_16 §2.2: MFA + SSO persistence (additive over AGENTS_15).
         self._mfa: dict[str, UserMfa] = {}
@@ -214,6 +215,35 @@ class InMemoryAuthStore:
             row["used_at"] = now
             return str(row["user_id"])
 
+    # ------------------------------------------------- email verification (S5)
+
+    def create_email_verification(
+        self, *, user_id: str, token_hash: str, expires_at: str
+    ) -> str:
+        with self._lock:
+            vid = new_id()
+            self._email_verifications[token_hash] = {
+                "id": vid,
+                "user_id": user_id,
+                "expires_at": expires_at,
+                "used_at": None,
+                "created_at": _now(),
+            }
+            return vid
+
+    def consume_email_verification(self, token_hash: str) -> str | None:
+        with self._lock:
+            row = self._email_verifications.get(token_hash)
+            if row is None:
+                return None
+            if row["used_at"] is not None:
+                return None
+            now = _now()
+            if row["expires_at"] < now:
+                return None
+            row["used_at"] = now
+            return str(row["user_id"])
+
     # --------------------------------------------------------------- MFA (AGENTS_16 §2.2)
 
     def get_mfa(self, user_id: str) -> UserMfa | None:
@@ -332,6 +362,7 @@ class InMemoryAuthStore:
             self._users_by_email.clear()
             self._users_by_provider.clear()
             self._password_resets.clear()
+            self._email_verifications.clear()
             self._mfa.clear()
             self._sso.clear()
             self._sso_by_org.clear()

@@ -126,12 +126,17 @@ def create_app(
     lifespan = build_billing_lifespan(consumer=deal_consumer)
     # Rebuild the base app with the lifespan attached (FastAPI lifespan must
     # be set at construction; the no-op ready_fn is preserved).
+    # Capture the resolved store/stripe/sink BEFORE rebinding app so
+    # register_routes receives the same instances the services use.
+    _resolved_store = _store()
+    _resolved_stripe = _stripe()
+    _resolved_sink = _sink()
     base = build_health_app("billing", ready_fn=lambda: True, lifespan=lifespan)
     app = base
     app.state.billing_settings = s
-    app.state.store = store
-    app.state.stripe = stripe
-    app.state.sink = sink
+    app.state.store = _resolved_store
+    app.state.stripe = _resolved_stripe
+    app.state.sink = _resolved_sink
     app.state.deal_completion_consumer = deal_consumer
 
     @app.get("/")

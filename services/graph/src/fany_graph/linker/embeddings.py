@@ -27,8 +27,16 @@ from typing import Any, Protocol, runtime_checkable
 
 log = logging.getLogger("fany_graph.linker.embeddings")
 
-#: Default embedding dimension (matches BGE3 small; configurable via env).
-DEFAULT_DIM = int(os.environ.get("FANY_EMBED_DIM", "384"))
+_FANY_EMBEDDING_MODEL = os.environ.get("FANY_EMBEDDING_MODEL", "bge-small-en-v1.5")
+
+#: Model -> dimension mapping. BGE-M3 uses 1024-dim; bge-small uses 384.
+EMBEDDING_MODELS: dict[str, int] = {
+    "bge-small-en-v1.5": 384,
+    "bge-m3": 1024,
+}
+
+#: Default embedding dimension — derived from model when FANY_EMBED_DIM not set.
+DEFAULT_DIM = int(os.environ.get("FANY_EMBED_DIM", str(EMBEDDING_MODELS.get(_FANY_EMBEDDING_MODEL, 384))))
 
 #: Token pattern for the local hashing embedder: alnum runs of length >= 2.
 _TOKEN_RE = re.compile(r"[^\W_]{2,}", re.UNICODE)
@@ -226,7 +234,7 @@ def build_embedder(
     *,
     use_cohere: bool | None = None,
     cohere_client: Any | None = None,
-    bge3_model: str = "BAAI/bge-small-en-v1.5",
+    bge3_model: str | None = None,
     dim: int = DEFAULT_DIM,
 ) -> Embedder:
     """Factory used by the linker.
@@ -239,7 +247,8 @@ def build_embedder(
         use_cohere = os.environ.get("USE_COHERE_EMBED", "0") == "1"
     if use_cohere:
         return CohereEmbedder(client=cohere_client, dim=dim)
-    return BGE3Embedder(model_name=bge3_model, dim=dim)
+    model = bge3_model or f"BAAI/{_FANY_EMBEDDING_MODEL}"
+    return BGE3Embedder(model_name=model, dim=dim)
 
 
 def cosine_similarity(a: list[float], b: list[float]) -> float:

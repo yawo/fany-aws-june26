@@ -135,9 +135,28 @@ def aggregate_confidence(
     return round(max(0.0, min(1.0, overall)), 4), components
 
 
+def quality_of_earnings_rating(confidence_scores: dict[str, float]) -> str:
+    """Rate quality-of-earnings from specialist confidence scores.
+
+    - HIGH: all scores >= 0.7
+    - LOW: any score < 0.4
+    - MEDIUM: otherwise
+    """
+    # ponytail: simple threshold scan, no fancy stats
+    if not confidence_scores:
+        return "MEDIUM"
+    values = list(confidence_scores.values())
+    if any(v < 0.4 for v in values):
+        return "LOW"
+    if all(v >= 0.7 for v in values):
+        return "HIGH"
+    return "MEDIUM"
+
+
 __all__ = [
     "DEFAULT_WEIGHTS",
     "aggregate_confidence",
     "data_quality_signal",
+    "quality_of_earnings_rating",
     "rule_confidence",
 ]

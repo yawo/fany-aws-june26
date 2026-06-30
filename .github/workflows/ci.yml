@@ -56,6 +56,38 @@ jobs:
       - name: Wirecard e2e gate (M9)
         run: REQUIRES_INFRA=1 uv run pytest tests/e2e/test_wirecard.py tests/e2e/test_red_flags.py -q
 
+  integration:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: fany
+          POSTGRES_PASSWORD: fany_dev_password
+          POSTGRES_DB: fany
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 5
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+      - run: uv python install 3.13
+      - run: uv sync --all-packages --all-extras
+      - name: Integration tests (D2)
+        env:
+          REQUIRES_INFRA: "1"
+          POSTGRES_DSN: postgresql://fany:fany_dev_password@localhost:5432/fany
+          REDIS_URL: redis://localhost:6379/0
+        run: uv run pytest tests -m integration -q --timeout=120
+
   portal:
     runs-on: ubuntu-latest
     steps:

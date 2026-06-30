@@ -246,4 +246,29 @@ class WebhookDispatcher:
             return {"success": False, "response_status": None, "error": str(exc)}
 
 
-__all__ = ["WebhookDispatcher"]
+async def notify_pipeline_complete(
+    dispatcher: WebhookDispatcher,
+    deal_id: str,
+    status: str,
+    organization_id: str,
+) -> int:
+    """Dispatch a pipeline.completed webhook for a deal.
+
+    # ponytail: stub for Year 2
+    Convenience helper that formats the pipeline completion payload and
+    dispatches it through the standard webhook infrastructure.
+    """
+    payload = {
+        "organization_id": organization_id,
+        "deal_id": deal_id,
+        "status": status,
+    }
+    deliveries = await dispatcher.dispatch_to_org(
+        organization_id=organization_id,
+        event_type="pipeline.completed",
+        payload=payload,
+    )
+    return len(deliveries)
+
+
+__all__ = ["WebhookDispatcher", "notify_pipeline_complete"]

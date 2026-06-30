@@ -109,6 +109,10 @@ def create_app(
         organization_id: Annotated[
             str | None, Query(description="Org ULID to resolve the white-label brand for.")
         ] = None,
+        language: Annotated[
+            str | None,
+            Query(description="Target language code for report labels (Year 2 stub)."),
+        ] = None,  # ponytail: stub for Year 2
     ) -> dict[str, Any]:
         svc = _service()
         store = _store()
@@ -146,6 +150,34 @@ def create_app(
             raise HTTPException(400, "model must be 'dcf' or 'lbo'")
         spec = _service().build_simulator_spec(deal_id, model=model)
         return spec.model_dump(mode="json")
+
+    @app.get("/output/ebitda-bridge/{deal_id}")
+    async def ebitda_bridge(deal_id: str) -> dict[str, Any]:
+        """EBITDA bridge waterfall for a deal.
+
+        Returns reported EBITDA, each adjustment step, and the final
+        adjusted EBITDA as a cumulative waterfall series.
+        """
+        svc = _service()
+        try:
+            ctx = svc.build_context(deal_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        af = ctx.adjusted_financials
+        reported_ebitda = af.reported.ebitda or 0.0
+        # ponytail: build waterfall from adjustments — each step is one delta
+        steps: list[dict[str, Any]] = []
+        cumulative = reported_ebitda
+        steps.append({"label": "Reported EBITDA", "value": 0, "cumulative": cumulative})
+        for adj in af.adjustments:
+            cumulative += adj.delta_amount
+            steps.append({
+                "label": f"Adj: {adj.rationale[:50]}",
+                "value": adj.delta_amount,
+                "cumulative": cumulative,
+            })
+        steps.append({"label": "Adjusted EBITDA", "value": 0, "cumulative": cumulative})
+        return {"deal_id": deal_id, "steps": steps}
 
     @app.get("/output/{deal_id}/{kind}")
     async def download(deal_id: str, kind: str) -> Response:

@@ -113,9 +113,11 @@ def test_retrieve_uses_the_store_then_falls_back_to_in_run_dict(linker_registry:
     assert "01J0FN0000000000000000AA" in tos
 
 
-def test_default_vector_store_is_in_memory_without_env() -> None:
-    """Without infra env the linker still gets a usable (in-memory) store."""
-    from fany_graph.linker.graph import _default_vector_store
+def test_default_vector_store_is_in_memory_without_env(monkeypatch) -> None:
+    """With vector store disabled (opt-out) the linker gets a usable in-memory store."""
+    import fany_graph.linker.graph as linker_mod
 
-    store = _default_vector_store()
+    # ponytail: vector store is now ON by default; explicitly disable to get in-memory
+    monkeypatch.setattr(linker_mod, "FANY_USE_VECTOR_STORE", False)
+    store = linker_mod._default_vector_store()
     assert store.count() == 0

@@ -1,0 +1,38 @@
+groups:
+  - name: fany-alerts
+    rules:
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+          / sum(rate(http_requests_total[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "HTTP error rate above 5% for 5 minutes"
+
+      - alert: LLMCircuitBreakerOpen
+        expr: fany_llm_circuit_breaker_open == 1
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "LLM circuit breaker is open"
+
+      - alert: DiskUsageHigh
+        expr: |
+          node_filesystem_avail_bytes / node_filesystem_size_bytes < 0.10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Disk usage above 90%"
+
+      - alert: PipelineStalled
+        expr: |
+          increase(pipeline_latency_seconds_count[6h]) == 0
+        for: 0m
+        labels:
+          severity: critical
+        annotations:
+          summary: "No deals processed in 6 hours"
