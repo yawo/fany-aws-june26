@@ -8,6 +8,10 @@ RBAC seam (401 without headers, 403 for cross-org access).
 
 from __future__ import annotations
 
+import os
+
+os.environ.setdefault("FANY_ENV", "dev")
+
 import httpx
 import pytest
 from fany_integrations import InMemoryIntegrationsStore, create_app

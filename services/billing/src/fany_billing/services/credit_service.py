@@ -71,7 +71,7 @@ class CreditService:
             if remaining < included * 0.2:
                 emit_notification(
                     self._sink,
-                    user_id=None,
+                    user_id=organization_id,
                     type="credit.low",
                     title="Credits Running Low",
                     body=f"You have {remaining} deal credits remaining.",

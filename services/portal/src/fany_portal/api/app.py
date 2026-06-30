@@ -334,7 +334,7 @@ def create_app(
         # SEC-3: validate credentials via the auth service in non-dev environments.
         import os
 
-        if os.environ.get("FANY_ENV", "dev") != "dev":
+        if os.environ.get("FANY_ENV", "production") != "dev":
             import httpx as _httpx
 
             auth_url = _settings().auth_base_url.rstrip("/") + "/auth/validate-session"

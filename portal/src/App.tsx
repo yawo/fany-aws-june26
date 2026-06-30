@@ -2,7 +2,7 @@
 // upload, checklist, graph explorer, simulator, red-flags, and audit-trail
 // components. Responsive + accessible (WCAG AA): labelled regions, keyboard
 // reachable tabs, live toasts for async feedback.
-import { useEffect, useState } from "react";
+import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from "react";
 import { clearAccessToken, getAccessToken, whoami } from "./lib/bff";
 import { ToastProvider, useToast } from "./hooks/useToast";
 import { Toasts } from "./components/Toasts";
@@ -197,11 +197,38 @@ function Shell() {
   );
 }
 
+class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state: { error: Error | null } = { error: null };
+  static getDerivedStateFromError(error: Error) { return { error }; }
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("Fany portal error:", error, info);
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <main className="p-6 max-w-lg mx-auto mt-20 text-center">
+          <h1 className="text-xl font-semibold text-red-700 mb-2">Something went wrong</h1>
+          <p className="text-gray-600 mb-4">{this.state.error.message}</p>
+          <button
+            onClick={() => this.setState({ error: null })}
+            className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+          >
+            Try again
+          </button>
+        </main>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   return (
-    <ToastProvider>
-      <Shell />
-      <Toasts />
-    </ToastProvider>
+    <ErrorBoundary>
+      <ToastProvider>
+        <Shell />
+        <Toasts />
+      </ToastProvider>
+    </ErrorBoundary>
   );
 }

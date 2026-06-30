@@ -45,6 +45,10 @@ class RunRequest(BaseModel):
         default=None,
         description="Optional rule flags (AGENTS_04). Fetched from the rules service when omitted.",
     )
+    organization_id: str | None = Field(
+        default=None,
+        description="Organization ID for billing (forwarded by the portal BFF from the principal's client_id).",
+    )
 
 
 class RunResponse(BaseModel):
@@ -129,6 +133,7 @@ def create_app(runner: AgentsRunner | None = None) -> FastAPI:
             graph_slice=body.graph_slice,
             rule_adjustments=body.rule_adjustments,
             rule_flags=body.rule_flags,
+            organization_id=body.organization_id,
         )
         return RunResponse(
             run_id=state.run_id,

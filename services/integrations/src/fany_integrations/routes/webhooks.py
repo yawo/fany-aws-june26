@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import ipaddress
 import secrets
+import urllib.parse as _urlparse
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -19,6 +21,31 @@ from fany_integrations.models.webhook import (
 )
 from fany_integrations.services import WebhookDispatcher
 from fany_integrations.storage import IntegrationsStore
+
+
+def _validate_webhook_url(url: str) -> None:
+    """Reject webhook URLs targeting private/internal networks (SSRF protection)."""
+    import os
+
+    parsed = _urlparse.urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise HTTPException(400, "webhook URL must use http or https")
+    host = parsed.hostname
+    if not host:
+        raise HTTPException(400, "webhook URL must have a hostname")
+    # ponytail: skip DNS resolution in dev/test — only enforce in production
+    if os.environ.get("FANY_ENV", "production") == "dev":
+        return
+    import socket
+
+    try:
+        resolved = socket.getaddrinfo(host, None)
+    except socket.gaierror as exc:
+        raise HTTPException(400, f"cannot resolve webhook hostname: {host}") from exc
+    for _, _, _, _, addr in resolved:
+        ip = ipaddress.ip_address(addr[0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+            raise HTTPException(400, "webhook URL must not target private/internal networks")
 
 
 def _validate_events(events: list[str]) -> None:
@@ -65,6 +92,7 @@ def build_router(
         principal: Annotated[IntegrationsPrincipal, Depends(require_principal)],
     ) -> dict[str, str]:
         _validate_events(body.events)
+        _validate_webhook_url(body.url)
         org_id = principal.organization_id or principal.user_id
         secret = body.secret or _generate_secret()
         webhook = store.create_webhook(
@@ -83,6 +111,8 @@ def build_router(
         principal: Annotated[IntegrationsPrincipal, Depends(require_principal)],
     ) -> dict[str, bool]:
         _validate_events(body.events)
+        if body.url:
+            _validate_webhook_url(body.url)
         webhook = store.get_webhook(webhook_id)
         if webhook is None:
             raise HTTPException(404, f"webhook {webhook_id!r} not found")

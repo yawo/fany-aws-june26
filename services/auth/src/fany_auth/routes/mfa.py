@@ -85,8 +85,8 @@ def build_router(service: AuthService) -> APIRouter:
             )
         except AuthError as exc:
             raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
-        except MfaRequiredError as exc:
-            return {"mfa_required": True, "user_id": exc.user_id}
+        except MfaRequiredError:
+            return {"mfa_required": True}
         out: dict[str, Any] = {
             "access_token": pair.access_token,
             "refresh_token": pair.refresh_token,

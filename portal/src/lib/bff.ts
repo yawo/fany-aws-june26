@@ -57,6 +57,10 @@ async function request<T>(
     } catch {
       /* non-JSON error body */
     }
+    if (resp.status === 401 && path !== "/bff/auth/token") {
+      clearAccessToken();
+      window.location.reload();
+    }
     throw new BffError(detail, resp.status);
   }
   if (resp.status === 204) return undefined as T;

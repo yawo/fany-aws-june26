@@ -1,6 +1,20 @@
 // EmailTemplatesSection (AGENTS_19): custom email template editor + preview.
 // All actions go through /bff/branding/email-templates/*.
 import { useEffect, useState } from "react";
+
+// ponytail: strip scripts/event handlers from preview HTML — no lib needed
+function sanitizeHtml(html: string): string {
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  doc.querySelectorAll("script,iframe,object,embed,link[rel=import]").forEach((el) => el.remove());
+  doc.querySelectorAll("*").forEach((el) => {
+    for (const attr of [...el.attributes]) {
+      if (attr.name.startsWith("on") || attr.value.trim().startsWith("javascript:")) {
+        el.removeAttribute(attr.name);
+      }
+    }
+  });
+  return doc.body.innerHTML;
+}
 import {
   BffError,
   deleteEmailTemplate,
@@ -211,7 +225,7 @@ function TemplateEditor({
           <div className="text-xs text-gray-500">Subject</div>
           <div className="font-semibold">{preview.subject}</div>
           <div className="text-xs text-gray-500 mt-2">Body</div>
-          <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: preview.body_html }} />
+          <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: sanitizeHtml(preview.body_html) }} />
         </div>
       )}
     </div>

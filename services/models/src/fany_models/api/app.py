@@ -150,7 +150,14 @@ def create_app(runner: ModelsRunner | None = None) -> FastAPI:
             else None
         )
         try:
-            result = runner.run_dcf(deal_id, run_id=run_id, af=af)
+            result = runner.run_dcf(
+                deal_id,
+                run_id=run_id,
+                af=af,
+                country=body.country,
+                region=body.region,
+                sector=body.sector,
+            )
         except ValueError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
         app.state.run_cache.put(run_id, result)
@@ -175,12 +182,16 @@ def create_app(runner: ModelsRunner | None = None) -> FastAPI:
         # Forward entry_multiple/debt_pct when provided (L5-G4).
         lbo = runner.lbo
         if body.entry_multiple is not None or body.debt_pct is not None:
-            kwargs: dict[str, float] = {}
-            if body.entry_multiple is not None:
-                kwargs["entry_multiple"] = body.entry_multiple
-            if body.debt_pct is not None:
-                kwargs["debt_pct"] = body.debt_pct
-            lbo = LBOModel(**kwargs)
+            lbo = LBOModel(
+                hold=lbo.hold,
+                entry_multiple=body.entry_multiple if body.entry_multiple is not None else lbo.entry_multiple,
+                debt_pct=body.debt_pct if body.debt_pct is not None else lbo.debt_pct,
+                debt_rate=lbo.debt_rate,
+                amort=lbo.amort,
+                sweep=lbo.sweep,
+                growth=lbo.growth,
+                fees=lbo.fees,
+            )
         af = af or runner.load_adjusted_financials(deal_id)
         try:
             result = lbo.run(af, run_id=run_id, audit_bus=runner.audit_bus)
@@ -196,9 +207,9 @@ def create_app(runner: ModelsRunner | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail=f"no model run {run_id}")
         if isinstance(cached, dict):
             if model_type == "dcf":
-                cached = DCFResult.model_validate(cached)
+                cached = DCFResult.from_dict(cached)
             elif model_type == "lbo":
-                cached = LBOResult.model_validate(cached)
+                cached = LBOResult.from_dict(cached)
         if model_type == "dcf":
             content = export_dcf(cached)
         elif model_type == "lbo":
@@ -228,6 +239,10 @@ def create_app(runner: ModelsRunner | None = None) -> FastAPI:
                 status_code=404,
                 detail=f"need both DCF and LBO runs for deal {deal_id}",
             )
+        if isinstance(dcf_result, dict):
+            dcf_result = DCFResult.from_dict(dcf_result)
+        if isinstance(lbo_result, dict):
+            lbo_result = LBOResult.from_dict(lbo_result)
         content = export_combined(dcf_result, lbo_result)
         return Response(
             content=content,

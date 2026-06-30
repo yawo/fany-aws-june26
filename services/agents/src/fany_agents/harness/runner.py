@@ -73,6 +73,7 @@ class AgentsRunner:
         rule_adjustments: list[dict[str, Any]] | None = None,
         rule_flags: list[dict[str, Any]] | None = None,
         run_id: str | None = None,
+        organization_id: str | None = None,
     ) -> RunState:
         """Start (or resume) a run for ``deal_id``; drive it to completion."""
         from fany_config import new_id
@@ -126,6 +127,7 @@ class AgentsRunner:
                     "deal_id": deal_id,
                     "status": status,
                     "confidence": confidence,
+                    "organization_id": organization_id,
                 }
             )
             state.status = status

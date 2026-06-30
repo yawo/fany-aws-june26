@@ -70,7 +70,7 @@ export function Dashboard({ onNewDeal, onUpload }: Props) {
         setError(err instanceof Error ? err.message : "Failed to load dashboard");
       }
     }
-  }, []);
+  }, [teamId]);
 
   useEffect(() => {
     void load();

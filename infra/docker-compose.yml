@@ -660,20 +660,34 @@ services:
       PORTAL_PORT: 8089
       FANY_ENV: ${FANY_ENV:-dev}
     depends_on:
-      - ingestion
-      - graph
-      - agents
-      - models
-      - audit
-      - output
-      - dashboard
-      - settings
-      - admin
-      - auth
-      - teams
-      - integrations
-      - branding
-      - notifications
+      ingestion:
+        condition: service_healthy
+      graph:
+        condition: service_healthy
+      agents:
+        condition: service_healthy
+      models:
+        condition: service_healthy
+      audit:
+        condition: service_healthy
+      output:
+        condition: service_healthy
+      dashboard:
+        condition: service_healthy
+      settings:
+        condition: service_healthy
+      admin:
+        condition: service_healthy
+      auth:
+        condition: service_healthy
+      teams:
+        condition: service_healthy
+      integrations:
+        condition: service_healthy
+      branding:
+        condition: service_healthy
+      notifications:
+        condition: service_healthy
     ports:
       - "${PORTAL_PORT:-8089}:8089"
     healthcheck:
@@ -710,10 +724,14 @@ services:
       OTEL_SERVICE_NAME: dashboard
       DASHBOARD_PORT: 8090
     depends_on:
-      - ingestion
-      - agents
-      - audit
-      - output
+      ingestion:
+        condition: service_healthy
+      agents:
+        condition: service_healthy
+      audit:
+        condition: service_healthy
+      output:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8090/healthz"]
       interval: 5s

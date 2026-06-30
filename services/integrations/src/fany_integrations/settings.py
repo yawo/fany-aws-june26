@@ -81,6 +81,14 @@ class IntegrationsSettings:
             audit_base_url if audit_base_url is not None else os.environ.get("AUDIT_BASE_URL", "")
         )
 
+    def validate_production(self) -> None:
+        """Refuse to boot with default API key salt in production."""
+        env = os.environ.get("FANY_ENV", "production")
+        if env == "dev":
+            return
+        if self.api_key_salt == "fany-api-key-dev-salt":
+            raise RuntimeError("API_KEY_SALT must be set in production")
+
     @staticmethod
     def _parse_retry_delays(raw: str) -> tuple[int, ...]:
         if not raw:

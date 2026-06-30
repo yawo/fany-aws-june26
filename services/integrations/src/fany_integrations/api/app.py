@@ -118,6 +118,10 @@ def create_app(
     app.state.integrations_sync = integrations_sync
     app.state.integrations_keys = integrations_keys
 
+    @app.on_event("startup")
+    def _validate_integrations_secrets() -> None:
+        s.validate_production()
+
     @app.get("/")
     async def root() -> dict[str, str]:
         return {"service": "integrations"}

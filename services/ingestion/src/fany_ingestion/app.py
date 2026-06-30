@@ -188,6 +188,7 @@ def create_app(registry: DocumentRegistry | None = None) -> FastAPI:
         deal_id: str | None = None,
         limit: int = 100,
         offset: int = 0,
+        x_client_id: Annotated[str | None, Header(alias="X-Client-Id")] = None,
     ) -> dict[str, Any]:
         reg = app.state.registry
         if reg is None:
@@ -201,6 +202,9 @@ def create_app(registry: DocumentRegistry | None = None) -> FastAPI:
 
             stmt = select(Document)
             count_stmt = select(func.count()).select_from(Document)
+            if x_client_id:
+                stmt = stmt.where(Document.client_id == x_client_id)
+                count_stmt = count_stmt.where(Document.client_id == x_client_id)
             if deal_id:
                 stmt = stmt.where(Document.deal_id == deal_id)
                 count_stmt = count_stmt.where(Document.deal_id == deal_id)

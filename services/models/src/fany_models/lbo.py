@@ -110,6 +110,33 @@ class LBOResult:
             "sources_uses": _sources_uses_to_dict(self.sources_uses),
         }
 
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> LBOResult:
+        """Reconstruct an LBOResult from a serialised dict (e.g. JSON cache)."""
+        from fany_models.assumptions import AssumptionsLog
+
+        scenarios_raw = data.get("scenarios") or []
+        scenarios = [_lbo_scenario_from_dict(s) for s in scenarios_raw]
+        debt_raw = data.get("debt_schedule") or []
+        debt_schedule = [DebtYear(**d) for d in debt_raw]
+        assumptions_raw = data.get("assumptions") or {}
+        assumptions = AssumptionsLog.model_validate(assumptions_raw)
+        su_raw = data.get("sources_uses") or {}
+        sources_uses = SourcesUsesRow(
+            sources=su_raw.get("sources", {}),
+            uses=su_raw.get("uses", {}),
+        )
+        return cls(
+            run_id=data.get("run_id", ""),
+            deal_id=data.get("deal_id", ""),
+            irr=data.get("irr", 0.0),
+            moic=data.get("moic", 0.0),
+            scenarios=scenarios,
+            debt_schedule=debt_schedule,
+            assumptions=assumptions,
+            sources_uses=sources_uses,
+        )
+
 
 def _sources_uses(
     ebitda: float,
@@ -269,6 +296,31 @@ def _lbo_scenario_to_dict(s: LBOScenarioResult) -> dict[str, Any]:
         "debt_schedule": [_debt_year_to_dict(d) for d in s.debt_schedule],
         "sources_uses": _sources_uses_to_dict(s.sources_uses),
     }
+
+
+def _lbo_scenario_from_dict(d: dict[str, Any]) -> LBOScenarioResult:
+    """Reconstruct an LBOScenarioResult from a serialised dict."""
+    from fany_models.assumptions import ScenarioName
+
+    debt_schedule = [DebtYear(**dy) for dy in (d.get("debt_schedule") or [])]
+    su_raw = d.get("sources_uses") or {}
+    sources_uses = SourcesUsesRow(
+        sources=su_raw.get("sources", {}),
+        uses=su_raw.get("uses", {}),
+    )
+    return LBOScenarioResult(
+        scenario=ScenarioName(d.get("scenario", "base")),
+        entry_ev=d.get("entry_ev", 0.0),
+        entry_equity=d.get("entry_equity", 0.0),
+        exit_ev=d.get("exit_ev", 0.0),
+        exit_equity=d.get("exit_equity", 0.0),
+        irr=d.get("irr", 0.0),
+        moic=d.get("moic", 0.0),
+        debt_schedule=debt_schedule,
+        sources_uses=sources_uses,
+        narrative=d.get("narrative", ""),
+        exit_multiple=d.get("exit_multiple", 0.0),
+    )
 
 
 class LBOModel:

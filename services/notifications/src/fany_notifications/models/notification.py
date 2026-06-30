@@ -22,6 +22,7 @@ NotificationType = Literal[
     "deal.invited",
     "team.invited",
     "credit.low",
+    "billing.payment_failed",
     "billing.renewal",
     "system.maintenance",
 ]
@@ -33,6 +34,7 @@ NOTIFICATION_CHANNELS: dict[NotificationType, tuple[bool, bool]] = {
     "deal.invited": (True, True),
     "team.invited": (True, True),
     "credit.low": (True, True),
+    "billing.payment_failed": (True, True),
     "billing.renewal": (True, True),
     "system.maintenance": (True, True),
 }

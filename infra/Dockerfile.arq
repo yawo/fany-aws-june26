@@ -27,7 +27,7 @@ RUN pip install --no-cache-dir "arq>=0.26,<1" \
     /workspace/services/ingestion \
  && rm -rf /workspace
 
-COPY arq_worker.py ./
+COPY infra/arq_worker.py ./
 
 # arq worker with built-in cron scheduler; --watch ./app for dev hot-reload.
 CMD ["arq", "arq_worker.WorkerSettings"]

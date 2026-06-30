@@ -84,7 +84,7 @@ class BillingSettings:
 
     def validate_production(self) -> None:
         """Refuse to boot with default secrets in production."""
-        env = os.environ.get("FANY_ENV", "dev")
+        env = os.environ.get("FANY_ENV", "production")
         if env == "dev":
             return
         if self.stripe_secret_key == STRIPE_MOCK_KEY:

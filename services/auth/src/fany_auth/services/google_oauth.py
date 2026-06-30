@@ -192,7 +192,9 @@ class GoogleOAuthService:
             aud = str(payload.get("aud", ""))
             if iss and iss not in VALID_ISSUERS:
                 raise GoogleOAuthError(f"invalid issuer: {iss!r}")
-            if self.client_id and aud and aud != self.client_id:
+            if not self.client_id:
+                raise GoogleOAuthError("GOOGLE_CLIENT_ID must be configured for OAuth")
+            if aud and aud != self.client_id:
                 raise GoogleOAuthError("invalid audience")
 
 

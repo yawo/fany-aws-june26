@@ -127,9 +127,20 @@ def _project(
 
 
 def _terminal_value(last_fcff: float, *, wacc: float, terminal_growth: float) -> float:
-    """Gordon growth terminal value at the end of the explicit horizon."""
+    """Gordon growth terminal value at the end of the explicit horizon.
+
+    Returns 0.0 with a logged warning when wacc <= terminal_growth (the Gordon
+    growth model is undefined at this boundary).
+    """
     denom = wacc - terminal_growth
     if denom <= 0:
+        import logging
+
+        logging.getLogger("fany_models.dcf").warning(
+            "terminal value undefined: wacc=%.4f <= terminal_growth=%.4f",
+            wacc,
+            terminal_growth,
+        )
         return 0.0
     return last_fcff * (1.0 + terminal_growth) / denom
 
@@ -184,6 +195,39 @@ class DCFResult:
             "snapshot_version": self.snapshot_version,
         }
 
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> DCFResult:
+        """Reconstruct a DCFResult from a serialised dict (e.g. JSON cache)."""
+        from fany_models.assumptions import AssumptionsLog
+        from fany_models.damodaran_loader import WaccComponents
+
+        comp_raw = data.get("components") or {}
+        components = WaccComponents(
+            risk_free_rate=comp_raw.get("risk_free_rate", 0.0),
+            equity_risk_premium=comp_raw.get("equity_risk_premium", 0.0),
+            beta=comp_raw.get("beta", 0.0),
+            snapshot_version=comp_raw.get("snapshot_version", ""),
+            country=comp_raw.get("country", ""),
+            region=comp_raw.get("region", ""),
+            sector=comp_raw.get("sector", ""),
+        )
+        scenarios_raw = data.get("scenarios") or []
+        scenarios = [_scenario_from_dict(s) for s in scenarios_raw]
+        assumptions_raw = data.get("assumptions") or {}
+        assumptions = AssumptionsLog.model_validate(assumptions_raw)
+        return cls(
+            run_id=data.get("run_id", ""),
+            deal_id=data.get("deal_id", ""),
+            equity_value=data.get("equity_value", 0.0),
+            enterprise_value=data.get("enterprise_value", 0.0),
+            wacc=data.get("wacc", 0.0),
+            components=components,
+            scenarios=scenarios,
+            assumptions=assumptions,
+            sensitivity=data.get("sensitivity", []),
+            snapshot_version=data.get("snapshot_version", ""),
+        )
+
 
 def _components_to_dict(c: WaccComponents) -> dict[str, Any]:
     return {
@@ -210,6 +254,26 @@ def _scenario_to_dict(s: DCFScenarioResult) -> dict[str, Any]:
         "terminal_value": s.terminal_value,
         "narrative": s.narrative,
     }
+
+
+def _scenario_from_dict(d: dict[str, Any]) -> DCFScenarioResult:
+    """Reconstruct a DCFScenarioResult from a serialised dict."""
+    from fany_models.assumptions import ScenarioName
+
+    fcff_years = [
+        FCFFYear(**y) for y in (d.get("fcff_years") or [])
+    ]
+    return DCFScenarioResult(
+        scenario=ScenarioName(d.get("scenario", "base")),
+        enterprise_value=d.get("enterprise_value", 0.0),
+        equity_value=d.get("equity_value", 0.0),
+        wacc=d.get("wacc", 0.0),
+        growth=d.get("growth", 0.0),
+        terminal_growth=d.get("terminal_growth", 0.0),
+        fcff_years=fcff_years,
+        terminal_value=d.get("terminal_value", 0.0),
+        narrative=d.get("narrative", ""),
+    )
 
 
 #: Scenario perturbations (PRD: "each scenario has one paragraph explaining the
@@ -384,15 +448,18 @@ class DCFModel:
                 tv = _terminal_value(
                     years[-1].fcff, wacc=wacc, terminal_growth=self.terminal_growth
                 )
+                # ponytail: flag cells where Gordon growth model is undefined
+                bounded = wacc <= self.terminal_growth
                 ev = pv_fcff + _discount(tv, wacc, self.horizon)
-                rows.append(
-                    {
-                        "growth": growth,
-                        "wacc": wacc,
-                        "enterprise_value": ev,
-                        "equity_value": ev - base.get("net_debt", 0.0),
-                    }
-                )
+                cell: dict[str, Any] = {
+                    "growth": growth,
+                    "wacc": wacc,
+                    "enterprise_value": ev,
+                    "equity_value": ev - base.get("net_debt", 0.0),
+                }
+                if bounded:
+                    cell["warning"] = "wacc<=terminal_growth: terminal value undefined"
+                rows.append(cell)
         return rows
 
     def _record_assumptions(

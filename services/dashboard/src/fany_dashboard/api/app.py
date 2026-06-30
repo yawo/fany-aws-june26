@@ -63,6 +63,7 @@ def _build_service() -> DashboardService:
         audit=clients.audit,
         output=clients.output,
         license_source=EnvLicenseSource(),
+        teams=clients.teams,
     )
 
 

@@ -125,7 +125,11 @@ class HttpTeamsClient:
     def team_deal_ids(self, team_id: str) -> list[str]:
         # The teams service exposes GET /teams/{team_id}/deals; the dashboard
         # only needs the deal ids, so it reads that list and returns the ids.
-        resp = self._client.get(f"/teams/{team_id}/deals")
+        # ponytail: service-to-service auth — dashboard is a trusted internal caller
+        resp = self._client.get(
+            f"/teams/{team_id}/deals",
+            headers={"X-User-Role": "service", "X-User-Id": "dashboard-internal"},
+        )
         _raise_for_status(resp)
         body = resp.json()
         deals = body.get("deals", []) if isinstance(body, dict) else []

@@ -121,7 +121,7 @@ class WebhookService:
         if self._sink is not None:
             emit_notification(
                 self._sink,
-                user_id=None,
+                user_id=org_id,
                 type="billing.payment_failed",
                 title="Payment Failed",
                 body=(

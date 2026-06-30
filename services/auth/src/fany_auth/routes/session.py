@@ -40,10 +40,10 @@ def build_router(service: AuthService) -> APIRouter:
                 user_agent=user_agent,
                 ip_address=ip,
             )
-        except MfaRequiredError as exc:
+        except MfaRequiredError:
             # AGENTS_16 §2.5: login succeeded but the account has MFA enabled;
             # the SPA prompts for the TOTP code and POSTs /auth/login/mfa.
-            return {"mfa_required": True, "user_id": exc.user_id}
+            return {"mfa_required": True}
         except AuthError as exc:
             raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
         return _pair_to_dict(pair)

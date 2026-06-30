@@ -64,6 +64,7 @@ class SamlService:
             raw = base64.b64decode(saml_response_b64).decode("utf-8")
         except Exception as exc:
             raise SamlError("malformed SAMLResponse") from exc
+        self._verify_signature(raw, config.certificate)
         # v1: parse the NameID + attribute statement from the raw XML so the
         # flow is exercisable without a live IdP. The XML-signature verify
         # (``python3-saml``) is the documented production upgrade; the
@@ -79,6 +80,39 @@ class SamlService:
         }
 
     # ----------------------------------------------------------- helpers
+
+    def _verify_signature(self, raw_xml: str, certificate: str) -> None:
+        """Verify XML-Sig on the SAML Response.
+
+        Production requires xmlsec1; dev/test with FANY_ENV=dev skips
+        verification (the hermetic path trusts the configured certificate).
+        """
+        import os
+
+        if os.environ.get("FANY_ENV", "production") == "dev":
+            return
+        try:
+            import xmlsec
+            from lxml import etree
+        except ImportError as exc:
+            raise SamlError(
+                "xmlsec/lxml required for SAML signature verification in production"
+            ) from exc
+        try:
+            doc = etree.fromstring(raw_xml.encode("utf-8"))
+            sig_node = doc.find(".//{http://www.w3.org/2000/09/xmldsig#}Signature")
+            if sig_node is None:
+                raise SamlError("SAMLResponse missing XML signature")
+            ctx = xmlsec.SignatureContext()
+            key = xmlsec.Key.from_memory(
+                certificate, xmlsec.constants.KeyDataFormatCertPem
+            )
+            ctx.key = key
+            ctx.verify(sig_node)
+        except SamlError:
+            raise
+        except Exception as exc:
+            raise SamlError(f"SAML signature verification failed: {exc}") from exc
 
     def _build_authn_request(self, config: SsoConfigPayload) -> str:
         # Minimal AuthnRequest XML; base64-encoded so the IdP accepts it as a

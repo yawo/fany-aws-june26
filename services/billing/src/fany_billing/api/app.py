@@ -139,6 +139,10 @@ def create_app(
     app.state.sink = _resolved_sink
     app.state.deal_completion_consumer = deal_consumer
 
+    @app.on_event("startup")
+    def _validate_billing_secrets() -> None:
+        s.validate_production()
+
     @app.get("/")
     async def root() -> dict[str, str]:
         return {"service": "billing"}
