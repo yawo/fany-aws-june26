@@ -1,4 +1,3 @@
-// Toast viewport rendered once at the app root.
 import { useToast } from "../hooks/useToast";
 
 export function Toasts() {
@@ -9,26 +8,20 @@ export function Toasts() {
       role="region"
       aria-live="polite"
       aria-label="Notifications"
-      className="fixed bottom-4 right-4 space-y-2 z-50"
+      style={{ position: "fixed", bottom: "1.25rem", right: "1.25rem", display: "flex", flexDirection: "column", gap: "0.5rem", zIndex: 50 }}
     >
       {toasts.map((t) => (
         <div
           key={t.id}
-          className={
-            "max-w-sm px-3 py-2 rounded shadow border text-sm " +
-            (t.kind === "error"
-              ? "bg-red-50 border-red-200 text-red-800"
-              : t.kind === "success"
-                ? "bg-green-50 border-green-200 text-green-800"
-                : "bg-blue-50 border-blue-200 text-blue-800")
-          }
+          className={`fany-toast fany-toast--${t.kind}`}
         >
-          <div className="flex items-start justify-between gap-3">
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.75rem" }}>
             <span>{t.message}</span>
             <button
               onClick={() => dismiss(t.id)}
               aria-label="Dismiss"
-              className="text-xs text-gray-500 hover:underline"
+              className="fany-btn--ghost"
+              style={{ background: "none", border: "none", padding: "0.2rem 0.4rem", fontSize: "0.75rem", color: "var(--text-tertiary)" }}
             >
               ✕
             </button>

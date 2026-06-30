@@ -1,6 +1,3 @@
-// User dashboard (AGENTS_12): deal pipeline, recent analyses, usage stats,
-// and quick actions. Pure presentation over the /bff/dashboard/* endpoints;
-// the BFF resolves the authenticated principal and scopes every widget.
 import { useCallback, useEffect, useState } from "react";
 import {
   BffError,
@@ -15,6 +12,7 @@ import {
 } from "../lib/bff";
 import { useToast } from "../hooks/useToast";
 import { TeamSelector } from "./teams/TeamSelector";
+import { Tooltip } from "./Tooltip";
 
 interface Props {
   onNewDeal?: () => void;
@@ -32,10 +30,7 @@ function pct(n: number | null): string {
 function DegradedBadge({ names }: { names: string[] }) {
   if (!names.length) return null;
   return (
-    <span
-      className="ml-2 text-xs px-1.5 py-0.5 rounded bg-amber-100 text-amber-800"
-      title={`Partial data: ${names.join(", ")}`}
-    >
+    <span className="fany-badge fany-badge--warning" title={`Partial data: ${names.join(", ")}`}>
       degraded
     </span>
   );
@@ -72,110 +67,94 @@ export function Dashboard({ onNewDeal, onUpload }: Props) {
     }
   }, [teamId]);
 
-  useEffect(() => {
-    void load();
-  }, [load, teamId]);
+  useEffect(() => { void load(); }, [load, teamId]);
 
   if (error) {
     return (
-      <section aria-label="Dashboard" className="space-y-4">
-        <p role="alert" className="text-red-600">{error}</p>
+      <section aria-label="Dashboard">
+        <p role="alert" style={{ color: "var(--text-danger)" }}>{error}</p>
       </section>
     );
   }
 
   if (!summary || !pipeline || !recent || !usage) {
     return (
-      <section aria-label="Dashboard" className="space-y-4">
-        <p className="text-gray-500">Loading dashboard…</p>
+      <section aria-label="Dashboard">
+        <div className="fany-loading">
+          <span className="fany-loading__dot" />
+          <span className="fany-loading__dot" />
+          <span className="fany-loading__dot" />
+          <span style={{ marginLeft: "0.5rem" }}>Loading dashboard…</span>
+        </div>
       </section>
     );
   }
 
   return (
-    <section aria-label="Dashboard" className="space-y-6">
-      {/* Hero summary */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Stat label="Deals" value={String(summary.deals_total)} />
-        <Stat label="Active" value={String(summary.active)} />
-        <Stat label="Completed" value={String(summary.completed)} />
-        <Stat
-          label="Credits left"
-          value={`${summary.credits_remaining}`}
-          hint={`${usage.deals_this_quarter}/${usage.deals_included} this quarter · ${summary.license_tier}`}
-        />
+    <section aria-label="Dashboard" style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+      {/* Stats row */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(10rem, 1fr))", gap: "0.75rem" }}>
+        <div className="fany-stat fade-in">
+          <div className="fany-stat__label">Total Deals</div>
+          <div className="fany-stat__value">{summary.deals_total}</div>
+        </div>
+        <div className="fany-stat fade-in stagger-1">
+          <div className="fany-stat__label">Active</div>
+          <div className="fany-stat__value">{summary.active}</div>
+        </div>
+        <div className="fany-stat fade-in stagger-2">
+          <div className="fany-stat__label">Completed</div>
+          <div className="fany-stat__value">{summary.completed}</div>
+        </div>
+        <div className="fany-stat fade-in stagger-3">
+          <div className="fany-stat__label">Credits Left</div>
+          <div className="fany-stat__value">{summary.credits_remaining}</div>
+          <div className="fany-stat__hint">{usage.deals_this_quarter}/{usage.deals_included} this quarter · {summary.license_tier}</div>
+        </div>
       </div>
 
       {/* Quick actions */}
-      <div className="flex flex-wrap gap-2">
-        <button
-          onClick={() => onNewDeal?.()}
-          className="px-3 py-1.5 rounded bg-blue-600 text-white text-sm hover:bg-blue-700"
-        >
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+        <button onClick={() => onNewDeal?.()} className="fany-btn fany-btn--primary">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
           New deal
         </button>
-        <button
-          onClick={() => onUpload?.()}
-          className="px-3 py-1.5 rounded border border-gray-300 bg-white text-sm hover:bg-gray-50"
-        >
-          Upload document
-        </button>
-        <button
-          onClick={() => push("info", "Export queued (coming soon)")}
-          className="px-3 py-1.5 rounded border border-gray-300 bg-white text-sm hover:bg-gray-50"
-        >
-          Export all analyses
-        </button>
+        <button onClick={() => onUpload?.()} className="fany-btn fany-btn--secondary">Upload document</button>
+        <button onClick={() => push("info", "Export queued (coming soon)")} className="fany-btn fany-btn--secondary">Export all</button>
       </div>
 
-      {/* Deal pipeline */}
+      {/* Pipeline */}
       <div>
-        <div className="flex items-center gap-3 mb-2">
-          <h2 className="font-semibold text-sm">
-            Deal pipeline <DegradedBadge names={pipeline.degraded} />
+        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "0.75rem" }}>
+          <h2 className="fany-section-title">
+            Deal Pipeline
+            <Tooltip text="Kanban-style view of your active deals grouped by status." />
+            <DegradedBadge names={pipeline.degraded} />
           </h2>
-          <div className="w-56">
-            <TeamSelector
-              selectedTeamId={teamId}
-              onChange={setTeamId}
-              label="Filter by team"
-            />
+          <div style={{ width: "14rem" }}>
+            <TeamSelector selectedTeamId={teamId} onChange={setTeamId} label="Filter by team" />
           </div>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(14rem, 1fr))", gap: "0.75rem" }}>
           {PIPELINE_ORDER.map((status) => {
-            const col = pipeline.columns.find((c) => c.status === status) ?? {
-              status,
-              deals: [],
-            };
+            const col = pipeline.columns.find((c) => c.status === status) ?? { status, deals: [] };
             return (
-              <div
-                key={status}
-                className="rounded border border-gray-200 bg-white p-3"
-                aria-label={`Pipeline ${status}`}
-              >
-                <div className="text-xs uppercase tracking-wide text-gray-500 mb-2">
+              <div key={status} className="fany-pipeline-col" aria-label={`Pipeline ${status}`}>
+                <div className="fany-pipeline-col__header">
                   {status.replace("_", " ")} ({col.deals.length})
                 </div>
-                <ul className="space-y-2">
-                  {col.deals.length === 0 && (
-                    <li className="text-xs text-gray-400">No deals</li>
-                  )}
-                  {col.deals.map((d) => (
-                    <li
-                      key={d.deal_id}
-                      className="rounded border border-gray-100 p-2 text-sm"
-                    >
-                      <div className="font-medium truncate">{d.company}</div>
-                      <div className="flex justify-between text-xs text-gray-500">
-                        <span>EBITDA Δ {pct(d.ebitda_delta_pct)}</span>
-                        {d.latest_signal && (
-                          <span title="Latest signal">{d.latest_signal}</span>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                {col.deals.length === 0 && (
+                  <p style={{ fontSize: "0.75rem", color: "var(--text-tertiary)", margin: 0 }}>No deals</p>
+                )}
+                {col.deals.map((d) => (
+                  <div key={d.deal_id} className="fany-pipeline-card">
+                    <div style={{ fontWeight: 600, fontSize: "0.82rem", marginBottom: "0.25rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.company}</div>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.72rem", color: "var(--text-tertiary)" }}>
+                      <span>EBITDA Δ {pct(d.ebitda_delta_pct)}</span>
+                      {d.latest_signal && <span className="fany-badge fany-badge--neutral">{d.latest_signal}</span>}
+                    </div>
+                  </div>
+                ))}
               </div>
             );
           })}
@@ -184,96 +163,66 @@ export function Dashboard({ onNewDeal, onUpload }: Props) {
 
       {/* Recent analyses */}
       <div>
-        <h2 className="font-semibold text-sm mb-2">
-          Recent analyses <DegradedBadge names={recent.degraded} />
+        <h2 className="fany-section-title" style={{ marginBottom: "0.75rem" }}>
+          Recent Analyses
+          <Tooltip text="Last 10 completed analyses with confidence scores." />
+          <DegradedBadge names={recent.degraded} />
         </h2>
-        <ul className="divide-y divide-gray-100 rounded border border-gray-200 bg-white">
+        <div className="fany-list">
           {recent.analyses.length === 0 && (
-            <li className="p-3 text-sm text-gray-400">No analyses yet</li>
+            <div className="fany-list__item" style={{ color: "var(--text-tertiary)", fontSize: "0.82rem" }}>No analyses yet</div>
           )}
           {recent.analyses.map((a) => (
-            <li key={a.run_id} className="p-3 flex items-center justify-between text-sm">
+            <div key={a.run_id} className="fany-list__item">
               <div>
-                <div className="font-medium">{a.company}</div>
-                <div className="text-xs text-gray-500">
+                <div style={{ fontWeight: 600, fontSize: "0.85rem" }}>{a.company}</div>
+                <div style={{ fontSize: "0.72rem", color: "var(--text-tertiary)" }}>
                   {a.finished_at ?? a.run_id}
-                  {a.confidence !== null && (
-                    <> · conf {(a.confidence * 100).toFixed(0)}%</>
-                  )}
+                  {a.confidence !== null && <> · conf {(a.confidence * 100).toFixed(0)}%</>}
                 </div>
               </div>
-              <div className="flex items-center gap-3">
-                {a.signal && (
-                  <span className="text-xs px-1.5 py-0.5 rounded bg-gray-100">
-                    {a.signal}
-                  </span>
-                )}
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                {a.signal && <span className="fany-badge fany-badge--info">{a.signal}</span>}
                 {a.one_page_pdf_url && (
-                  <a
-                    className="text-blue-600 text-xs hover:underline"
-                    href={a.one_page_pdf_url}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
+                  <a className="fany-btn fany-btn--ghost fany-btn--sm" href={a.one_page_pdf_url} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
                     One-page
                   </a>
                 )}
               </div>
-            </li>
+            </div>
           ))}
-        </ul>
+        </div>
       </div>
 
       {/* Usage */}
       <div>
-        <h2 className="font-semibold text-sm mb-2">
-          Usage <DegradedBadge names={usage.degraded} />
+        <h2 className="fany-section-title" style={{ marginBottom: "0.75rem" }}>
+          Usage
+          <Tooltip text="Quarterly deal credit consumption against your plan limit." />
+          <DegradedBadge names={usage.degraded} />
         </h2>
-        <div className="rounded border border-gray-200 bg-white p-3 text-sm">
-          <div>
+        <div className="fany-card">
+          <div style={{ fontSize: "0.85rem" }}>
             License tier: <strong>{usage.license_tier}</strong>
           </div>
-          <div className="mt-1">
+          <div style={{ fontSize: "0.82rem", color: "var(--text-secondary)", marginTop: "0.35rem" }}>
             Deals this quarter: {usage.deals_this_quarter} / {usage.deals_included}
             {usage.overage_deals > 0 && (
-              <span className="ml-2 text-red-600">
+              <span style={{ marginLeft: "0.5rem", color: "var(--text-danger)" }}>
                 (+{usage.overage_deals} overage)
               </span>
             )}
           </div>
-          <div className="mt-2 h-2 bg-gray-100 rounded overflow-hidden">
+          <div className="fany-progress" style={{ marginTop: "0.75rem" }}>
             <div
-              className="h-2 bg-blue-600"
+              className="fany-progress__bar"
               style={{
-                width: `${Math.min(
-                  100,
-                  usage.deals_included > 0
-                    ? (usage.deals_this_quarter / usage.deals_included) * 100
-                    : 0,
-                )}%`,
+                width: `${Math.min(100, usage.deals_included > 0 ? (usage.deals_this_quarter / usage.deals_included) * 100 : 0)}%`,
               }}
             />
           </div>
         </div>
       </div>
     </section>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  hint,
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-}) {
-  return (
-    <div className="rounded border border-gray-200 bg-white p-3">
-      <div className="text-xs uppercase tracking-wide text-gray-500">{label}</div>
-      <div className="text-xl font-semibold">{value}</div>
-      {hint && <div className="text-xs text-gray-500 mt-1">{hint}</div>}
-    </div>
   );
 }

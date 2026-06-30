@@ -1,7 +1,3 @@
-// Fany portal shell (AGENTS_10). Auth gate + tabbed deal workspace hosting the
-// upload, checklist, graph explorer, simulator, red-flags, and audit-trail
-// components. Responsive + accessible (WCAG AA): labelled regions, keyboard
-// reachable tabs, live toasts for async feedback.
 import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from "react";
 import { clearAccessToken, getAccessToken, whoami } from "./lib/bff";
 import { ToastProvider, useToast } from "./hooks/useToast";
@@ -19,6 +15,8 @@ import { Admin } from "./components/Admin";
 import { Teams } from "./components/Teams";
 import { Notifications } from "./components/Notifications";
 import { TeamSelector } from "./components/teams/TeamSelector";
+import { ThemeToggle } from "./components/ThemeToggle";
+import { Tooltip } from "./components/Tooltip";
 
 type Tab =
   | "dashboard"
@@ -33,18 +31,18 @@ type Tab =
   | "teams"
   | "notifications";
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: "dashboard", label: "Dashboard" },
-  { id: "settings", label: "Settings" },
-  { id: "workspace", label: "Workspace" },
-  { id: "checklist", label: "Checklist" },
-  { id: "graph", label: "Graph" },
-  { id: "simulator", label: "Simulator" },
-  { id: "flags", label: "Red flags" },
-  { id: "audit", label: "Audit" },
-  { id: "admin", label: "Admin" },
-  { id: "teams", label: "Teams" },
-  { id: "notifications", label: "Notifications" },
+const TABS: { id: Tab; label: string; tip: string }[] = [
+  { id: "dashboard", label: "Dashboard", tip: "Overview of deals, usage stats, and recent analyses" },
+  { id: "workspace", label: "Workspace", tip: "Upload documents and manage deal files" },
+  { id: "checklist", label: "Checklist", tip: "Track required document types per deal" },
+  { id: "graph", label: "Graph", tip: "Explore entity relationships and connections" },
+  { id: "simulator", label: "Simulator", tip: "Run what-if scenarios on deal models" },
+  { id: "flags", label: "Red Flags", tip: "AI-detected anomalies and risk signals" },
+  { id: "audit", label: "Audit", tip: "Full event trail and provenance tracking" },
+  { id: "teams", label: "Teams", tip: "Manage team members and deal assignments" },
+  { id: "notifications", label: "Notifications", tip: "System alerts and activity updates" },
+  { id: "settings", label: "Settings", tip: "Preferences, appearance, and integrations" },
+  { id: "admin", label: "Admin", tip: "Organization management and system controls" },
 ];
 
 function Shell() {
@@ -72,21 +70,18 @@ function Shell() {
 
   if (authed === null)
     return (
-      <main id="main" aria-label="Loading" className="p-6">
-        <p className="text-gray-500">Loading…</p>
+      <main id="main" aria-label="Loading" className="fany-login">
+        <div className="fany-loading">
+          <span className="fany-loading__dot" />
+          <span className="fany-loading__dot" />
+          <span className="fany-loading__dot" />
+          <span style={{ marginLeft: "0.5rem" }}>Loading…</span>
+        </div>
       </main>
     );
+
   if (!authed || !user)
-    return (
-      <main id="main" aria-label="Sign in" className="min-h-screen bg-gray-50">
-        <Login
-          onLoggedIn={(u, c) => {
-            setUser({ user_id: u, client_id: c });
-            setAuthed(true);
-          }}
-        />
-      </main>
-    );
+    return <Login onLoggedIn={(u, c) => { setUser({ user_id: u, client_id: c }); setAuthed(true); }} />;
 
   const signOut = () => {
     clearAccessToken();
@@ -96,102 +91,89 @@ function Shell() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white border-b border-gray-200">
-        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
-          <h1 className="font-semibold">Fany · Deal workspace</h1>
-          <div className="flex items-center gap-3 text-sm text-gray-600">
-            <span>{user.user_id} · {user.client_id}</span>
-            <button
-              onClick={signOut}
-              className="text-blue-600 hover:underline"
-            >
-              Sign out
-            </button>
+    <div style={{ minHeight: "100vh", background: "var(--bg-app)", transition: "background var(--transition-slow)" }}>
+      <header className="fany-header">
+        <div className="fany-header__inner">
+          <span className="fany-header__brand">Fany</span>
+          <div className="fany-header__actions">
+            <span className="fany-header__user">{user.user_id}</span>
+            <ThemeToggle />
+            <button onClick={signOut} className="fany-signout">Sign out</button>
           </div>
         </div>
       </header>
-      <main id="main" aria-label="Deal workspace" className="max-w-6xl mx-auto px-4 py-6 space-y-6">
-        <div className="flex flex-wrap gap-4 items-end">
-          <label className="block text-sm">
-            Deal ULID
+
+      <main id="main" aria-label="Deal workspace" style={{ maxWidth: "76rem", margin: "0 auto", padding: "1.5rem" }}>
+        <div className="fade-in" style={{ display: "flex", flexWrap: "wrap", gap: "1rem", alignItems: "end", marginBottom: "1.5rem" }}>
+          <div style={{ flex: "1 1 20rem" }}>
+            <label className="fany-label">
+              Deal ULID
+              <Tooltip text="Enter the unique deal identifier (ULID format) to load its workspace." />
+            </label>
             <input
               value={dealId}
               onChange={(e) => setDealId(e.target.value)}
               placeholder="01J0DEAL000000000000000001"
-              className="block w-full max-w-md border border-gray-300 rounded px-2 py-1 font-mono"
-            />
-          </label>
-          <div className="w-64">
-            <TeamSelector
-              selectedTeamId={teamFilter}
-              onChange={setTeamFilter}
-              label="Filter by team"
+              className="fany-input fany-input--mono"
             />
           </div>
+          <div style={{ width: "16rem" }}>
+            <label className="fany-label">
+              Team filter
+              <Tooltip text="Narrow the pipeline view to a specific team's deals." />
+            </label>
+            <TeamSelector selectedTeamId={teamFilter} onChange={setTeamFilter} label="Filter by team" />
+          </div>
         </div>
-        <nav role="tablist" aria-label="Workspace sections" className="flex flex-wrap gap-2">
+
+        <nav role="tablist" aria-label="Workspace sections" className="fany-tabs fade-in stagger-1" style={{ marginBottom: "1.5rem" }}>
           {TABS.map((t) => (
             <button
               key={t.id}
               role="tab"
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
-              className={
-                "px-3 py-1 rounded border text-sm " +
-                (tab === t.id
-                  ? "bg-blue-600 text-white border-blue-600"
-                  : "bg-white border-gray-300 hover:bg-gray-50")
-              }
+              className="fany-tab"
+              title={t.tip}
             >
               {t.label}
             </button>
           ))}
         </nav>
-        {tab === "dashboard" ? (
-          <section role="tabpanel" aria-label="Dashboard">
-            <Dashboard
-              onNewDeal={() => {
-                setTab("workspace");
-                setDealId("");
-              }}
-              onUpload={() => {
-                setTab("workspace");
-              }}
-            />
-          </section>
-        ) : tab === "settings" ? (
-          <section role="tabpanel" aria-label="Settings">
-            <Settings />
-          </section>
-        ) : tab === "admin" ? (
-          <section role="tabpanel" aria-label="Admin">
-            <Admin />
-          </section>
-        ) : tab === "teams" ? (
-          <section role="tabpanel" aria-label="Teams">
-            <Teams />
-          </section>
-        ) : tab === "notifications" ? (
-          <section role="tabpanel" aria-label="Notifications">
-            <Notifications />
-          </section>
-        ) : dealId ? (
-          <section role="tabpanel" aria-label={tab}>
-            {tab === "workspace" && (
-              <Workspace dealId={dealId} clientId={user.client_id} />
-            )}
-            {tab === "checklist" && <Checklist dealId={dealId} />}
-            {tab === "graph" && <GraphExplorer dealId={dealId} />}
-            {tab === "simulator" && <Simulator dealId={dealId} />}
-            {tab === "flags" && (
-              <RedFlags dealId={dealId} analystId={user.user_id} />
-            )}
-            {tab === "audit" && <AuditTrail dealId={dealId} />}
-          </section>
-        ) : (
-          <p className="text-gray-500">Enter a deal ULID to open a workspace.</p>
-        )}
+
+        <div className="fade-in stagger-2">
+          {tab === "dashboard" ? (
+            <section role="tabpanel" aria-label="Dashboard">
+              <Dashboard
+                onNewDeal={() => { setTab("workspace"); setDealId(""); }}
+                onUpload={() => { setTab("workspace"); }}
+              />
+            </section>
+          ) : tab === "settings" ? (
+            <section role="tabpanel" aria-label="Settings"><Settings /></section>
+          ) : tab === "admin" ? (
+            <section role="tabpanel" aria-label="Admin"><Admin /></section>
+          ) : tab === "teams" ? (
+            <section role="tabpanel" aria-label="Teams"><Teams /></section>
+          ) : tab === "notifications" ? (
+            <section role="tabpanel" aria-label="Notifications"><Notifications /></section>
+          ) : dealId ? (
+            <section role="tabpanel" aria-label={tab}>
+              {tab === "workspace" && <Workspace dealId={dealId} clientId={user.client_id} />}
+              {tab === "checklist" && <Checklist dealId={dealId} />}
+              {tab === "graph" && <GraphExplorer dealId={dealId} />}
+              {tab === "simulator" && <Simulator dealId={dealId} />}
+              {tab === "flags" && <RedFlags dealId={dealId} analystId={user.user_id} />}
+              {tab === "audit" && <AuditTrail dealId={dealId} />}
+            </section>
+          ) : (
+            <div className="fany-card" style={{ textAlign: "center", padding: "3rem 2rem" }}>
+              <p style={{ color: "var(--text-tertiary)", fontSize: "0.9rem" }}>
+                Enter a deal ULID above to open a workspace.
+              </p>
+            </div>
+          )}
+        </div>
       </main>
     </div>
   );
@@ -206,13 +188,13 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
   render() {
     if (this.state.error) {
       return (
-        <main className="p-6 max-w-lg mx-auto mt-20 text-center">
-          <h1 className="text-xl font-semibold text-red-700 mb-2">Something went wrong</h1>
-          <p className="text-gray-600 mb-4">{this.state.error.message}</p>
-          <button
-            onClick={() => this.setState({ error: null })}
-            className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-          >
+        <main className="fany-error">
+          <div className="fany-error__icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+          </div>
+          <h1 style={{ fontSize: "1.2rem", fontWeight: 700, color: "var(--text-danger)", marginBottom: "0.5rem" }}>Something went wrong</h1>
+          <p style={{ color: "var(--text-secondary)", marginBottom: "1.5rem", fontSize: "0.85rem" }}>{this.state.error.message}</p>
+          <button onClick={() => this.setState({ error: null })} className="fany-btn fany-btn--primary">
             Try again
           </button>
         </main>

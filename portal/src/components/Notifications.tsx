@@ -1,7 +1,3 @@
-// Notification inbox (PLAN_ADDITION_1 §15): lists the principal's in-app
-// notifications, surfaces the unread count, and lets them mark items (or all)
-// as read. Pure presentation over /bff/notifications/*; the BFF resolves the
-// authenticated principal and scopes every call.
 import { useCallback, useEffect, useState } from "react";
 import {
   BffError,
@@ -13,11 +9,8 @@ import {
 import { useToast } from "../hooks/useToast";
 
 function timeLabel(iso: string): string {
-  try {
-    return new Date(iso).toLocaleString();
-  } catch {
-    return iso;
-  }
+  try { return new Date(iso).toLocaleString(); }
+  catch { return iso; }
 }
 
 const TYPE_LABEL: Record<string, string> = {
@@ -55,16 +48,12 @@ export function Notifications() {
     }
   }, []);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useEffect(() => { void load(); }, [load]);
 
   const markOne = async (id: string) => {
     try {
       await markNotificationRead(id);
-      setItems((prev) =>
-        prev.map((n) => (n.id === id ? { ...n, read_at: new Date().toISOString() } : n)),
-      );
+      setItems((prev) => prev.map((n) => (n.id === id ? { ...n, read_at: new Date().toISOString() } : n)));
       setUnread((u) => Math.max(0, u - 1));
     } catch (err) {
       push("error", err instanceof Error ? err.message : "Could not mark as read");
@@ -83,69 +72,67 @@ export function Notifications() {
   };
 
   return (
-    <section className="space-y-4 rounded border border-gray-200 bg-white p-4">
-      <header className="flex items-center justify-between">
-        <h2 className="font-semibold text-sm">
+    <section className="fany-card" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+      <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <h2 className="fany-section-title">
           Notifications
           {unread > 0 && (
-            <span className="ml-2 rounded-full bg-blue-600 text-white text-xs px-2 py-0.5">
+            <span className="fany-badge fany-badge--info" style={{ marginLeft: "0.5rem" }}>
               {unread} unread
             </span>
           )}
         </h2>
         {unread > 0 && (
-          <button
-            onClick={markAll}
-            className="text-xs text-blue-600 hover:underline"
-          >
+          <button onClick={markAll} className="fany-btn fany-btn--ghost fany-btn--sm">
             Mark all read
           </button>
         )}
       </header>
 
-      {error && <p className="text-sm text-red-700">{error}</p>}
-      {loading && <p className="text-sm text-gray-500">Loading…</p>}
+      {error && <p role="alert" style={{ color: "var(--text-danger)", fontSize: "0.82rem" }}>{error}</p>}
+      {loading && (
+        <div className="fany-loading">
+          <span className="fany-loading__dot" />
+          <span className="fany-loading__dot" />
+          <span className="fany-loading__dot" />
+          <span style={{ marginLeft: "0.5rem" }}>Loading…</span>
+        </div>
+      )}
       {!loading && !error && items.length === 0 && (
-        <p className="text-sm text-gray-500">No notifications.</p>
+        <p style={{ color: "var(--text-tertiary)", fontSize: "0.85rem" }}>No notifications.</p>
       )}
 
-      <ul className="space-y-2">
-        {items.map((n) => {
-          const isUnread = n.read_at === null;
-          return (
-            <li
-              key={n.id}
-              className={
-                "rounded border p-3 text-sm " +
-                (isUnread
-                  ? "border-blue-200 bg-blue-50"
-                  : "border-gray-200 bg-white")
-              }
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs px-1.5 py-0.5 rounded bg-gray-100 text-gray-700">
-                      {TYPE_LABEL[n.type] ?? n.type}
-                    </span>
-                    <span className="font-medium">{n.title}</span>
+      {items.length > 0 && (
+        <div className="fany-list">
+          {items.map((n) => {
+            const isUnread = n.read_at === null;
+            return (
+              <div
+                key={n.id}
+                className="fany-list__item"
+                style={{
+                  background: isUnread ? "var(--bg-accent-subtle)" : undefined,
+                  borderLeft: isUnread ? "3px solid var(--bg-accent)" : "3px solid transparent",
+                }}
+              >
+                <div style={{ flex: 1 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.25rem" }}>
+                    <span className="fany-badge fany-badge--neutral">{TYPE_LABEL[n.type] ?? n.type}</span>
+                    <span style={{ fontWeight: 600, fontSize: "0.85rem" }}>{n.title}</span>
                   </div>
-                  <p className="mt-1 text-gray-700">{n.body}</p>
-                  <p className="mt-1 text-xs text-gray-400">{timeLabel(n.created_at)}</p>
+                  <p style={{ color: "var(--text-secondary)", fontSize: "0.82rem", margin: "0.2rem 0" }}>{n.body}</p>
+                  <p style={{ color: "var(--text-tertiary)", fontSize: "0.7rem", margin: 0 }}>{timeLabel(n.created_at)}</p>
                 </div>
                 {isUnread && (
-                  <button
-                    onClick={() => markOne(n.id)}
-                    className="text-xs text-blue-600 hover:underline"
-                  >
+                  <button onClick={() => markOne(n.id)} className="fany-btn fany-btn--ghost fany-btn--sm">
                     Mark read
                   </button>
                 )}
               </div>
-            </li>
-          );
-        })}
-      </ul>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }

@@ -1,7 +1,3 @@
-// Settings page (AGENTS_13): per-user preferences for notifications, analysis
-// defaults, export formats, appearance, and integrations (placeholder).
-// Each section loads + saves through /bff/settings/*; the BFF resolves the
-// principal from the bearer token and forwards it as X-User-Id.
 import { useEffect, useState } from "react";
 import {
   BffError,
@@ -59,9 +55,6 @@ export function SettingsSections() {
     try {
       const p = await getSettings();
       setPrefs(p);
-      // Apply the appearance theme immediately so the settings page itself
-      // reflects the user's choice (AGENTS_13: "Theme toggle changes UI
-      // immediately").
       applyTheme(p.appearance.theme);
     } catch (err) {
       if (err instanceof BffError && err.status === 401) {
@@ -72,112 +65,66 @@ export function SettingsSections() {
     }
   };
 
-  useEffect(() => {
-    void load();
-  }, []);
+  useEffect(() => { void load(); }, []);
 
   const saveNotifications = async (body: Notifications) => {
-    try {
-      await updateNotifications(body);
-      push("success", "Notifications saved");
-      void load();
-    } catch (err) {
-      push("error", err instanceof Error ? err.message : "Save failed");
-    }
+    try { await updateNotifications(body); push("success", "Notifications saved"); void load(); }
+    catch (err) { push("error", err instanceof Error ? err.message : "Save failed"); }
   };
-
   const saveAnalysis = async (body: AnalysisDefaults) => {
-    try {
-      await updateAnalysis(body);
-      push("success", "Analysis defaults saved");
-      void load();
-    } catch (err) {
-      push("error", err instanceof Error ? err.message : "Save failed");
-    }
+    try { await updateAnalysis(body); push("success", "Analysis defaults saved"); void load(); }
+    catch (err) { push("error", err instanceof Error ? err.message : "Save failed"); }
   };
-
   const saveExports = async (body: ExportFormats) => {
-    try {
-      await updateExports(body);
-      push("success", "Export formats saved");
-      void load();
-    } catch (err) {
-      push("error", err instanceof Error ? err.message : "Save failed");
-    }
+    try { await updateExports(body); push("success", "Export formats saved"); void load(); }
+    catch (err) { push("error", err instanceof Error ? err.message : "Save failed"); }
   };
-
   const saveAppearance = async (body: Appearance) => {
-    try {
-      await updateAppearance(body);
-      applyTheme(body.theme);
-      push("success", "Appearance saved");
-      void load();
-    } catch (err) {
-      push("error", err instanceof Error ? err.message : "Save failed");
-    }
+    try { await updateAppearance(body); applyTheme(body.theme); push("success", "Appearance saved"); void load(); }
+    catch (err) { push("error", err instanceof Error ? err.message : "Save failed"); }
   };
 
   if (error) {
     return (
-      <section aria-label="Settings" className="space-y-4">
-        <p role="alert" className="text-red-600">{error}</p>
+      <section aria-label="Settings">
+        <p role="alert" style={{ color: "var(--text-danger)" }}>{error}</p>
       </section>
     );
   }
 
   if (!prefs) {
     return (
-      <section aria-label="Settings" className="space-y-4">
-        <p className="text-gray-500">Loading settings…</p>
+      <section aria-label="Settings">
+        <div className="fany-loading">
+          <span className="fany-loading__dot" />
+          <span className="fany-loading__dot" />
+          <span className="fany-loading__dot" />
+          <span style={{ marginLeft: "0.5rem" }}>Loading settings…</span>
+        </div>
       </section>
     );
   }
 
   return (
-    <section aria-label="Settings" className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-6">
-      <nav role="tablist" aria-label="Settings sections" className="flex md:flex-col flex-wrap gap-2">
+    <section aria-label="Settings" className="fany-settings-layout">
+      <nav role="tablist" aria-label="Settings sections" className="fany-settings-nav">
         {NAV.map((n) => (
           <button
             key={n.id}
             role="tab"
             aria-selected={section === n.id}
             onClick={() => setSection(n.id)}
-            className={
-              "px-3 py-1 rounded border text-sm text-left " +
-              (section === n.id
-                ? "bg-blue-600 text-white border-blue-600"
-                : "bg-white border-gray-300 hover:bg-gray-50")
-            }
+            className="fany-settings-nav__item"
           >
             {n.label}
           </button>
         ))}
       </nav>
-      <div role="tabpanel" aria-label={section} className="space-y-4">
-        {section === "notifications" && (
-          <NotificationsSection
-            value={prefs.notifications}
-            onSave={saveNotifications}
-          />
-        )}
-        {section === "analysis" && (
-          <AnalysisDefaultsSection
-            value={prefs.analysis_defaults}
-            onSave={saveAnalysis}
-          />
-        )}
-        {section === "exports" && (
-          <ExportFormatsSection
-            value={prefs.export_formats}
-            onSave={saveExports}
-          />
-        )}
-        {section === "appearance" && (
-          <AppearanceSection
-            value={prefs.appearance}
-            onSave={saveAppearance}
-          />
-        )}
+      <div role="tabpanel" aria-label={section}>
+        {section === "notifications" && <NotificationsSection value={prefs.notifications} onSave={saveNotifications} />}
+        {section === "analysis" && <AnalysisDefaultsSection value={prefs.analysis_defaults} onSave={saveAnalysis} />}
+        {section === "exports" && <ExportFormatsSection value={prefs.export_formats} onSave={saveExports} />}
+        {section === "appearance" && <AppearanceSection value={prefs.appearance} onSave={saveAppearance} />}
         {section === "billing" && <BillingSection />}
         {section === "security" && <SecuritySection />}
         {section === "integrations" && <IntegrationsSection />}

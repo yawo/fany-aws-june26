@@ -1,6 +1,3 @@
-// Deal workspace (AGENTS_10): status of run (AGENTS_05), list of documents,
-// one-page + analysis pack PDFs (AGENTS_09), Excel download (AGENTS_07).
-// Polls run status (usePolling) so completion is reflected without a refresh.
 import { useCallback, useState } from "react";
 import {
   BffError,
@@ -80,107 +77,83 @@ export function Workspace({ dealId, clientId }: Props) {
   };
 
   return (
-    <div className="space-y-6">
-      <section className="grid lg:grid-cols-2 gap-4">
-        <div>
-          <h2 className="font-semibold mb-2">Upload</h2>
-          <Upload
-            dealId={dealId}
-            clientId={clientId}
-            onUploaded={refreshDocs}
-          />
+    <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(18rem, 1fr))", gap: "1rem" }}>
+        <div className="fany-card">
+          <h2 className="fany-section-title" style={{ marginBottom: "0.75rem" }}>Upload</h2>
+          <Upload dealId={dealId} clientId={clientId} onUploaded={refreshDocs} />
         </div>
-        <div className="space-y-3">
-          <h2 className="font-semibold">Run</h2>
+        <div className="fany-card" style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+          <h2 className="fany-section-title">Run Analysis</h2>
           <button
             onClick={() => void startDealRun()}
             disabled={busy === "run"}
-            className="px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50"
+            className="fany-btn fany-btn--primary"
+            style={{ alignSelf: "flex-start" }}
           >
             {busy === "run" ? "Starting…" : "Start run"}
           </button>
           {runId && (
-            <div className="text-sm">
-              <p>Run: <span className="font-mono">{runId}</span></p>
-              {runLoading && <p className="text-gray-500">Checking status…</p>}
+            <div style={{ fontSize: "0.82rem" }}>
+              <p style={{ margin: 0 }}>Run: <code style={{ fontFamily: "var(--font-mono)", fontSize: "0.78rem" }}>{runId}</code></p>
+              {runLoading && <p style={{ margin: "0.25rem 0", color: "var(--text-tertiary)" }}>Checking status…</p>}
               {run && (
-                <p>
-                  Status:{" "}
-                  <span className="font-medium">{run.status}</span>
-                  {run.confidence != null && (
-                    <> · confidence {(run.confidence * 100).toFixed(0)}%</>
-                  )}
+                <p style={{ margin: "0.25rem 0" }}>
+                  Status: <strong>{run.status}</strong>
+                  {run.confidence != null && <> · confidence {(run.confidence * 100).toFixed(0)}%</>}
                 </p>
               )}
             </div>
           )}
         </div>
-      </section>
+      </div>
 
-      <section>
-        <h2 className="font-semibold mb-2">Documents</h2>
+      <div>
+        <h2 className="fany-section-title" style={{ marginBottom: "0.75rem" }}>Documents</h2>
         {docs.length === 0 ? (
-          <p className="text-gray-500">No documents yet.</p>
+          <p style={{ color: "var(--text-tertiary)", fontSize: "0.85rem" }}>No documents yet.</p>
         ) : (
-          <ul className="divide-y divide-gray-100 border border-gray-200 rounded">
+          <div className="fany-list">
             {docs.map((d) => (
-              <li key={d.ulid ?? d.document_ulid} className="px-3 py-2 text-sm">
-                <span className="font-medium">{d.filename ?? "document"}</span>{" "}
-                <span className="text-gray-500">· {d.kind ?? "other"}</span>{" "}
-                <span className="text-xs text-gray-400">{d.status}</span>
-              </li>
+              <div key={d.ulid ?? d.document_ulid} className="fany-list__item">
+                <span style={{ fontWeight: 600, fontSize: "0.85rem" }}>{d.filename ?? "document"}</span>
+                <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                  <span className="fany-badge fany-badge--neutral">{d.kind ?? "other"}</span>
+                  {d.status && <span style={{ fontSize: "0.72rem", color: "var(--text-tertiary)" }}>{d.status}</span>}
+                </div>
+              </div>
             ))}
-          </ul>
+          </div>
         )}
-      </section>
+      </div>
 
-      <section className="space-y-2">
-        <h2 className="font-semibold">Output pack</h2>
+      <div className="fany-card" style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+        <h2 className="fany-section-title">Output Pack</h2>
         <button
           onClick={() => void buildOutputPack()}
           disabled={busy === "pack"}
-          className="px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50"
+          className="fany-btn fany-btn--primary"
+          style={{ alignSelf: "flex-start" }}
         >
           {busy === "pack" ? "Building…" : "Build pack"}
         </button>
         {pack && (
-          <ul className="text-sm space-y-1">
-            <li>
-              <a
-                href={pack.one_page_pdf_url}
-                target="_blank"
-                rel="noreferrer"
-                className="text-blue-600 hover:underline"
-              >
-                One-page PDF (open in-portal)
-              </a>
-            </li>
-            <li>
-              <a
-                href={pack.analysis_pack_pdf_url}
-                target="_blank"
-                rel="noreferrer"
-                className="text-blue-600 hover:underline"
-              >
-                Analysis pack PDF
-              </a>
-            </li>
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.35rem", fontSize: "0.82rem" }}>
+            <a href={pack.one_page_pdf_url} target="_blank" rel="noreferrer" style={{ color: "var(--text-accent)" }}>
+              One-page PDF ↗
+            </a>
+            <a href={pack.analysis_pack_pdf_url} target="_blank" rel="noreferrer" style={{ color: "var(--text-accent)" }}>
+              Analysis pack PDF ↗
+            </a>
             {pack.excel_url && (
-              <li>
-                <a
-                  href={pack.excel_url}
-                  className="text-blue-600 hover:underline"
-                >
-                  Excel model export
-                </a>
-              </li>
+              <a href={pack.excel_url} style={{ color: "var(--text-accent)" }}>Excel model export ↗</a>
             )}
-            <li className="text-xs text-gray-500">
+            <span style={{ fontSize: "0.72rem", color: "var(--text-tertiary)" }}>
               template {pack.template_version} · generated {pack.generated_at}
-            </li>
-          </ul>
+            </span>
+          </div>
         )}
-      </section>
+      </div>
     </div>
   );
 }
