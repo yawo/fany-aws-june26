@@ -204,7 +204,7 @@ def _redis_supports_checkpointer(url: str) -> bool:
         client.delete(probe_key)
         client.close()
         return True
-    except Exception as exc:  # noqa: BLE001 - any failure -> sqlite fallback
+    except Exception as exc:
         log.debug("redis checkpoint probe failed (%s); using sqlite fallback", exc)
         return False
 
@@ -225,7 +225,7 @@ def _build_checkpointer(redis_url: str | None = None) -> Any:
             from langgraph.checkpoint.redis import RedisSaver
 
             return RedisSaver(redis_url=url)
-        except Exception as exc:  # noqa: BLE001 - fall back to sqlite
+        except Exception as exc:
             log.warning("Redis checkpoint unavailable (%s); using sqlite fallback", exc)
     return _build_sqlite_checkpointer()
 
@@ -269,6 +269,7 @@ class ExtractionPipeline:
     embedder: Any | None = None
     use_cohere: bool | None = None
     checkpointer: Any | None = None
+    vector_store: Any | None = None
     extractor_version: str = EXTRACTOR_VERSION
 
     # ----------------------------------------------------------- entry point
@@ -316,7 +317,7 @@ class ExtractionPipeline:
                 or progress
             )
             progress = self.tracker.finish(run_id, "completed") or progress
-        except Exception as exc:  # noqa: BLE001 - record + re-raise for the API
+        except Exception as exc:
             log.exception("extraction run %s failed", run_id)
             progress = self.tracker.update(run_id, errors=[str(exc)]) or progress
             self.tracker.finish(run_id, "failed")
@@ -420,7 +421,7 @@ class ExtractionPipeline:
                     node.ulid,
                     EdgeType.SOURCED_FROM,
                 )
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 log.warning("SOURCED_FROM edge failed for %s: %s", node.ulid, exc)
         return self.tracker.update(progress.run_id, nodes_written=nodes_written) or progress
 
@@ -434,6 +435,7 @@ class ExtractionPipeline:
             judgment_fn=self.judgment_fn,
             use_cohere=self.use_cohere,
             checkpointer=checkpointer,
+            vector_store=self.vector_store,
         )
         document_ulids = [r.document_ulid for r in records]
         state = linker.run(deal_id, run_id, document_ulids)

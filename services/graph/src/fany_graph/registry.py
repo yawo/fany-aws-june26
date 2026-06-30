@@ -242,6 +242,20 @@ class GraphRegistry:
         node, created = self.write_entity(payload)
         return node, created
 
+    # ------------------------------------------------------------------ enrich
+    def update_node_extra(self, ulid: str, extra: dict[str, Any]) -> bool:
+        """Merge ``extra`` additively into a node's free-form ``extra`` map.
+
+        Owned by AGENTS_03: the cross-document linker enriches line items
+        with disclosure-derived amounts (``prior_value``,
+        ``related_party_amount``, ``one_off``) that the downstream rules
+        (AGENTS_04) + specialists (AGENTS_06) consume. The merge is
+        additive + idempotent: an existing key is never overwritten, so a
+        resumed run never clobbers a derived field and the audit trail
+        stays honest about what was reported vs derived.
+        """
+        return self.store.update_node_extra(ulid, extra)
+
     # ------------------------------------------------------------------ reads
     def query(
         self,

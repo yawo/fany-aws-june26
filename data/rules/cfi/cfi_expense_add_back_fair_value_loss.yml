@@ -1,0 +1,18 @@
+id: cfi.expense.add_back_fair_value_loss
+version: "1.0.0"
+name: Fair value loss on financial instruments
+ifrs_ref: IFRS 9
+cfi_ref: CFI-EBITDA-1.17
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [FairValueChangeLoss, UnrealisedLoss]
+action:
+  type: adjustment
+  target_line_item: self
+  delta: { op: negate, value: { op: line_item.value } }
+  impact_estimate: { op: abs, value: { op: line_item.value } }
+  confidence_weight: 0.9
+  rationale: "Unrealised fair value losses are non-cash; add back to underlying profit (IFRS 9)."
+source: cfi-base

@@ -45,7 +45,7 @@ def store() -> PostgresRuleStore:
     # Start each test from a clean slate so the append-only tables are
     # deterministic; the schema is append-only by version, not by row, so we
     # truncate before each test (this is a test-only convenience).
-    conn = store._connect()  # noqa: SLF001
+    conn = store._connect()
     with conn.cursor() as cur:
         cur.execute("TRUNCATE rule_feedback, rule_releases, rules")
         conn.commit()
@@ -58,7 +58,7 @@ def store() -> PostgresRuleStore:
 )
 def test_rules_schema_is_present(store: PostgresRuleStore) -> None:
     """The compose init volume mounted rules_schema.sql; tables exist."""
-    conn = store._connect()  # noqa: SLF001
+    conn = store._connect()
     with conn.cursor() as cur:
         cur.execute(
             "SELECT table_name FROM information_schema.tables "

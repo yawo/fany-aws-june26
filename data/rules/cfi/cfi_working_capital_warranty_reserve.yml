@@ -1,0 +1,21 @@
+id: cfi.working_capital_warranty_reserve
+version: "1.0.0"
+name: Warranty reserve adequacy
+ifrs_ref: IAS 37
+cfi_ref: CFI-WC-1.5
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [WarrantyProvision]
+    - op: ratio_gt
+      numerator: { op: line_item.value }
+      denominator: { op: relative.value, canonical: Revenue }
+      threshold: 0.03
+action:
+  type: flag
+  category: provision_quality
+  materiality: medium
+  confidence_weight: 0.75
+  recommended_verification: "Review historical claims experience; assess if warranty estimate is consistent (IAS 37)."
+source: cfi-base

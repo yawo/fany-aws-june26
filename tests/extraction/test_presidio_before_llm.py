@@ -1,13 +1,13 @@
-"""Presidio-before-LLM: when policy requires anonymisation before an external
-LLM, Presidio is called on text; fixture from
-``packages/fany-config/presidio_fixture.py`` used when PRESIDIO_ENABLED=false.
+"""Presidio-before-LLM (FULL_REVIEW_1 G3): anonymisation is **on by default**.
 
-Gated by ``REQUIRES_AGENTS_08=1`` (AGENTS_03 contract).
+The PRD Moat 4 + Layer 1 table mandate "Presidio anonymisation ... before any
+external LLM call". The mock fixture from
+``packages/fany-config/presidio_fixture.py`` is used when
+``PRESIDIO_ENABLED=false`` (dev/hermetic) so PII is still redacted; turn it off
+only with ``FANY_LLM_ANONYMISE=off``.
 """
 
 from __future__ import annotations
-
-import os
 
 import pytest
 from fany_graph.linker.judgment import anonymise_text, llm_verdict
@@ -29,18 +29,18 @@ _FOOTNOTE = {
 
 
 @pytest.fixture
-def requires_agents_08(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("REQUIRES_AGENTS_08", "1")
+def anonymise_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    # FULL_REVIEW_1 G3: anonymisation is on by default; explicitly ensure the
+    # mock fixture path (PRESIDIO_ENABLED=false) is used.
+    monkeypatch.delenv("FANY_LLM_ANONYMISE", raising=False)
     monkeypatch.setenv("PRESIDIO_ENABLED", "false")
 
 
-def test_presidio_fixture_redacts_pii_before_llm(
-    requires_agents_08,
-) -> None:
+def test_presidio_fixture_redacts_pii_before_llm(anonymise_on) -> None:
     text, skipped = anonymise_text(
         "Contact ceo@acme.example about Revenue. IBAN DE89370400440532013000."
     )
-    # PRESIDIO_ENABLED=false -> mock fixture used, skipped=True.
+    # PRESIDIO_ENABLED=false -> mock fixture used, skipped=True (no real HTTP).
     assert skipped is True
     assert "ceo@acme.example" not in text
     assert "DE89370400440532013000" not in text
@@ -48,8 +48,20 @@ def test_presidio_fixture_redacts_pii_before_llm(
     assert "<IBAN_CODE>" in text
 
 
+def test_anonymise_on_by_default_redacts_pii(monkeypatch: pytest.MonkeyPatch) -> None:
+    # FULL_REVIEW_1 G3: with no flags set, anonymisation is ON (GDPR default-strict).
+    monkeypatch.delenv("FANY_LLM_ANONYMISE", raising=False)
+    monkeypatch.delenv("REQUIRES_AGENTS_08", raising=False)
+    monkeypatch.setenv("PRESIDIO_ENABLED", "false")
+    text, skipped = anonymise_text("plain text ceo@acme.example")
+    assert skipped is True
+    # The mock fixture redacts the email even in the default posture.
+    assert "ceo@acme.example" not in text
+    assert "<EMAIL_ADDRESS>" in text
+
+
 def test_llm_verdict_receives_anonymised_text(
-    requires_agents_08, monkeypatch: pytest.MonkeyPatch
+    anonymise_on, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     captured: dict[str, str] = {}
 
@@ -66,9 +78,10 @@ def test_llm_verdict_receives_anonymised_text(
     assert "<EMAIL_ADDRESS>" in captured["content"]
 
 
-def test_presidio_skipped_when_not_required() -> None:
-    # Default: REQUIRES_AGENTS_08 unset -> no anonymisation, text unchanged.
-    os.environ.pop("REQUIRES_AGENTS_08", None)
+def test_anonymise_off_when_flag_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
+    # FULL_REVIEW_1 G3: FANY_LLM_ANONYMISE=off disables anonymisation (text unchanged).
+    monkeypatch.setenv("FANY_LLM_ANONYMISE", "off")
+    monkeypatch.setenv("PRESIDIO_ENABLED", "false")
     text, skipped = anonymise_text("plain text ceo@acme.example")
     assert skipped is True
     assert text == "plain text ceo@acme.example"

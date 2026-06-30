@@ -73,6 +73,20 @@ export function Login({ onLoggedIn }: Props) {
       >
         {loading ? "Signing in…" : "Sign in"}
       </button>
+      <div className="relative py-1">
+        <div className="absolute inset-0 flex items-center" aria-hidden="true">
+          <div className="w-full border-t border-gray-200" />
+        </div>
+        <div className="relative flex justify-center">
+          <span className="bg-white px-2 text-xs text-gray-400">or</span>
+        </div>
+      </div>
+      <a
+        href="/auth/google"
+        className="block w-full px-3 py-2 text-center border border-gray-300 rounded hover:bg-gray-50 text-sm"
+      >
+        Sign in with Google
+      </a>
       <p className="text-xs text-gray-400">
         v1 uses a signed bearer token; OIDC is the documented production path.
       </p>

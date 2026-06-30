@@ -110,3 +110,20 @@ def test_health_endpoints() -> None:
     client = _client()
     assert client.get("/healthz").status_code == 200
     assert client.get("/readyz").status_code == 200
+
+
+def test_sec_ingest_endpoint_stages_drafts() -> None:
+    """FULL_REVIEW_1 E2: POST /rules/sec/ingest runs the on-disk corpus ingestion."""
+    client = _client()
+    resp = client.post("/rules/sec/ingest")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["letters"] >= 5
+    assert body["stored"] == body["candidates"]
+    assert not body["errors"]
+    # The drafts are queryable via GET /rules?status=draft (never enter a release unreviewed).
+    drafts = client.get("/rules", params={"status": "draft"}).json()["rules"]
+    assert len(drafts) >= 5
+    for rule in drafts:
+        assert rule["source"] == "sec"
+        assert rule["status"] == "draft"

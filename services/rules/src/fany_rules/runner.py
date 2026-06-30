@@ -58,7 +58,7 @@ class RedisStreamAuditBus:
         try:
             client = self._connect()
             client.xadd(self._stream, {"event": json.dumps(event, sort_keys=True)})
-        except Exception as exc:  # noqa: BLE001 - audit must never crash a run
+        except Exception as exc:
             log.warning("audit bus publish failed: %s", exc)
 
 

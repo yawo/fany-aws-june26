@@ -15,13 +15,19 @@ dependencies = [
     "langgraph-checkpoint-sqlite>=3.1,<4",
     "langgraph-checkpoint-redis>=0.5,<1",
     "aiosqlite>=0.20,<1",
+    # FULL_REVIEW_1 C3: BGE3 local embeddings are the PRD Layer 2 retrieval
+    # path ("BGE3 local, no external call"). Previously sentence-transformers
+    # was an implicit optional import the BGE3Embedder tried lazily; making it
+    # a declared dependency means the container installs it and the linker
+    # uses real BGE3 vectors instead of silently falling back to the local
+    # hash embedder in production. numpy is sentence-transformers' runtime
+    # array backend (the embedder calls np.asarray on model.encode output).
+    "sentence-transformers>=3.0,<5",
+    "numpy>=1.26,<3",
 ]
 
-# The FalkorDB python client (``falkordb``) is an optional runtime dependency
-# used only by the live graph container. It requires redis>=7.1, which is
-# incompatible with arq's redis<6 pin used elsewhere in the workspace, so it
-# is NOT declared here. The store layer imports it lazily; install it in the
-# graph container via ``pip install falkordb`` (see infra/Dockerfile.graph).
+[project.optional-dependencies]
+falkordb = ["falkordb>=1.0,<2"]
 
 [build-system]
 requires = ["hatchling"]

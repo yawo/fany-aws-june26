@@ -114,7 +114,39 @@ def create_app(
 ) -> FastAPI:
     from fany_obs import build_health_app
 
-    base = build_health_app("audit", ready_fn=lambda: True)
+    # FULL_REVIEW_1 E3: the audit-bus consumer must drain the ``fany:audit``
+    # stream for the lifetime of the app, not just when an operator POSTs
+    # ``/audit/bus/poll``. The lifespan loop runs ``poll_once`` on a short
+    # interval; hermetic tests inject an in-memory store + null consumer so
+    # the loop is a no-op (no live Redis).
+    from fany_audit.loop import build_lifespan as build_audit_lifespan
+
+    lifespan: Any = None
+    # When the caller injected a store (hermetic tests), the lazily-built
+    # consumer would target Redis; default to a no-op poller instead. In
+    # production (no injected store) the consumer is built lazily on first
+    # poll below, and the lifespan loop drains it.
+    if store is not None and bus_consumer is None:
+        from fany_audit.bus import NullAuditBusConsumer
+
+        _hermetic_consumer = NullAuditBusConsumer()
+        lifespan = build_audit_lifespan(feedback_consumer=_hermetic_consumer)
+    elif bus_consumer is not None:
+        lifespan = build_audit_lifespan(feedback_consumer=bus_consumer)
+    else:
+        # Production: build the real consumer lazily inside _bus(); the
+        # lifespan loop needs a handle, so wrap a deferred resolver.
+        _deferred: dict[str, Any] = {}
+
+        class _DeferredConsumer:
+            def poll_once(self) -> int:
+                if "consumer" not in _deferred:
+                    _deferred["consumer"] = _bus()
+                return int(_deferred["consumer"].poll_once())
+
+        lifespan = build_audit_lifespan(feedback_consumer=_DeferredConsumer())
+
+    base = build_health_app("audit", ready_fn=lambda: True, lifespan=lifespan)
     app = base
     app.state.store = store
     app.state.anonymiser = anonymiser
@@ -122,6 +154,14 @@ def create_app(
     app.state.walker = walker
     app.state.exporter = exporter
     app.state.bus_consumer = bus_consumer
+    # FULL_REVIEW_1 D3: mount /metrics/llm so the audit service's LLM-assisted
+    # anonymisation + feedback path spend is observable.
+    try:
+        from fany_obs import LLMCostTracker, mount_llm_metrics
+
+        mount_llm_metrics(app, LLMCostTracker())
+    except Exception:  # pragma: no cover - mount must never break boot
+        pass
 
     def _store() -> AuditStore:
         if app.state.store is not None:
@@ -208,7 +248,7 @@ def create_app(
     async def ingest_event(body: IngestEventRequest) -> dict[str, Any]:
         try:
             event = AuditEvent.model_validate(body.event)
-        except Exception as exc:  # noqa: BLE001 - surface a 422, not a 500
+        except Exception as exc:
             raise HTTPException(422, f"invalid AuditEvent: {exc}") from exc
         try:
             _store().append(event)

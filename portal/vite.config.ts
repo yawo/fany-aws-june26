@@ -15,6 +15,12 @@ export default defineConfig({
         target: process.env.BFF_URL ?? "http://localhost:8089",
         changeOrigin: true,
       },
+      "/auth": {
+        // AGENTS_16: MFA/SSO flows hit the auth service directly (the IdP).
+        // Production routes these through /bff/auth/*; the contract is stable.
+        target: process.env.AUTH_URL ?? "http://localhost:8093",
+        changeOrigin: true,
+      },
       "/healthz": {
         target: process.env.BFF_URL ?? "http://localhost:8089",
         changeOrigin: true,

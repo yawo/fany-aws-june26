@@ -52,11 +52,11 @@ def test_linker_resumes_after_checkpoint(
     first = pipeline.run(DEAL_ID)
     assert first.status == "completed"
     nodes_after_first = registry.count()
-    edges_after_first = len(registry.store._edges)  # noqa: SLF001
+    edges_after_first = len(registry.store._edges)
 
     # Second run reuses the same checkpointer + registry: the linker restores
     # state and must not duplicate nodes or edges.
     second = pipeline.run(DEAL_ID, run_id=first.run_id)
     assert second.status == "completed"
     assert registry.count() == nodes_after_first
-    assert len(registry.store._edges) == edges_after_first  # noqa: SLF001
+    assert len(registry.store._edges) == edges_after_first

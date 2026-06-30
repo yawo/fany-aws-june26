@@ -25,7 +25,7 @@ def test_lbo_returns_irr_moic_three_scenarios(lbo_model: LBOModel, adjusted_fina
     result = lbo_model.run(adjusted_financials, run_id="r1")
     names = {s.scenario.value for s in result.scenarios}
     assert names == {"base", "upside", "downside"}
-    assert -0.5 < result.irr < 1.0
+    assert -0.5 < result.irr < 0.8
     assert result.moic > 0
     for s in result.scenarios:
         assert s.narrative

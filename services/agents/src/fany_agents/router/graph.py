@@ -15,7 +15,9 @@ adjustments/flags in the final output).
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import os
 from typing import Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -24,6 +26,8 @@ from fany_agents.confidence import aggregate_confidence
 from fany_agents.protocol import AgentResult, SpecialistAgent, SpecialistRegistry
 
 log = logging.getLogger("fany_agents.router")
+
+SPECIALIST_TIMEOUT_SECONDS = int(os.environ.get("SPECIALIST_TIMEOUT_SECONDS", "300"))
 
 
 #: Statement kinds -> specialist name routing (AGENTS_06 owns the specialists;
@@ -77,6 +81,7 @@ class RouterState(TypedDict, total=False):
     adjusted_financials: dict[str, Any]
     status: str
     errors: list[str]
+    metadata: dict[str, Any]
 
 
 class RouterGraph:
@@ -226,19 +231,34 @@ class RouterGraph:
         state: RouterState,
         context: dict[str, Any],
     ) -> AgentResult:
-        """Invoke one specialist, catching failures into a failed AgentResult."""
+        """Invoke one specialist with timeout, catching failures into a failed AgentResult."""
+        agent_name = getattr(agent, "name", "unknown")
         try:
-            return agent.run(
+            coro = agent.run(
                 deal_id=state.get("deal_id", ""),
                 graph_slice=state.get("graph_slice", {}),
                 rule_adjustments=state.get("rule_adjustments", []),
                 rule_flags=state.get("rule_flags", []),
                 context=context,
             )
-        except Exception as exc:  # noqa: BLE001 - one specialist must not crash the run
-            log.warning("specialist %s raised: %s", getattr(agent, "name", "?"), exc)
+            if asyncio.iscoroutine(coro):
+                return asyncio.get_event_loop().run_until_complete(
+                    asyncio.wait_for(coro, timeout=SPECIALIST_TIMEOUT_SECONDS)
+                )
+            return coro
+        except TimeoutError:
+            log.warning("specialist %s timed out after %ss", agent_name, SPECIALIST_TIMEOUT_SECONDS)
             return AgentResult(
-                agent_name=getattr(agent, "name", "unknown"),
+                agent_name=agent_name,
+                confidence=0.0,
+                status="failed",
+                error=f"timeout after {SPECIALIST_TIMEOUT_SECONDS}s",
+                rationale=f"specialist {agent_name} timed out",
+            )
+        except Exception as exc:
+            log.warning("specialist %s raised: %s", agent_name, exc)
+            return AgentResult(
+                agent_name=agent_name,
                 confidence=0.0,
                 status="failed",
                 error=str(exc),
@@ -310,7 +330,12 @@ class RouterGraph:
             line_items=reported_items,
             ebitda=_sum_canonical(
                 reported_items,
-                {"OperatingProfitEBIT", "OperatingProfitOrLoss", "EarningsBeforeInterestAndTax", "EBITDA"},
+                {
+                    "OperatingProfitEBIT",
+                    "OperatingProfitOrLoss",
+                    "EarningsBeforeInterestAndTax",
+                    "EBITDA",
+                },
             ),
             revenue=_sum_canonical(reported_items, {"Revenue", "RevenueFromContracts"}),
         )
@@ -424,7 +449,12 @@ class RouterGraph:
             line_items=adjusted_items,
             ebitda=_sum_canonical(
                 adjusted_items,
-                {"OperatingProfitEBIT", "OperatingProfitOrLoss", "EarningsBeforeInterestAndTax", "EBITDA"},
+                {
+                    "OperatingProfitEBIT",
+                    "OperatingProfitOrLoss",
+                    "EarningsBeforeInterestAndTax",
+                    "EBITDA",
+                },
             ),
             revenue=_sum_canonical(adjusted_items, {"Revenue", "RevenueFromContracts"}),
         )
@@ -510,6 +540,7 @@ class RouterGraph:
             "adjusted_financials": {},
             "status": "planning",
             "errors": [],
+            "metadata": {"specialist_timeout_seconds": SPECIALIST_TIMEOUT_SECONDS},
         }
         config = {"configurable": {"thread_id": f"router:{deal_id}:{run_id}"}}
         result: RouterState = self._app.invoke(initial, config=config)

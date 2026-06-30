@@ -1,0 +1,14 @@
+Form 10-K for fiscal year ended December 31, 2023
+Filed by Sample Issuer Corp.
+
+Comment 1. We note that you recognised revenue upon shipment rather than upon
+customer acceptance. Please tell us how you determined transfer of control
+occurs upon shipment in accordance with ASC 606.
+
+Comment 2. We note your goodwill balance increased significantly year over year.
+Please provide the impairment testing assumptions for each reporting unit and
+tell us how you determined the fair value of each reporting unit.
+
+Comment 3. We note a related party transaction that was not disclosed in the
+notes to the financial statements. Please revise your disclosures to identify
+the related party and the terms of the transaction.

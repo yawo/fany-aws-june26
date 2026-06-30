@@ -1,0 +1,21 @@
+id: cfi.balance_sheet.ifrs16_lease_liability_ratio
+version: "1.0.0"
+name: IFRS 16 lease liability leverage flag
+ifrs_ref: IFRS 16
+cfi_ref: CFI-BS-4.8
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [NonCurrentLeaseLiabilities, CurrentLeaseLiabilities]
+    - op: ratio_gt
+      numerator: { op: line_item.value }
+      denominator: { op: relative.value, canonical: TotalEquity }
+      threshold: 0.3
+action:
+  type: flag
+  category: ifrs16_lease_capitalisation
+  materiality: medium
+  confidence_weight: 0.7
+  recommended_verification: "Assess whether lease commitments materially inflate leverage ratios; reconcile to off-balance-sheet disclosures (IFRS 16)."
+source: cfi-base

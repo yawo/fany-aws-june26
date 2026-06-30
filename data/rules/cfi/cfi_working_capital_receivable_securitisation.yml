@@ -1,0 +1,21 @@
+id: cfi.working_capital.receivable_securitisation
+version: "1.0.0"
+name: Receivable securitisation
+ifrs_ref: IFRS 9
+cfi_ref: CFI-WC-1.2
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [TradeReceivables]
+    - op: ratio_gt
+      numerator: { op: line_item.extra, key: securitised_portion }
+      denominator: { op: line_item.value }
+      threshold: 0.2
+action:
+  type: flag
+  category: off_balance_sheet
+  materiality: high
+  confidence_weight: 0.8
+  recommended_verification: "Assess if derecognition criteria met; check for retained interests and recourse (IFRS 9)."
+source: cfi-base

@@ -19,7 +19,7 @@ from typing import Any
 from fany_agents.harness.audit import AuditBus, NullAuditBus
 from fany_agents.harness.checkpointer import build_checkpointer
 from fany_agents.harness.deerflow import DeerFlowHarness
-from fany_agents.harness.state import RunState, RunStore, get_run_store
+from fany_agents.harness.state import RunState, RunStore
 from fany_agents.router import InMemorySpecialistRegistry, RouterGraph
 
 log = logging.getLogger("fany_agents.runner")
@@ -44,7 +44,21 @@ class AgentsRunner:
         graph_client: Any | None = None,
     ) -> None:
         self.registry = registry or InMemorySpecialistRegistry()
-        self.run_store = run_store or get_run_store()
+        if run_store is not None:
+            self.run_store = run_store
+        else:
+            import os
+
+            from fany_agents.harness.state import get_run_store
+
+            # FULL_REVIEW_1 G1: only persist runs when AGENTS_DATABASE_URL is
+            # explicitly set (production compose sets it). Do NOT fall back to
+            # the shared POSTGRES_DSN here — hermetic tests set POSTGRES_DSN to
+            # a real-looking value but have no agent_runs table, so falling
+            # back would crash every run. The compose file sets
+            # AGENTS_DATABASE_URL explicitly for production.
+            dsn = os.environ.get("AGENTS_DATABASE_URL")
+            self.run_store = get_run_store(dsn)
         self.audit_bus: AuditBus = audit_bus or NullAuditBus()
         self.checkpointer = checkpointer
         self.rules_runner = rules_runner
@@ -117,7 +131,7 @@ class AgentsRunner:
             state.status = status
             if finished is not None:
                 state.finished_at = finished.finished_at
-        except Exception as exc:  # noqa: BLE001 - record + mark interrupted
+        except Exception as exc:
             log.exception("run %s failed", run_id)
             self.run_store.finish(run_id, "interrupted")
             state.record_transition("run.interrupted", error=str(exc))

@@ -522,7 +522,7 @@ class PostgresAuditStore:
         if self._conn is not None:
             try:
                 self._conn.close()
-            except Exception:  # noqa: BLE001
+            except Exception:
                 pass
 
 

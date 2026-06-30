@@ -220,7 +220,7 @@ class HttpAuditExportLoader:
 
 def _http_get_json(url: str, *, timeout: float) -> dict[str, Any]:
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as resp:  # noqa: S310
+        with urllib.request.urlopen(url, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))
     except (urllib.error.URLError, OSError, ValueError) as exc:
         raise ValueError(f"GET {url} failed: {exc}") from exc
@@ -231,14 +231,14 @@ def _http_get_json(url: str, *, timeout: float) -> dict[str, Any]:
 
 def _http_post_json(url: str, body: dict[str, Any] | None, *, timeout: float) -> dict[str, Any]:
     payload = b"{}" if body is None else json.dumps(body).encode("utf-8")
-    req = urllib.request.Request(  # noqa: S310 - internal service URL
+    req = urllib.request.Request(
         url,
         data=payload,
         headers={"Content-Type": "application/json"},
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))
     except (urllib.error.URLError, OSError, ValueError) as exc:
         raise ValueError(f"POST {url} failed: {exc}") from exc

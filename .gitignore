@@ -17,6 +17,9 @@ build/
 # Frontend
 node_modules/
 portal/dist/
+portal/*.tsbuildinfo
+portal/vite.config.js
+portal/vite.config.d.ts
 
 # Editor / OS
 .DS_Store

@@ -1,0 +1,21 @@
+id: cfi.balance_sheet.capitalised_interest
+version: "1.0.0"
+name: Capitalised borrowing costs
+ifrs_ref: IAS 23
+cfi_ref: CFI-BS-4.4
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [CapitalisedBorrowingCosts, BorrowingCostCapitalised]
+    - op: ratio_gt
+      numerator: { op: line_item.value }
+      denominator: { op: relative.value, canonical: InterestExpense }
+      threshold: 0.3
+action:
+  type: flag
+  category: earnings_quality
+  materiality: medium
+  confidence_weight: 0.7
+  recommended_verification: "Verify qualifying asset criteria; check if capitalisation policy aligns with borrowing activity (IAS 23)."
+source: cfi-base

@@ -6,6 +6,6 @@ Public surface:
     number to its audit-trail entity ULID.
 """
 
-from fany_output.render.renderer import PackRenderer, RenderedPdfs
+from fany_output.render.renderer import BrandConfig, PackRenderer, RenderedPdfs
 
-__all__ = ["PackRenderer", "RenderedPdfs"]
+__all__ = ["BrandConfig", "PackRenderer", "RenderedPdfs"]

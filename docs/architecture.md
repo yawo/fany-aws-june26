@@ -42,6 +42,15 @@ fany/
     audit/                     # audit trail + feedback pipeline + Presidio anonymisation (AGENTS_08)
     output/                    # one-page, analysis pack PDF, EBITDA bridge (AGENTS_09)
     portal/                     # React + TypeScript client portal + BFF (AGENTS_10)
+    dashboard/                # user dashboard aggregation service (AGENTS_12)
+    settings/                 # user preferences & settings service (AGENTS_13)
+    admin/                    # admin panel service (AGENTS_14)
+    auth/                     # auth & RBAC service (AGENTS_15 + AGENTS_16 MFA/SSO)
+    billing/                  # Stripe billing service (AGENTS_16)
+    teams/                    # teams service (AGENTS_17)
+    integrations/             # integrations service (AGENTS_18)
+    branding/                 # white-label service (AGENTS_19)
+    notifications/             # notification inbox service (PLAN_ADDITION_1 §15)
   data/
     rules/                     # CFI rules, parsed SEC comment letters, ESMA
     datasets/                  # Wirecard 2016-2018, Damodaran, fixtures
@@ -200,10 +209,19 @@ moat (PRD Session 3) and evolves safely with versioning.
     `ManagementStatement` / `ExternalSignal` + `Provenance`.
 - `linker/` — LangGraph cross-document linker:
   - `graph.py` — `LinkerGraph` with nodes `extract_candidates` → `embed` →
-    `retrieve_candidates` → `classify_relation` → `write_edges`.
+    `retrieve_candidates` → `classify_relation` → `write_edges` →
+    `enrich_line_items`.
+  - `enrichment.py` — disclosure + prior-period line-item enrichment node:
+    attaches `extra.prior_value` (from the prior annual report),
+    `extra.related_party_amount` (parsed from a related-party footnote via the
+    QUALIFIES edge the linker wrote), and `extra.one_off` (from a one-off /
+    restructuring disclosure) so the downstream rules + specialists fire
+    without a test-side helper. Idempotent on resumed runs.
   - `embeddings.py` — BGE3 local path (sentence-transformers, degrades to a
     deterministic hash embedder when the model is unavailable) + Cohere
-    embed-v3 via OpenAI-compatible API (`USE_COHERE_EMBED=1`).
+    embed-v3 routed through `fany_llm.create_embeddings` (the `embeddings` LLM
+    category) so the call gets the same cost tracking as every chat call
+    (`USE_COHERE_EMBED=1`).
   - `judgment.py` — keyword-first verdict + `fany_llm.judgment` fallback;
     Presidio anonymisation gate before any external LLM call
     (`REQUIRES_AGENTS_08=1`).
@@ -492,6 +510,10 @@ Owner: AGENTS_10. Scope: a React + TypeScript (Vite) client portal under
 | `/bff/flags` | AGENTS_08 | Ranked red flags |
 | `/bff/feedback` | AGENTS_08 | Confirm/reject/modify feedback into the rules loop |
 | `/bff/audit/events`, `/bff/audit/trace/{entity_ulid}`, `/bff/audit/export` | AGENTS_08 | Audit trail browser + provenance + export |
+| `/bff/dashboard/{summary,pipeline,recent-analyses,usage}` | AGENTS_12 | User dashboard: deal pipeline, recent analyses, usage stats |
+| `/bff/settings`, `/bff/settings/{notifications,analysis,exports,appearance}` | AGENTS_13 | User preferences + per-section updates |
+| `/bff/notifications{,/unread-count,/read-all,/{id}/read,/preferences}` | §15 | Notification inbox + preferences (PLAN_ADDITION_1) |
+| `/bff/admin/{users,organizations,licenses,features,audit-logs,system/*}` | AGENTS_14 | Admin panel: users, orgs, licenses, feature flags, audit logs, system config |
 
 Auth (v1): signed HMAC bearer tokens (`docs/portal_auth.md`). 401 without a
 token; 403 cross-deal. OIDC is the documented production upgrade path.
@@ -499,7 +521,7 @@ token; 403 cross-deal. OIDC is the documented production upgrade path.
 ### 10.2 SPA
 
 React 19 + TypeScript + Vite. No heavyweight UI framework (plain CSS + accessible,
-WCAG-AA-minded components). Tabs: Workspace, Checklist, Graph, Simulator, Red
+WCAG-AA-minded components). Tabs: Dashboard, Workspace, Checklist, Graph, Simulator, Red
 flags, Audit. Run status polled (`usePolling`); simulator debounced
 (`useDebouncedValue`, 400 ms). Bundle ~220 kB / ~69 kB gzip.
 
@@ -813,3 +835,426 @@ Act compliance evidence pack. This is the single source of truth for "done" per
   `AdjustedFinancials`; ≥3 of 4 PRD red flags surfaced; one-page + analysis
   pack PDFs generated; audit trail export JSON valid + signed; compliance pack
   assembled; `docker compose up` then `make e2e` reproduces it.
+
+
+## 12. AGENTS_12 slice — User Dashboard
+
+Owner: AGENTS_12. Scope: a `services/dashboard` FastAPI aggregation service
+(workspace member `fany-dashboard`) plus `/bff/dashboard/*` routes on the
+portal BFF and a `Dashboard` SPA component. Pure aggregator: it fans out to
+ingestion (deals + documents), agents (runs), audit (last-activity), and output
+(one-page PDF URL) and owns no database state of its own.
+
+### Components
+
+- **Aggregation service** (`services/dashboard/src/fany_dashboard/`):
+  `GET /dashboard/summary`, `/dashboard/pipeline`, `/dashboard/recent-analyses`,
+  `/dashboard/usage`. Principal derived from `X-Principal-Id` / `X-Client-Id`
+  / `X-Deal-Ids` headers forwarded by the portal BFF (never trusted from the
+  browser). Robust to partial upstream outages: each fan-out records a
+  `degraded[]` list rather than raising.
+- **BFF routes** (`services/portal/.../api/app.py`): auth-required
+  `/bff/dashboard/*` wrappers that resolve the `Principal` from the bearer
+  token and forward principal id + client id + deal allow-list as server-side
+  headers, exactly as the BFF scopes ingestion/uploads.
+- **SPA component** (`portal/src/components/Dashboard.tsx`): hero summary,
+  deal-pipeline columns (pending/in_progress/completed), recent-analyses list
+  with one-page PDF links, usage bar + overage flag, and quick actions
+  (New deal, Upload document, Export all analyses).
+
+### Containers
+
+| Service | Image | Port |
+| :-- | :-- | :-- |
+| dashboard | built from `infra/Dockerfile.dashboard` | 8090 |
+
+Not exposed on the host network; only the portal BFF reaches it. v1 license
+tier + included-deal allowance come from env (`FANY_LICENSE_TIER`,
+`FANY_LICENSE_DEALS_INCLUDED`); AGENTS_16 swaps in a Stripe-backed
+`LicenseSource` without touching the service.
+
+### Reused contracts
+
+- Deal status vocabulary: ingestion `deals.status` enum (`pending` /
+  `in_progress` / `completed`) — no second vocabulary on the dashboard.
+- EBITDA-adjustment delta %: derived from each run's
+  `AdjustedFinancials` exactly as AGENTS_09 derives it.
+- One-page signal: `fany_output.contracts.signal_for` (imported, not
+  re-implemented) so the dashboard and the PDF never disagree.
+
+## 13. AGENTS_13 slice — Settings Service & UI
+
+Owner: AGENTS_13. Scope: a `services/settings` FastAPI service (workspace
+member `fany-settings`) that stores per-user preferences plus
+`/bff/settings/*` routes on the portal BFF and a `Settings` SPA page. Depends
+on AGENTS_12 (dashboard SPA shell + BFF scoping posture) and AGENTS_15 (auth
+principal — v1 reuses the portal BFF's signed-token `Principal`).
+
+### Components
+
+- **Preferences service** (`services/settings/src/fany_settings/`):
+  `GET /settings` (full envelope) + `PUT /settings/{notifications,analysis,
+  exports,appearance}` (per-section merge). User id derived from the
+  `X-User-Id` header forwarded by the portal BFF (never trusted from the
+  browser). Hermetic by default: in-memory store when no postgres DSN is
+  configured; the postgres backend is constructed lazily (mirrors AGENTS_08).
+- **BFF routes** (`services/portal/.../api/app.py`): auth-required
+  `/bff/settings/*` wrappers that resolve the `Principal` from the bearer
+  token and forward the user id as `X-User-Id`. Section bodies are validated
+  with the `fany_settings` Pydantic models so an invalid enum value 422s at
+  the BFF before the settings service is called.
+- **Analysis-defaults seam (§3.1)**: `POST /bff/agents/run` fetches the user's
+  `analysis_defaults` from the settings service and merges them into the run
+  body; a per-analysis body overrides individual fields. The settings fan-out
+  is best-effort — a settings outage never blocks a run (logged + skipped).
+- **SPA page** (`portal/src/components/settings/`): `NotificationsSection`,
+  `AnalysisDefaultsSection`, `ExportFormatsSection`, `AppearanceSection`
+  (theme applies immediately via `applyTheme()`), and `IntegrationsSection`
+  (placeholder for M11+ API keys / webhooks / data-room connectors).
+
+### Containers
+
+| Service | Image | Port |
+| :-- | :-- | :-- |
+| settings | built from `infra/Dockerfile.settings` | 8091 |
+
+Not exposed on the host network; only the portal BFF reaches it. The postgres
+schema lives in `infra/init/settings_schema.sql` (one row per user, sections
+as JSONB columns).
+
+### Reused contracts
+
+- Preference enums (`depth`, `currency`, `theme`, `flag_threshold`, ...) are
+  `Literal` types shared between the Python service and the TypeScript SPA so
+  the two never disagree on the allowed values.
+- Appearance helpers (`applyTheme`, `formatDate`, `formatNumber`) live in
+  `portal/src/lib/bff.ts` so every component formats dates/numbers through the
+  same user preference.
+
+## 14. AGENTS_14 slice — Admin Panel
+
+Owner: AGENTS_14. Scope: a `services/admin` FastAPI service (workspace member
+`fany-admin`) that manages users, organizations, license tiers, feature flags,
+admin audit logs, and system configuration, plus `/bff/admin/*` routes on the
+portal BFF and an `Admin` SPA page. Depends on AGENTS_13 (settings SPA shell +
+BFF scoping posture), AGENTS_08 (audit trail — every admin action is also
+emitted as an `AuditEvent`), and AGENTS_15 (auth principal — v1 reuses the
+portal BFF's signed-token `Principal` + a header-based role seam).
+
+### Components
+
+- **Admin service** (`services/admin/src/fany_admin/`):
+  `GET /admin/users` (paginated + role/status/org filters), `POST /admin/users/
+  invite` (pending user + mocked email), `PUT /admin/users/{id}/{role,status}`,
+  `POST /admin/users/{id}/reset-password`, `POST /admin/users/bulk-deactivate`,
+  `GET /admin/users/export` (CSV);
+  `GET /admin/organizations` + `POST` + `PUT /{id}` + `PUT /{id}/credits`
+  (set/add/subtract, clamps at zero) + `PUT /{id}/tier` +
+  `GET /{id}/{users,deals}`;
+  `GET /admin/licenses/tiers` + `PUT /admin/licenses/tiers/{name}`;
+  `GET /admin/features` + `PUT /admin/features/{id}` (global + rollout %) +
+  `PUT/DELETE /admin/features/{id}/orgs/{org_id}` (per-org override);
+  `GET /admin/audit-logs` (filterable) + `GET /admin/audit-logs/stream` (SSE)
+  + `GET /admin/audit-logs/export` (CSV);
+  `GET /admin/system/{status,storage,llm-providers,maintenance}` +
+  `PUT /admin/system/maintenance`.
+  All `/admin/*` endpoints require the `admin` role via `require_admin`
+  (401 without the BFF-stamped `X-User-Id`/`X-User-Role`, 403 for non-admin).
+  Hermetic by default: in-memory store when no postgres DSN is configured; the
+  postgres backend is constructed lazily (mirrors AGENTS_08/13).
+- **BFF routes** (`services/portal/.../api/app.py`): auth-required
+  `/bff/admin/*` wrappers that resolve the `Principal` from the bearer token,
+  look up the role from the admin service, and forward both as `X-User-Id` /
+  `X-User-Role` (server-side scoping — the admin service is never exposed to
+  the browser; mirrors AGENTS_12/13).
+- **SPA page** (`portal/src/components/admin/AdminPanel.tsx`): one screen
+  with a sub-section nav (users / organizations / licenses / features / audit
+  / system). Each section loads through the BFF and degrades to a clear error
+  on 401/403. The system section surfaces the service-health grid, LLM
+  providers, and the maintenance-mode toggle.
+
+### Maintenance mode (AGENTS_14 §8)
+
+`PUT /admin/system/maintenance` toggles a process-wide maintenance flag (also
+recorded as a `system.maintenance_enabled` / `system.maintenance_disabled`
+audit event). When maintenance is on, an HTTP middleware blocks every
+`/admin/*` endpoint for non-admin callers with **503** (`Retry-After: 300`),
+so the platform reads "down for maintenance" to analysts while admins keep
+working. The toggle endpoint itself stays reachable (returns 403 for
+non-admin, not 503) so an admin can always turn maintenance back off.
+`/healthz` and `/readyz` are never gated.
+
+### Audit trail integration (AGENTS_14 §4)
+
+Every admin action emits **two** audit records: a row in the local
+`audit_logs` table (the admin-facing trail, queried by
+`GET /admin/audit-logs` + streamed by `/admin/audit-logs/stream`) **and** an
+`AuditEvent` published to the AGENTS_08 trail over HTTP (best-effort — a
+failed publish never crashes the admin action). The AGENTS_08 emission uses
+the closed-vocabulary `AuditEventType` members
+(`user.invited`, `organization.created`, `feature.enabled`,
+`system.maintenance_enabled`, ...). The two trails stay consistent because
+the admin panel reads its own `audit_logs` for a fast, filterable view, while
+the canonical, versioned, append-only trail is the one a downstream auditor
+signs + exports via AGENTS_08.
+
+### Feature flag resolution (AGENTS_14 §5)
+
+`AdminStore.is_feature_enabled(feature_name, org_id)` resolves a flag for an
+org: an org-specific override wins; otherwise the global flag + a
+deterministic rollout-percentage check (sha256 of `org_id` % 100 < rollout %)
+decide. The four seeded flags (`portfolio_monitoring`, `dcf_model`,
+`lbo_model`, `experimental_agents`) and the three license tiers (`starter`,
+`professional`, `enterprise`) mirror `infra/init/admin_schema.sql`.
+
+### Containers
+
+| Service | Image | Port |
+| :-- | :-- | :-- |
+| admin | built from `infra/Dockerfile.admin` | 8092 |
+
+Not exposed on the host network; only the portal BFF reaches it. The postgres
+schema lives in `infra/init/admin_schema.sql` (users / organizations /
+license_tiers / audit_logs / feature_flags / feature_flag_overrides).
+
+### Reused contracts
+
+- `AuditEvent` envelope + `AuditEventType` (AGENTS_08): admin actions publish
+  to the canonical trail via `HttpAuditEventSink` (or `NullAuditEventSink` in
+  tests); the local `audit_logs` table is the admin-facing mirror.
+- `Principal` (AGENTS_10/15): the portal BFF resolves the bearer token to a
+  principal, looks up the role from the admin store, and forwards it as
+  server-side headers — the admin service never trusts a browser-supplied
+  role.
+- `fany_obs.build_health_app`: `/healthz` + `/readyz` reuse the shared health
+  factory so the admin service is consistent with every other fany service.
+
+## AGENTS_16 — Billing & MFA
+
+> M10. Extends the AGENTS_15 auth service with TOTP MFA + SSO (SAML/OIDC) and
+> adds a standalone billing service (`services/billing`) that owns
+> subscription state + invoice history. See `docs/billing_mfa.md` for the
+> full contract.
+
+### New service: billing (`services/billing`, port 8094)
+
+- Owns `billing_accounts`, `billing_history`, and a read-side mirror of
+  `license_tiers` (the admin service keeps the canonical tier matrix; the two
+  are kept in sync by the shared `infra/init` seed).
+- Hermetic by default: `InMemoryBillingStore` + `MockStripeClient` when
+  `BILLING_DATABASE_URL` / `STRIPE_SECRET_KEY` are unset (mirrors the
+  AGENTS_08/13/14/15 posture). The `LiveStripeClient` is a thin wrapper over
+  the `stripe` SDK with idempotency keys (§5) derived from the org id.
+- Credit allocation on `invoice.paid` is additive on
+  `organizations.deal_credits_remaining`; the postgres backend fans the
+  allocation out to the admin service (`PUT /admin/organizations/{id}/credits`).
+- Webhook signature verification is the single seam (`StripeClient`); a bad
+  signature is a 400 (success criterion: "Stripe signatures always verified").
+- Notifications (`billing.payment_failed`, `credit.low`) are best-effort fan-
+  out via the `NotificationSink` protocol (§2.10); the `NullNotificationSink`
+  is the hermetic default.
+
+### Auth service extensions (AGENTS_16 §2.2 + §2.7 + §2.8)
+
+- `user_mfa` + `sso_configurations` tables (additive over AGENTS_15; the
+  AGENTS_15 surface stays unchanged when the store does not implement them).
+- `TotpService` (`pyotp`, RFC 6238) + `SamlService` (deterministic XML parse;
+  `python3-saml` is the documented production upgrade) + `OidcService`
+  (thin `httpx` OAuth2/OIDC client).
+- MFA secret + SSO config encrypted at rest (AES-256-GCM,
+  `fany_auth.services.crypto`); backup codes bcrypt-hashed (cost 12),
+  returned plaintext once, single-use.
+- `POST /auth/login` returns `{"mfa_required": true, ...}` when the account
+  has MFA enabled; the SPA prompts for the TOTP code and POSTs
+  `/auth/login/mfa` (TOTP or backup code).
+
+### BFF + SPA
+
+- The portal BFF proxies billing flows through `/bff/billing/*` and
+  `/bff/admin/billing/*`, resolving the principal from the bearer token and
+  forwarding it as `X-User-Id`/`X-User-Role`/`X-User-Org` (the same scoping
+  seam as the admin service). MFA flows hit `/auth/mfa/*` directly on the
+  auth service (the IdP); the Vite dev proxy mounts `/auth` so the SPA shares
+  one origin in development.
+- New SPA sections: Settings → Billing (`BillingSection`) + Settings →
+  Security (`SecuritySection`); AdminPanel → Billing (`AdminBillingSection`).
+
+## AGENTS_15 — Auth & RBAC
+
+> M8.5. The single source of truth for the principal claim set the portal
+> BFF + admin/billing/teams/integrations/branding/notifications services
+> verify against. See `docs/auth.md` for the full contract.
+
+### New service: auth (`services/auth`, port 8093)
+
+- Owns `users`, `sessions`, `password_resets`, and the AGENTS_16 `user_mfa` +
+  `sso_configurations` tables (additive; schema in
+  `infra/init/auth_schema.sql`).
+- `POST /auth/{login,logout,refresh}`, `GET /auth/me`, password reset +
+  change flows, Google OAuth (`GET /auth/google{,/callback}`,
+  `POST /auth/google/mobile`), and self-registration (disabled by default).
+- JWT service (`fany_auth.services.jwt_service`): HS256 access tokens (15 min,
+  claim set `sub,email,role,org_id,permissions,iat,exp,jti`) + single-use
+  refresh tokens (7 d, `sid` claim). `decode_access_token` is the single verify
+  seam every protected route depends on (RS256 is the documented upgrade).
+- `CurrentUser` + `get_current_user` middleware is the single verify path;
+  `require_permission` / `require_role` / `require_org_access` RBAC deps build
+  on it. Cross-org access → 403; expired/tampered tokens → 401.
+- Argon2id password hashing (OWASP-recommended; supersedes the spec's bcrypt
+  suggestion, documented in `services/auth/.../password_service.py`).
+- Hermetic by default: in-memory user + session stores seed
+  `admin@fany.example` / `analyst@fany.example` so `POST /auth/login` works
+  out of the box; postgres backend lazy-constructed from `AUTH_DATABASE_URL`.
+
+## AGENTS_17 — Teams
+
+> M11. Team management with sub-organizations, team leads, granular
+> permissions, and deal assignment.
+
+### New service: teams (`services/teams`, port 8095)
+
+- Owns `teams`, `team_members`, `permissions`, `role_permissions`,
+  `team_permissions`, and the `deals.team_id` link (schema in
+  `infra/init/teams_schema.sql`). `organizations` is owned by admin (AGENTS_14),
+  `users` by auth (AGENTS_15); the teams store reads ids through membership.
+- Roles: member / lead / admin with the §12.2 permission matrix
+  (`ROLE_PERMISSIONS`); direct team-level grants are the additive admin
+  surface. `PermissionResolver` merges org-admin → team role → team grants.
+- Routes: team CRUD, membership (add/change-role/remove/list/available), deal
+  assignment, permission grants + the closed permission vocabulary
+  (`GET /teams/permissions`). BFF mirrors as `/bff/teams/*`.
+- Hermetic by default: in-memory teams store seeds the permission vocabulary +
+  role matrix (mirrors the SQL seed) so the service is usable without a live
+  postgres/admin/auth service. `require_team_permission` is the RBAC dependency
+  (admins short-circuit; non-members get 403).
+
+## AGENTS_18 — Integrations
+
+> M11–M12. Webhooks, data-room connectors, and API-key management for
+> external integrations.
+
+### New service: integrations (`services/integrations`, port 8096)
+
+- Owns `webhooks`, `webhook_deliveries`, `data_room_connections`,
+  `data_room_documents`, `api_keys`, `api_key_usage` (schema in
+  `infra/init/integrations_schema.sql`).
+- Public API surface `/api/v1/*` behind API-key middleware
+  (`Authorization: Bearer fany_...`); the BFF mirrors the operator surface as
+  `/bff/integrations/{webhooks,data-rooms,api-keys}/*`.
+- Webhook delivery with HMAC signature (`X-Fany-Signature`) + retry/backoff
+  (`WEBHOOK_RETRY_DELAYS`); data-room sync (Datasite, Intralinks, Ansarada,
+  Google Drive, SharePoint) with document import; API-key CRUD + usage.
+- Hermetic by default: in-memory integrations store + mock data-room
+  providers when `INTEGRATIONS_DATABASE_URL` / `FANY_DATAROOM_LIVE` are unset
+  (mirrors AGENTS_08/13/14/15/16/17).
+
+## AGENTS_19 — White-label
+
+> M12. Custom branding, custom domains, and email templates for white-label
+> deployments. See `docs/custom_domains.md` for the DNS/TLS/routing contract.
+
+### New service: branding (`services/branding`, port 8097)
+
+- Owns `brand_configurations`, `custom_domains`, `custom_email_templates`,
+  `brand_assets` (schema in `infra/init/branding_schema.sql`).
+- Brand config CRUD + logo upload (light/dark), custom domains (DNS verify +
+  TLS provision via ACME), email templates (custom override + default
+  fallback + preview render). `BrandResolver.resolve_by_domain` only serves
+  `active` domains.
+- Hermetic ACME client short-circuits to `active` when no
+  `ACME_ACCOUNT_KEY_PATH` is configured (dev/tests); the production client
+  provisions a real Let's Encrypt cert.
+- BFF mirrors as `/bff/branding{,/domains,/email-templates}/*`; the branding
+  service is browser-only behind the portal BFF.
+
+## §15 — Notification System
+
+> M10 (PLAN_ADDITION_1 §15). Standalone per-user notification inbox + queue;
+> email, in-app, and webhook notifications. The billing service's
+> `NotificationSink` (AGENTS_16 §2.10) fans `billing.payment_failed` +
+> `credit.low` events into this service; admin broadcasts use the same
+> `/emit` seam for `system.maintenance`.
+
+### New service: notifications (`services/notifications`, port 8098)
+
+- Owns `notification_preferences` + `notifications` (schema in
+  `infra/init/notifications_schema.sql`). `users` is owned by auth (AGENTS_15);
+  the notifications store reads ids through the rows it owns (mirrors the
+  AGENTS_16 billing store posture).
+- Closed §15.2 notification type vocabulary (`analysis.completed`,
+  `flag.detected`, `deal.invited`, `team.invited`, `credit.low`,
+  `billing.renewal`, `system.maintenance`); a writer emitting anything
+  outside the set is a 422.
+- §15.3 endpoints: `GET /notifications` (paginated), `POST /notifications/{id}/read`,
+  `POST /notifications/read-all`, `GET /notifications/unread-count`, plus the
+  supporting `GET/PUT /notifications/preferences` and the service-to-service
+  `POST /notifications/emit` (admin-only at the API boundary; a
+  service-to-service token is the documented production upgrade, mirroring the
+  AGENTS_18 API-key middleware). A user who turned off `in_app_enabled` gets no
+  row (the email fan-out is a separate, future seam — v1 ships the in-app inbox
+  + the persistence seam the email/webhook worker will read from).
+- Hermetic by default: in-memory store seeds the documented default
+  preferences so the service is fully functional without a live postgres
+  (mirrors AGENTS_08/13/14/15/16/17). `NotificationService` is the single seam
+  the BFF + billing `NotificationSink` call into.
+- BFF mirrors as `/bff/notifications{,/unread-count,/read-all,/{id}/read,/preferences}/*`;
+  SPA inbox at `portal/src/components/Notifications.tsx`. The billing service
+  fans into `/notifications/emit` when `NOTIFICATIONS_BASE_URL` is set
+  (`HttpNotificationSink`); the `NullNotificationSink` is the hermetic default.
+
+## Schema Migrations
+
+### Current: Manual SQL in infra/init/*.sql
+
+All database schemas are initialised from `.sql` files under `infra/init/`.
+Each service owns its schema file (e.g., `audit_schema.sql`, `auth_schema.sql`),
+and the postgres container applies them on first startup via its init
+mechanism (`/docker-entrypoint-initdb.d/`).
+
+**Process (v1):**
+
+1. Edit or add a `.sql` file under `infra/init/` (DDL only: CREATE TABLE,
+   ALTER TABLE ADD COLUMN, CREATE INDEX). Follow the additive convention:
+   never DROP or rename an existing column/table (audit trail + rollback).
+2. Run `docker compose down -v` to remove the old volume, then
+   `docker compose up -d` to re-create the database with the new schema.
+3. Verify with service-specific tests (`make test`) and the E2E gate
+   (`make e2e`).
+
+**Limitations:** No roll-forward migrations, no version tracking, no
+production-safe upgrade path. Suitable only for dev/CI while the schema
+is stabilising (M1–M9).
+
+### Recommended upgrade: Alembic
+
+When schema changes become frequent (multiple per sprint) or production
+rollout requires zero-downtime migrations, adopt Alembic:
+
+- Add an `alembic/` directory at workspace root with `alembic.ini`,
+   `env.py`, and per-service version directories (`alembic/versions/audit/`,
+   `alembic/versions/auth/`, etc.).
+- Each migration script is auto-generated (`alembic revision --autogenerate`)
+   then hand-verified (additive-only, index concurrently for large tables).
+- CI runs `alembic upgrade head` after `docker compose up`; production
+   deploys run migrations before the new service version starts.
+- Keep `infra/init/*.sql` as the seed for fresh databases (alembic
+   `offline` mode renders these); alembic migrations handle incremental
+   upgrades.
+
+### Upgrade path for production schema versioning
+
+1. **M12 (post-MVP):** Add Alembic to the workspace; generate initial
+   migrations from the current `infra/init/*.sql` snapshot; verify CI
+   (`alembic upgrade head` passes).
+2. **M13–M14:** Freeze `infra/init/*.sql` (no further direct edits);
+   all schema changes go through Alembic migrations. Add a CI check that
+   `alembic revision --autogenerate` produces no drift.
+3. **M15+:** Add zero-downtime migration SOP: backwards-compatible
+   DDL (add nullable column → deploy service → backfill → make
+   non-nullable), `CREATE INDEX CONCURRENTLY`, and a staging-environment
+   dry-run before production. Document per-service migration order
+   (auth → admin → billing → ...) to satisfy foreign-key deps.
+
+The `infra/init/*.sql` files remain the source of truth for fresh
+provisioning (dev/CI fresh start, new customer tenants); Alembic owns
+versioned incremental upgrades (production rollout, CI incremental).

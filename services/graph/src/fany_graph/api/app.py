@@ -163,11 +163,18 @@ def _build_registry() -> GraphRegistry:
 
 
 def create_app(registry: GraphRegistry | None = None) -> FastAPI:
-    from fany_obs import build_health_app
+    from fany_obs import LLMCostTracker, build_health_app, mount_llm_metrics
 
     base = build_health_app("graph", ready_fn=_dependency_ready)
     app = base
     app.state.registry = registry
+    # FULL_REVIEW_1 D3: mount /metrics/llm so the linker's LLM judgment spend
+    # is observable. In-process tracker in dev; production wires a
+    # postgres-backed tracker via fany_llm.set_tracker.
+    try:
+        mount_llm_metrics(app, LLMCostTracker())
+    except Exception:  # pragma: no cover - mount must never break boot
+        pass
 
     def _reg() -> GraphRegistry:
         if app.state.registry is None:
@@ -201,6 +208,19 @@ def create_app(registry: GraphRegistry | None = None) -> FastAPI:
         result = _reg().normalise_ifrs(body.reported_label, body.jurisdiction, body.statement)
         return IFRSResponse(**result.to_dict())
 
+    @app.get("/ifrs/coverage")
+    async def ifrs_coverage() -> dict[str, Any]:
+        """FULL_REVIEW_1 C4: deterministic/fuzzy/llm/pending_review split.
+
+        Reports, over the process lifetime, what fraction of reported labels
+        normalised deterministically vs. via LLM vs. pending_review. Turns the
+        PRD's "months of work" IFRS mapping into a measurable burn-down the
+        admin panel's LLM-providers view can surface.
+        """
+        from fany_graph.ifrs.coverage import coverage_report
+
+        return coverage_report()
+
     @app.post("/graph/entities", response_model=WriteEntityResponse)
     async def write_entity(body: WriteEntityRequest, response: Response) -> WriteEntityResponse:
         payload: dict[str, Any] = {"label": body.label}
@@ -218,7 +238,7 @@ def create_app(registry: GraphRegistry | None = None) -> FastAPI:
             node, created = _reg().write_entity(payload)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
-        except Exception as exc:  # noqa: BLE001 - duplicate/conflict path
+        except Exception as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         response.status_code = 201 if created else 200
         return WriteEntityResponse(
@@ -262,11 +282,26 @@ def create_app(registry: GraphRegistry | None = None) -> FastAPI:
         data_root = Path(__file__).resolve().parents[5] / "data" / "ifrs"
         ifrs = IFRSNormaliser(data_root=data_root)
         tracker = getattr(app.state, "run_tracker", None) or get_run_tracker()
+        # FULL_REVIEW_1 C1: wire the shared VectorStore into the pipeline so the
+        # linker persists + retrieves embeddings from pgvector (production) or
+        # the in-memory backend (dev). Built lazily from env so the service boots
+        # without a live postgres; the opt-in (FANY_USE_VECTOR_STORE=1) keeps the
+        # hermetic default unchanged.
+        from fany_graph.store.vector import build_vector_store
+
+        vector_store = getattr(app.state, "vector_store", None)
+        if vector_store is None:
+            import os
+
+            if os.environ.get("FANY_USE_VECTOR_STORE", "0") == "1":
+                dsn = os.environ.get("FANY_VECTOR_STORE_DSN") or os.environ.get("POSTGRES_DSN")
+                vector_store = build_vector_store(dsn=dsn, use_memory=not dsn)
         return ExtractionPipeline(
             registry=registry,
             ifrs=ifrs,
             loader=getattr(app.state, "document_loader", None) or _HttpDocumentLoader(),
             tracker=tracker,
+            vector_store=vector_store,
         )
 
     @app.post("/extraction/run", response_model=ExtractionRunResponse, status_code=202)
@@ -343,7 +378,7 @@ class _HttpDocumentLoader:
 
         url = f"{self._base_url}/documents?deal_id={deal_id}"
         try:
-            with urllib.request.urlopen(url, timeout=10) as resp:  # noqa: S310 - internal
+            with urllib.request.urlopen(url, timeout=10) as resp:
                 import json
 
                 data = json.loads(resp.read().decode("utf-8"))
@@ -368,7 +403,7 @@ class _HttpDocumentLoader:
 
         url = f"{self._base_url}/documents/{document_ulid}/extraction"
         try:
-            with urllib.request.urlopen(url, timeout=10) as resp:  # noqa: S310 - internal
+            with urllib.request.urlopen(url, timeout=10) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
         except (urllib.error.URLError, OSError, ValueError):
             return {}

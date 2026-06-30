@@ -1,0 +1,179 @@
+// Admin panel (AGENTS_14): renders every section (users / organizations /
+// licenses / features / audit / system) from the mocked BFF. Mirrors the
+// Dashboard + Settings component tests.
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "../../hooks/useToast";
+import { Toasts } from "../Toasts";
+import { AdminPanel } from "./AdminPanel";
+import { adminListSso } from "../../lib/bff";
+
+vi.mock("../../lib/bff", async () => {
+  const actual = await vi.importActual<typeof import("../../lib/bff")>("../../lib/bff");
+  return {
+    ...actual,
+    adminUsers: vi.fn(async () => ({
+      users: [
+        {
+          id: "01HK153X000000000000000008",
+          email: "admin@fany.example",
+          name: "Fany Admin",
+          role: "admin",
+          organization_id: "01HK153X000000000000000009",
+          organization_name: "Fany",
+          auth_provider: "email",
+          status: "active",
+          last_login_at: null,
+          created_at: "2026-06-28T00:00:00+00:00",
+        },
+      ],
+      total: 1,
+      page: 1,
+      limit: 50,
+    })),
+    adminOrganizations: vi.fn(async () => ({
+      organizations: [
+        {
+          id: "01HK153X000000000000000009",
+          name: "Fany",
+          license_tier: "enterprise",
+          deal_credits_remaining: 50,
+          deal_count: 0,
+          user_count: 1,
+          created_at: "2026-06-28T00:00:00+00:00",
+        },
+      ],
+      total: 1,
+    })),
+    adminLicenseTiers: vi.fn(async () => ({
+      tiers: [
+        {
+          id: "01HK153X000000000000000006",
+          name: "professional",
+          monthly_price_cents: 200000,
+          included_deals: 10,
+          overage_price_cents: 15000,
+          features: {
+            portfolio_monitoring: true,
+            dcf_model: true,
+            lbo_model: true,
+            sso: false,
+            max_users: 5,
+          },
+        },
+      ],
+    })),
+    adminFeatures: vi.fn(async () => ({
+      features: [
+        {
+          id: "01HK153X000000000000000001",
+          name: "portfolio_monitoring",
+          description: "Portfolio company monitoring and covenant tracking",
+          enabled_globally: false,
+          rollout_percentage: 100,
+          override_count: 0,
+        },
+      ],
+    })),
+    adminAuditLogs: vi.fn(async () => ({
+      logs: [
+        {
+          id: "01HKAUDIT000000000000000001",
+          user_id: "01HK153X000000000000000008",
+          user_email: "admin@fany.example",
+          action: "user.invited",
+          resource_type: "user",
+          resource_id: "01HK153X000000000000000010",
+          details: {},
+          ip_address: "127.0.0.1",
+          created_at: "2026-06-28T00:00:00+00:00",
+        },
+      ],
+      total: 1,
+    })),
+    adminSystemStatus: vi.fn(async () => ({
+      services: [
+        {
+          name: "ingestion",
+          status: "healthy",
+          last_check: "2026-06-28T00:00:00+00:00",
+          latency_ms: 0,
+        },
+      ],
+      overall: "healthy",
+    })),
+    adminLLMProviders: vi.fn(async () => ({
+      providers: [
+        {
+          name: "deepseek",
+          category: "fast_extract",
+          status: "healthy",
+          last_success: "2026-06-28T00:00:00+00:00",
+          error_rate_pct: 0,
+        },
+      ],
+    })),
+    adminGetMaintenance: vi.fn(async () => ({
+      enabled: false,
+      message: "",
+      estimated_duration_minutes: 0,
+      updated_at: "2026-06-28T00:00:00+00:00",
+    })),
+    adminListSso: vi.fn(async () => ({ configurations: [] })),
+  };
+});
+
+function renderPanel() {
+  return render(
+    <ToastProvider>
+      <AdminPanel />
+      <Toasts />
+    </ToastProvider>,
+  );
+}
+
+describe("AdminPanel", () => {
+  it("renders the default Users section with the seeded admin", async () => {
+    renderPanel();
+    await waitFor(() => {
+      expect(screen.getByText("admin@fany.example")).toBeInTheDocument();
+    });
+    expect(screen.getByRole("heading", { name: /Users \(/ })).toBeInTheDocument();
+  });
+
+  it("renders every section when navigated to", async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    // Users is the default.
+    await waitFor(() => expect(screen.getByText("admin@fany.example")).toBeInTheDocument());
+    // Organizations
+    await user.click(screen.getByRole("tab", { name: "Organizations" }));
+    await waitFor(() => expect(screen.getByText("enterprise")).toBeInTheDocument());
+    // Licenses
+    await user.click(screen.getByRole("tab", { name: "Licenses" }));
+    await waitFor(() => expect(screen.getByText("€2,000/mo")).toBeInTheDocument());
+    // Feature flags
+    await user.click(screen.getByRole("tab", { name: "Feature flags" }));
+    await waitFor(() => expect(screen.getByText("portfolio_monitoring")).toBeInTheDocument());
+    // Audit logs
+    await user.click(screen.getByRole("tab", { name: "Audit logs" }));
+    await waitFor(() => expect(screen.getByText("user.invited")).toBeInTheDocument());
+    // System
+    await user.click(screen.getByRole("tab", { name: "System" }));
+    await waitFor(() => expect(screen.getByText("ingestion")).toBeInTheDocument());
+  });
+});
+
+// AdminSsoSection regression: the SSO nav tab is present and renders the
+// empty state (AGENTS_16 §2.9 admin SSO UI).
+it("renders the SSO section when navigated to", async () => {
+  const user = userEvent.setup();
+  renderPanel();
+  await user.click(screen.getByRole("tab", { name: "SSO" }));
+  await waitFor(() =>
+    expect(screen.getByRole("heading", { name: "SSO configurations" })).toBeInTheDocument(),
+  );
+  expect(screen.getByText("No SSO configurations yet.")).toBeInTheDocument();
+  expect(adminListSso).toHaveBeenCalled();
+});

@@ -24,6 +24,15 @@ class PortalSettings:
     models_base_url: str = os.environ.get("MODELS_BASE_URL", "http://models:8086")
     audit_base_url: str = os.environ.get("AUDIT_BASE_URL", "http://audit:8087")
     output_base_url: str = os.environ.get("OUTPUT_BASE_URL", "http://output:8088")
+    dashboard_base_url: str = os.environ.get("DASHBOARD_BASE_URL", "http://dashboard:8090")
+    settings_base_url: str = os.environ.get("SETTINGS_BASE_URL", "http://settings:8091")
+    admin_base_url: str = os.environ.get("ADMIN_BASE_URL", "http://admin:8092")
+    auth_base_url: str = os.environ.get("AUTH_BASE_URL", "http://auth:8093")
+    billing_base_url: str = os.environ.get("BILLING_BASE_URL", "http://billing:8094")
+    teams_base_url: str = os.environ.get("TEAMS_BASE_URL", "http://teams:8095")
+    integrations_base_url: str = os.environ.get("INTEGRATIONS_BASE_URL", "http://integrations:8096")
+    branding_base_url: str = os.environ.get("BRANDING_BASE_URL", "http://branding:8097")
+    notifications_base_url: str = os.environ.get("NOTIFICATIONS_BASE_URL", "http://notifications:8098")
     auth_key: str = os.environ.get("FANY_PORTAL_AUTH_KEY", "fany-portal-dev-auth-key")
     portal_dist_dir: str = os.environ.get("FANY_PORTAL_DIST", "")
 
@@ -36,9 +45,18 @@ class PortalSettings:
         models_base_url: str | None = None,
         audit_base_url: str | None = None,
         output_base_url: str | None = None,
-        auth_key: str | None = None,
-        portal_dist_dir: str | None = None,
-    ) -> None:
+        dashboard_base_url: str | None = None,
+        settings_base_url: str | None = None,
+        admin_base_url: str | None = None,
+        auth_base_url: str | None = None,
+        billing_base_url: str | None = None,
+       teams_base_url: str | None = None,
+        integrations_base_url: str | None = None,
+        branding_base_url: str | None = None,
+        notifications_base_url: str | None = None,
+       auth_key: str | None = None,
+       portal_dist_dir: str | None = None,
+   ) -> None:
         if ingestion_base_url is not None:
             self.ingestion_base_url = ingestion_base_url
         if graph_base_url is not None:
@@ -51,6 +69,24 @@ class PortalSettings:
             self.audit_base_url = audit_base_url
         if output_base_url is not None:
             self.output_base_url = output_base_url
+        if dashboard_base_url is not None:
+            self.dashboard_base_url = dashboard_base_url
+        if settings_base_url is not None:
+            self.settings_base_url = settings_base_url
+        if admin_base_url is not None:
+            self.admin_base_url = admin_base_url
+        if auth_base_url is not None:
+            self.auth_base_url = auth_base_url
+        if billing_base_url is not None:
+            self.billing_base_url = billing_base_url
+        if teams_base_url is not None:
+            self.teams_base_url = teams_base_url
+        if integrations_base_url is not None:
+            self.integrations_base_url = integrations_base_url
+        if branding_base_url is not None:
+            self.branding_base_url = branding_base_url
+        if notifications_base_url is not None:
+            self.notifications_base_url = notifications_base_url
         if auth_key is not None:
             self.auth_key = auth_key
         if portal_dist_dir is not None:

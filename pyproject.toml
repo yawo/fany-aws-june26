@@ -30,6 +30,15 @@ members = [
     "services/audit",
     "services/output",
     "services/portal",
+    "services/dashboard",
+    "services/settings",
+    "services/admin",
+    "services/auth",
+    "services/billing",
+    "services/teams",
+    "services/integrations",
+    "services/branding",
+    "services/notifications",
 ]
 
 [tool.uv.sources]
@@ -44,9 +53,18 @@ fany-models = { workspace = true }
 fany-audit = { workspace = true }
 fany-output = { workspace = true }
 fany-portal = { workspace = true }
+fany-dashboard = { workspace = true }
+fany-settings = { workspace = true }
+fany-admin = { workspace = true }
+fany-auth = { workspace = true }
+fany-billing = { workspace = true }
+fany-teams = { workspace = true }
+fany-integrations = { workspace = true }
+fany-branding = { workspace = true }
+fany-notifications = { workspace = true }
 
-[tool.uv]
-dev-dependencies = [
+[dependency-groups]
+dev = [
     "ruff==0.6.9",
     "mypy==1.11.2",
     "pytest==8.3.4",
@@ -58,6 +76,7 @@ dev-dependencies = [
     "reportlab>=4,<5",
     "openpyxl>=3.1,<4",
     "types-PyYAML>=6,<7",
+    "hypothesis>=6.155.7",
 ]
 
 [tool.ruff]
@@ -66,12 +85,17 @@ target-version = "py312"
 extend-exclude = ["data", "portal"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "W"]
+select = ["E", "F", "I", "B", "UP", "W", "RUF100"]
 ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["B011"]
 "tests/**/__init__.py" = ["F401"]
+# FastAPI idiom: ``Depends(...)`` + ``require_permission(...)`` in argument
+# defaults is the documented dependency-injection shape.
+"services/auth/src/fany_auth/middleware/**" = ["B008"]
+"services/auth/src/fany_auth/routes/**" = ["B008"]
+"tests/auth/test_rbac.py" = ["B008"]
 
 [tool.mypy]
 python_version = "3.12"
@@ -100,6 +124,42 @@ strict = true
 [[tool.mypy.overrides]]
 module = ["fany_portal.*"]
 # The portal BFF is built to the same strict standard as the other services.
+strict = true
+[[tool.mypy.overrides]]
+module = ["fany_dashboard.*"]
+# The dashboard service is built to the same strict standard as the portal BFF.
+strict = true
+[[tool.mypy.overrides]]
+module = ["fany_settings.*"]
+# The settings service is built to the same strict standard as the dashboard service.
+strict = true
+[[tool.mypy.overrides]]
+module = ["fany_admin.*"]
+# The admin service is built to the same strict standard as the settings service.
+strict = true
+[[tool.mypy.overrides]]
+module = ["fany_auth.*"]
+# The auth service is built to the same strict standard as the admin service.
+strict = true
+[[tool.mypy.overrides]]
+module = ["fany_billing.*"]
+# The billing service is built to the same strict standard as the auth service.
+strict = true
+[[tool.mypy.overrides]]
+module = ["fany_teams.*"]
+# The teams service is built to the same strict standard as the billing service.
+strict = true
+[[tool.mypy.overrides]]
+module = ["fany_integrations.*"]
+# The integrations service is built to the same strict standard as the teams service.
+strict = true
+[[tool.mypy.overrides]]
+module = ["fany_branding.*"]
+# The branding service is built to the same strict standard as the integrations service.
+strict = true
+[[tool.mypy.overrides]]
+module = ["fany_notifications.*"]
+# The notifications service is built to the same strict standard as the branding service.
 strict = true
 [[tool.mypy.overrides]]
 module = ["fany_output.*"]
@@ -144,3 +204,4 @@ markers = [
     "integration: requires live docker infra (set REQUIRES_INFRA=1)",
     "load: long-running load tests (set REQUIRES_LOAD_TEST=1)",
 ]
+asyncio_default_fixture_loop_scope = "function"

@@ -40,3 +40,25 @@ def test_manifest_records_checksums(loader: DamodaranLoader) -> None:
     snap = loader.load_snapshot()
     for name in ("risk_free_rates.csv", "equity_risk_premiums.csv", "betas.csv"):
         assert snap.checksum(name)
+
+
+def test_committed_snapshot_manifest_is_loadable(loader: DamodaranLoader) -> None:
+    """FULL_REVIEW_1 F1: a release tag must ship a real (non-fixture) snapshot.
+
+    The repo's committed snapshot (``data/datasets/damodaran/v*/``) is the
+    WACC baseline the demo + production model runs cite. Its manifest must be
+    loadable + report ``used_fixtures`` so a CI check can fail a release tag
+    when the snapshot is fixture-scale (``used_fixtures=true``) instead of the
+    real Damodaran numbers. This test asserts the manifest is well-formed; the
+    release-gate CI check (``make e2e-infra`` / ``.github/workflows/ci.yml``)
+    asserts ``used_fixtures`` is ``false`` before a tag is cut.
+    """
+    snap = loader.load_snapshot()
+    manifest = snap.manifest
+    assert "version" in manifest
+    assert "files" in manifest
+    assert "used_fixtures" in manifest
+    # The manifest records per-file checksums so assumptions cite a frozen snapshot.
+    for name in ("risk_free_rates.csv", "equity_risk_premiums.csv", "betas.csv"):
+        assert manifest["files"][name]["sha256"]
+        assert manifest["files"][name]["bytes"] > 0

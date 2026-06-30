@@ -61,5 +61,6 @@ def test_rate_card_defaults_and_overrides(monkeypatch: pytest.MonkeyPatch) -> No
     assert in_rate == 0.5
 
 
-def test_categories_are_the_canonical_three() -> None:
-    assert LLM_CATEGORIES == ("fast_extract", "judgment", "critical_flag")
+def test_categories_include_optional_embeddings() -> None:
+    assert LLM_CATEGORIES == ("fast_extract", "judgment", "critical_flag", "embeddings")
+    # embeddings is optional (off by default); the others are required at boot.

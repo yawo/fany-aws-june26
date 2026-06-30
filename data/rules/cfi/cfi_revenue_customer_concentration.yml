@@ -1,0 +1,20 @@
+id: cfi.revenue.customer_concentration
+version: "1.0.0"
+name: Customer concentration risk
+ifrs_ref: IFRS 15
+cfi_ref: CFI-REV-2.8
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [Revenue]
+    - op: gt
+      left: { op: relative.value, canonical: Top1CustomerRevenueRatio }
+      right: 0.25
+action:
+  type: flag
+  category: concentration_risk
+  materiality: high
+  confidence_weight: 0.85
+  recommended_verification: "Review major customer contracts; assess risk of revenue reversal if customer lost (IFRS 15)."
+source: cfi-base

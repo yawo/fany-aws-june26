@@ -20,10 +20,10 @@ def _wait_for_http(url: str, timeout: float = 60.0) -> None:
     last_err: Exception | None = None
     while time.time() < deadline:
         try:
-            with urlopen(url, timeout=2) as r:  # noqa: S310
+            with urlopen(url, timeout=2) as r:
                 if 200 <= r.status < 300:
                     return
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             last_err = exc
             time.sleep(1)
     raise AssertionError(f"{url} never became healthy: {last_err}")

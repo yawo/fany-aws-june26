@@ -8,10 +8,25 @@ ENV PYTHONUNBUFFERED=1 \
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends curl \
- && rm -rf /var/lib/apt/lists/* \
- && pip install --no-cache-dir "arq>=0.26,<1"
+ && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
+
+# Install workspace packages so cron tasks can import fany_* modules.
+COPY pyproject.toml /workspace/pyproject.toml
+COPY packages/ /workspace/packages/
+COPY services/ /workspace/services/
+RUN pip install --no-cache-dir "arq>=0.26,<1" \
+    /workspace/packages/fany-config \
+    /workspace/packages/fany-llm \
+    /workspace/packages/fany-obs \
+    /workspace/services/rules \
+    /workspace/services/audit \
+    /workspace/services/models \
+    /workspace/services/billing \
+    /workspace/services/ingestion \
+ && rm -rf /workspace
+
 COPY arq_worker.py ./
 
 # arq worker with built-in cron scheduler; --watch ./app for dev hot-reload.

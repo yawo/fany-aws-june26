@@ -77,7 +77,7 @@ class FeedbackPipeline:
             }
             try:
                 self._stream.publish(payload)
-            except Exception as exc:  # noqa: BLE001 - feedback must never crash the API
+            except Exception as exc:
                 log.warning("feedback stream publish failed: %s", exc)
 
         # 2. Write the audit row for the feedback itself (auditable feedback).
@@ -103,7 +103,7 @@ class FeedbackPipeline:
         )
         try:
             self._store.append(audit)
-        except Exception as exc:  # noqa: BLE001 - audit append must not crash feedback
+        except Exception as exc:
             log.warning("feedback audit append failed: %s", exc)
 
         return record

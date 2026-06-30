@@ -34,7 +34,7 @@ def test_same_file_twice_returns_same_ulid(registry) -> None:
     assert registry.storage.exists(doc1.storage_key)
     original_keys = [
         k
-        for k in registry.storage._store  # noqa: SLF001
+        for k in registry.storage._store
         if k.endswith(".enc") and ".extraction." not in k
     ]
     assert len(original_keys) == 1

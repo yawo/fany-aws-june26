@@ -9,11 +9,14 @@ Both backends implement the same `GraphStore` protocol.
 from __future__ import annotations
 
 import logging
+import os
 from typing import Any, Protocol, runtime_checkable
 
 from fany_graph.schema import EdgeType, NodeProps, validate_edge, validate_node
 
 log = logging.getLogger("fany_graph.store")
+
+REQUIRES_FALKORDB = os.environ.get("REQUIRES_FALKORDB", "").lower() in ("1", "true", "yes")
 
 
 @runtime_checkable
@@ -23,6 +26,8 @@ class GraphStore(Protocol):
     def write_node(self, node: NodeProps) -> str: ...
 
     def get_node(self, ulid: str) -> NodeProps | None: ...
+
+    def update_node_extra(self, ulid: str, extra: dict[str, Any]) -> bool: ...
 
     def node_exists(self, ulid: str) -> bool: ...
 
@@ -69,6 +74,20 @@ class InMemoryGraphStore:
 
     def get_node(self, ulid: str) -> NodeProps | None:
         return self._nodes.get(ulid)
+
+    def update_node_extra(self, ulid: str, extra: dict[str, Any]) -> bool:
+        node = self._nodes.get(ulid)
+        if node is None:
+            return False
+        if not extra:
+            return True
+        # Merge additively; never overwrite a key already present so the
+        # AGENTS_03 enrichment pass stays idempotent on resumed runs.
+        current = dict(node.extra)
+        for key, value in extra.items():
+            current.setdefault(key, value)
+        node.extra = current
+        return True
 
     def node_exists(self, ulid: str) -> bool:
         return ulid in self._nodes
@@ -168,30 +187,65 @@ class FalkorDBGraphStore:
     reachable, and the first write/query attempts the connection. Tests use
     `InMemoryGraphStore`; integration tests gate this backend behind
     `REQUIRES_INFRA=1`.
+
+    Graceful degradation: if REQUIRES_FALKORDB is not set and connection fails,
+    the store runs in degraded mode (no cross-document edges, statement parsing
+    proceeds). Use `is_available()` to check connection status.
     """
 
     def __init__(self, falkordb_url: str, graph_name: str = "fany") -> None:
         self._url = falkordb_url
         self._graph_name = graph_name
         self._graph: Any = None
+        self._connection_error: Exception | None = None
+        self._attempted_connection = False
+
+    def is_available(self) -> bool:
+        """Return True if FalkorDB connection is healthy."""
+        return self._graph is not None and self._connection_error is None
+
+    def _log_degraded_mode(self) -> None:
+        log.warning(
+            "FalkorDB unavailable - running in degraded mode. "
+            "Functionality lost: cross-document edges, graph traversal queries, "
+            "edge writes. Statement parsing will proceed normally. "
+            "Set REQUIRES_FALKORDB=1 to enforce connection at startup."
+        )
 
     def _connect(self) -> Any:
         if self._graph is not None:
             return self._graph
+        if self._attempted_connection and self._connection_error is not None:
+            return None
+        self._attempted_connection = True
         try:
             from falkordb import FalkorDB
-        except ImportError as exc:  # pragma: no cover - optional dep
-            raise RuntimeError(
-                "falkordb package not installed; install with "
-                "`uv sync --extra falkordb --package fany-graph`"
-            ) from exc
-        client = FalkorDB.from_url(self._url) if "://" in self._url else FalkorDB(host=self._url)
-        self._graph = client.select_graph(self._graph_name)
-        log.info("connected to FalkorDB at %s graph=%s", self._url, self._graph_name)
-        return self._graph
+        except ImportError as exc:
+            self._connection_error = exc
+            if REQUIRES_FALKORDB:
+                raise RuntimeError(
+                    "falkordb package not installed; install with "
+                    "`uv sync --extra falkordb --package fany-graph`"
+                ) from exc
+            self._log_degraded_mode()
+            return None
+        try:
+            client = FalkorDB.from_url(self._url) if "://" in self._url else FalkorDB(host=self._url)
+            self._graph = client.select_graph(self._graph_name)
+            log.info("connected to FalkorDB at %s graph=%s", self._url, self._graph_name)
+            return self._graph
+        except Exception as exc:
+            self._connection_error = exc
+            if REQUIRES_FALKORDB:
+                raise
+            self._log_degraded_mode()
+            return None
 
     def write_node(self, node: NodeProps) -> str:
         graph = self._connect()
+        if graph is None:
+            log.debug("write_node skipped (degraded mode): ulid=%s", node.ulid)
+            return node.ulid
         props = node.to_dict()
         # Cypher MERGE on ulid (idempotent write).
         set_clause = ", ".join(f"n.{k} = ${k}" for k in props)
@@ -200,6 +254,8 @@ class FalkorDBGraphStore:
 
     def get_node(self, ulid: str) -> NodeProps | None:
         graph = self._connect()
+        if graph is None:
+            return None
         result = graph.query("MATCH (n {ulid: $ulid}) RETURN n", params={"ulid": ulid})
         if not result.result_set:
             return None
@@ -209,6 +265,41 @@ class FalkorDBGraphStore:
         if label is None and hasattr(row, "labels"):
             label = row.labels[0] if row.labels else None
         return validate_node(label, props) if label else None
+
+    def update_node_extra(self, ulid: str, extra: dict[str, Any]) -> bool:  # pragma: no cover
+        """Merge ``extra`` additively into the node\'s ``extra`` map.
+
+        FULL_REVIEW_1 C2: the previous implementation used ``apoc.map.mergeList``
+        (an APOC procedure that FalkorDB does not ship by default), so every
+        enrichment write failed against live FalkorDB. Replaced with a
+        read-modify-write inside a MERGE that FalkorDB\'s Cypher supports
+        natively (``coalesce`` + ``apoc.map.merge`` is also unavailable; we
+        merge on the client side so the only server-side op is a flat SET).
+
+        Idempotent: existing keys are kept (``setdefault`` semantics), so the
+        AGENTS_03 enrichment pass is a no-op on a resumed run.
+        """
+        if not extra:
+            return True
+        graph = self._connect()
+        if graph is None:
+            return False
+        # Read the current extra (may be missing/None), merge additively, write back.
+        result = graph.query("MATCH (n {ulid: $ulid}) RETURN n.extra AS extra", params={"ulid": ulid})
+        rows = result.result_set
+        if not rows:
+            return False
+        current = rows[0][0]
+        if not isinstance(current, dict):
+            current = {}
+        merged: dict[str, Any] = dict(current)
+        for key, value in extra.items():
+            merged.setdefault(key, value)
+        graph.query(
+            "MATCH (n {ulid: $ulid}) SET n.extra = $extra",
+            params={"ulid": ulid, "extra": merged},
+        )
+        return True
 
     def node_exists(self, ulid: str) -> bool:
         return self.get_node(ulid) is not None
@@ -221,6 +312,9 @@ class FalkorDBGraphStore:
         props: dict[str, Any] | None = None,
     ) -> str:
         graph = self._connect()
+        if graph is None:
+            log.debug("write_edge skipped (degraded mode): %s->%s", from_ulid, to_ulid)
+            return f"{from_ulid}->{to_ulid}:{edge_type.value}"
         edge = validate_edge(edge_type.value).value
         set_props = props or {}
         set_clause = ", ".join(f"r.{k} = ${k}" for k in set_props) if set_props else ""
@@ -233,6 +327,8 @@ class FalkorDBGraphStore:
 
     def edges_from(self, ulid: str, edge_type: EdgeType | None = None) -> list[dict[str, Any]]:
         graph = self._connect()
+        if graph is None:
+            return []
         edge_clause = f":{edge_type.value}" if edge_type else ""
         result = graph.query(
             f"MATCH (a {{ulid: $ulid}})-[r{edge_clause}]->(b) "
@@ -254,6 +350,16 @@ class FalkorDBGraphStore:
         offset: int = 0,
     ) -> dict[str, Any]:
         graph = self._connect()
+        if graph is None:
+            return {
+                "nodes": [],
+                "edges": [],
+                "count": 0,
+                "total": 0,
+                "depth": depth,
+                "limit": limit,
+                "offset": offset,
+            }
         match = "MATCH (n)"
         where: list[str] = []
         params: dict[str, Any] = {"limit": limit, "offset": offset}
@@ -292,6 +398,8 @@ class FalkorDBGraphStore:
 
     def count(self) -> int:
         graph = self._connect()
+        if graph is None:
+            return 0
         result = graph.query("MATCH (n) RETURN count(n) AS c")
         if result.result_set:
             return int(result.result_set[0][0])
@@ -299,6 +407,8 @@ class FalkorDBGraphStore:
 
     def close(self) -> None:
         self._graph = None
+        self._connection_error = None
+        self._attempted_connection = False
 
 
 def build_store(*, falkordb_url: str | None = None, use_memory: bool = False) -> GraphStore:

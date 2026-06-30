@@ -1,0 +1,20 @@
+id: cfi.expense.add_back.ifrs16_lease_separation
+version: "1.0.0"
+name: IFRS 16 lease separation add-back
+ifrs_ref: IFRS 16
+cfi_ref: CFI-EBITDA-1.10
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [LeasePayments, InterestOnLeaseLiabilities]
+    - op: line_item.reported_label_contains
+      needle: lease
+action:
+  type: adjustment
+  target_line_item: self
+  delta: { op: negate, value: { op: line_item.value } }
+  impact_estimate: { op: abs, value: { op: line_item.value } }
+  confidence_weight: 0.8
+rationale: "Under IFRS 16 lessees recognise a single lease cost split into interest (P&L) + depreciation (ROU asset); the interest + principal portions are financing, not operating EBITDA. Add back the lease interest + current-period lease payments to normalise operating EBITDA (IFRS 16)."
+source: cfi-base

@@ -224,6 +224,51 @@ class DocumentRegistry:
         assert isinstance(data, dict)
         return data
 
+    def attach_extraction(self, document_ulid: str, extraction: ExtractionResult) -> Document:
+        """Attach an extraction result to an existing document (FULL_REVIEW_1 B2).
+
+        The async extraction path (``POST /documents`` with ``ASYNC_EXTRACTION=1``)
+        writes the encrypted blob + a ``received`` document row, returns 201,
+        then the arq ``extract_document`` task calls this to store the Docling
+        result + transition the document to ``extracted``. Idempotent: a second
+        attach on an already-extracted document is a no-op (the extraction blob
+        is overwritten, but the status stays ``extracted``).
+        """
+        doc = self.get_document(document_ulid)
+        if doc is None:
+            raise KeyError(document_ulid)
+        payload = json.dumps(extraction.to_dict()).encode("utf-8")
+        extraction_key = doc.extraction_key or f"{doc.deal_id}/{new_id()}/{doc.filename}.extraction.json.enc"
+        self.storage.put(
+            extraction_key,
+            crypto.seal(payload, self.encryption_key, key_id=self.encryption_key_id),
+            content_type="application/json",
+        )
+        with self._sessionmaker() as session:
+            existing = session.scalar(select(Document).where(Document.ulid == document_ulid))
+            if existing is None:
+                raise KeyError(document_ulid)
+            existing.extraction_key = extraction_key
+            existing.status = "extracted"
+            existing.extracted_at = datetime.now(UTC)
+            session.commit()
+            session.refresh(existing)
+            return existing
+
+    def delete_document(self, document_ulid: str) -> None:
+        """Delete a document and its storage blobs (GDPR right-to-erasure)."""
+        doc = self.get_document(document_ulid)
+        if doc is None:
+            raise KeyError(document_ulid)
+        self.storage.delete(doc.storage_key)
+        if doc.extraction_key:
+            self.storage.delete(doc.extraction_key)
+        with self._sessionmaker() as session:
+            existing = session.scalar(select(Document).where(Document.ulid == document_ulid))
+            if existing:
+                session.delete(existing)
+                session.commit()
+
     def signed_url(self, document_ulid: str, expires_seconds: int = 900) -> str:
         doc = self.get_document(document_ulid)
         if doc is None:

@@ -123,16 +123,24 @@ Each row cites the agent that owns the artifact + the path a lawyer can open.
 
 ## Known gaps (follow-ups, not blockers)
 
-- **AGENTS_03 disclosure enrichment.** The cross-document linker writes
-  QUALIFIES / CONTRADICTS / EXPLAINS edges between line items and
-  footnotes/disclosures, but does not yet *enrich* a line item with the
-  disclosure-derived amount (e.g. parse "Revenue comprises EUR 400m from
-  related parties" and attach `extra.related_party_amount`) or attach the
-  prior-period value (`extra.prior_value`) from the previous year's filing.
-  The Wirecard E2E fixture performs this enrichment deterministically in
-  `tests/e2e/_enrichment.py` so the red-flag rules + specialists fire; the
-  upstream AGENTS_03 gap is tracked as a follow-up for AGENTS_03 so a
-  production run does not depend on the test-side helper.
+- **AGENTS_03 disclosure enrichment (closed).** The cross-document linker now
+  enriches line items itself: the `enrich_line_items` linker node
+  (`services/graph/src/fany_graph/linker/enrichment.py`) attaches
+  `extra.prior_value` (from the prior annual report), `extra.related_party_amount`
+  (parsed from a related-party footnote via the QUALIFIES edge the linker
+  already wrote), and `extra.one_off` (from a one-off / restructuring
+  disclosure) so a production run surfaces the PRD red flags without a
+  test-side helper. `tests/e2e/_enrichment.py` is retained as a no-op
+  regression guard that asserts the linker already enriched the slice.
+- **Presidio real-HTTP client (closed).** `services/ingestion/src/fany_ingestion/presidio.py`
+  now POSTs to `{PRESIDIO_ENDPOINT}/anonymise` (the AGENTS_08
+  `AnonymiseResponse` contract) when `PRESIDIO_ENABLED=true`, failing closed
+  on transport/parse errors rather than raising `NotImplementedError`.
+- **Cohere embeddings routing (closed).** The Cohere embedder now routes
+  through `fany_llm.create_embeddings` (a new optional `embeddings` LLM
+  category) so the call gets the same cost tracking + base URL/key config as
+  every chat call; no direct `openai.OpenAI` instantiation lives outside
+  `packages/fany-llm`.
 - **Formal legal opinion.** Explicitly out of scope (AGENTS_11 "Out"). This
   pack is the engineering evidence a lawyer would rely on, not the opinion
   itself.

@@ -17,10 +17,28 @@ v1 ships the simpler signed-token mode (PRD: "pick the simpler for v1,
 justify in docs/portal_auth.md"); OIDC is the documented upgrade path.
 """
 
+import logging
 import os
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
+import httpx
+from fany_settings.models import (
+    AnalysisDefaults,
+    Appearance,
+    ExportFormats,
+    Notifications,
+)
+from fastapi import (
+    Depends,
+    FastAPI,
+    File,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+)
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, model_validator
 
@@ -31,14 +49,24 @@ from fany_portal.auth import (
     verify_token,
 )
 from fany_portal.clients import (
+    AdminClient,
     AgentsClient,
     AuditClient,
+    BillingClient,
+    BrandingClient,
+    DashboardClient,
     GraphClient,
     IngestionClient,
+    IntegrationsClient,
     ModelsClient,
+    NotificationsClient,
     OutputClient,
+    SettingsClient,
+    TeamsClient,
 )
 from fany_portal.settings import PortalSettings
+
+log = logging.getLogger("fany_portal.api")
 
 # --------------------------------------------------------------------------- models
 
@@ -98,6 +126,14 @@ def create_app(
     models: ModelsClient | None = None,
     audit: AuditClient | None = None,
     output: OutputClient | None = None,
+    dashboard: DashboardClient | None = None,
+    settings_client: SettingsClient | None = None,
+    admin_client: AdminClient | None = None,
+    billing_client: BillingClient | None = None,
+    teams_client: TeamsClient | None = None,
+    integrations_client: IntegrationsClient | None = None,
+    branding_client: BrandingClient | None = None,
+    notifications_client: NotificationsClient | None = None,
 ) -> FastAPI:
     from fany_obs import build_health_app
 
@@ -110,6 +146,14 @@ def create_app(
     app.state.models = models
     app.state.audit = audit
     app.state.output = output
+    app.state.dashboard = dashboard
+    app.state.settings_client = settings_client
+    app.state.admin_client = admin_client
+    app.state.billing_client = billing_client
+    app.state.teams_client = teams_client
+    app.state.integrations_client = integrations_client
+    app.state.branding_client = branding_client
+    app.state.notifications_client = notifications_client
 
     def _settings() -> PortalSettings:
         return app.state.settings  # type: ignore[no-any-return]
@@ -143,6 +187,72 @@ def create_app(
         if app.state.output is None:
             app.state.output = OutputClient(_settings().output_base_url)
         return app.state.output  # type: ignore[no-any-return]
+
+    def _dashboard() -> DashboardClient:
+        if app.state.dashboard is None:
+            app.state.dashboard = DashboardClient(_settings().dashboard_base_url)
+        return app.state.dashboard  # type: ignore[no-any-return]
+
+    def _settings_client() -> SettingsClient:
+        if app.state.settings_client is None:
+            app.state.settings_client = SettingsClient(_settings().settings_base_url)
+        return app.state.settings_client  # type: ignore[no-any-return]
+
+    def _admin() -> AdminClient:
+        if app.state.admin_client is None:
+            app.state.admin_client = AdminClient(_settings().admin_base_url)
+        return app.state.admin_client  # type: ignore[no-any-return]
+
+    def _billing() -> BillingClient:
+        if app.state.billing_client is None:
+            app.state.billing_client = BillingClient(_settings().billing_base_url)
+        return app.state.billing_client  # type: ignore[no-any-return]
+
+    def _teams() -> TeamsClient:
+        if app.state.teams_client is None:
+            app.state.teams_client = TeamsClient(_settings().teams_base_url)
+        return app.state.teams_client  # type: ignore[no-any-return]
+
+    def _integrations() -> IntegrationsClient:
+        if app.state.integrations_client is None:
+            app.state.integrations_client = IntegrationsClient(_settings().integrations_base_url)
+        return app.state.integrations_client  # type: ignore[no-any-return]
+
+    def _branding() -> BrandingClient:
+        if app.state.branding_client is None:
+            app.state.branding_client = BrandingClient(_settings().branding_base_url)
+        return app.state.branding_client  # type: ignore[no-any-return]
+
+    def _notifications() -> NotificationsClient:
+        if app.state.notifications_client is None:
+            app.state.notifications_client = NotificationsClient(
+                _settings().notifications_base_url
+            )
+        return app.state.notifications_client  # type: ignore[no-any-return]
+
+    def _admin_role(principal: Principal) -> str:
+        """Resolve the principal's role from the admin store (AGENTS_14 §3).
+
+        The BFF resolves the bearer token to a principal, then looks up the
+        user's role from the admin service and forwards it as ``X-User-Role``
+        so the admin service enforces RBAC server-side (mirrors the
+        AGENTS_12/13 scoping pattern). A lookup failure defaults to
+        ``"analyst"`` so a non-admin caller is rejected with 403 (never 500).
+        """
+        try:
+            return _admin().get_user_role(principal.user_id)
+        except Exception as exc:  # noqa: BLE001 - BFF must degrade, not 500
+            log.warning("admin role lookup failed for %s: %s", principal.user_id, exc)
+            return "analyst"
+
+    def _org_id_for(principal: Principal) -> str | None:
+        # v1: the BFF principal is the AGENTS_10 signed-token Principal
+        # (user_id + client_id + deal allow-list). The org id is not on the
+        # token; the BFF falls back to the principal's user_id so the billing
+        # service can look the org up by the seeded admin org in dev. The
+        # production upgrade stamps the org id on the JWT (AGENTS_15 carries
+        # ``org_id``; the BFF swap is mechanical).
+        return principal.user_id
 
     def _principal(
         authorization: Annotated[str | None, Header(alias="Authorization")] = None,
@@ -298,9 +408,21 @@ def create_app(
     async def start_run(
         principal: Annotated[Principal, Depends(_principal)],
         deal_id: Annotated[str, Query()],
+        body: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         _deal_scoped(principal, deal_id)
-        return _agents().start_run(deal_id)
+        # AGENTS_13 §3.1: apply the user's analysis defaults to every new
+        # analysis, then let the per-analysis body override individual fields.
+        # The settings service is the source of truth; the agents harness
+        # receives the merged envelope and ignores fields it does not consume
+        # yet (a clean seam for AGENTS_06 to read depth/currency/...).
+        defaults: dict[str, Any] = {}
+        try:
+            defaults = _settings_client().analysis_defaults(user_id=principal.user_id)
+        except Exception as exc:  # noqa: BLE001 - never block a run on prefs
+            log.warning("settings fan-out failed for analysis_defaults: %s", exc)
+        merged = {**defaults, **(body or {})}
+        return _agents().start_run(deal_id, body=merged or None)
 
     @app.get("/bff/agents/runs/{run_id}")
     async def get_run(
@@ -364,7 +486,9 @@ def create_app(
         deal_id: Annotated[str, Query()],
     ) -> dict[str, Any]:
         _deal_scoped(principal, deal_id)
-        return _output().build_pack(deal_id)
+        # Forward the org id so the output service resolves the white-label
+        # brand for the rendered PDFs (AGENTS_19 §2.9).
+        return _output().build_pack(deal_id, organization_id=_org_id_for(principal))
 
     @app.get("/bff/output/{deal_id}/{kind}.pdf")
     async def download_pdf(
@@ -450,6 +574,1058 @@ def create_app(
     ) -> dict[str, Any]:
         _deal_scoped(principal, deal_id)
         return _audit().export(deal_id)
+
+    # ------------------------------------------------------------- dashboard (AGENTS_12)
+
+    @app.get("/bff/dashboard/summary")
+    async def dashboard_summary(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _dashboard().summary(
+            principal_id=principal.user_id,
+            client_id=principal.client_id,
+            deal_ids=sorted(principal.deal_ids),
+        )
+
+    @app.get("/bff/dashboard/pipeline")
+    async def dashboard_pipeline(
+        principal: Annotated[Principal, Depends(_principal)],
+        team_id: Annotated[str | None, Query()] = None,
+    ) -> dict[str, Any]:
+        return _dashboard().pipeline(
+            principal_id=principal.user_id,
+            client_id=principal.client_id,
+            deal_ids=sorted(principal.deal_ids),
+            team_id=team_id,
+        )
+
+    @app.get("/bff/dashboard/recent-analyses")
+    async def dashboard_recent(
+        principal: Annotated[Principal, Depends(_principal)],
+        limit: Annotated[int, Query(ge=1, le=100)] = 10,
+    ) -> dict[str, Any]:
+        return _dashboard().recent_analyses(
+            principal_id=principal.user_id,
+            client_id=principal.client_id,
+            deal_ids=sorted(principal.deal_ids),
+            limit=limit,
+        )
+
+    @app.get("/bff/dashboard/usage")
+    async def dashboard_usage(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _dashboard().usage(
+            principal_id=principal.user_id,
+            client_id=principal.client_id,
+            deal_ids=sorted(principal.deal_ids),
+        )
+
+    # ------------------------------------------------------------- settings (AGENTS_13)
+
+    @app.get("/bff/settings")
+    async def get_settings(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        # The settings service is never exposed to the browser; the BFF resolves
+        # the principal from the bearer token and forwards the user id.
+        return _settings_client().get(user_id=principal.user_id)
+
+    @app.put("/bff/settings/notifications")
+    async def update_notifications(
+        principal: Annotated[Principal, Depends(_principal)],
+        body: Notifications,
+    ) -> dict[str, Any]:
+        return _settings_client().update_notifications(
+            user_id=principal.user_id, body=body.model_dump()
+        )
+
+    @app.put("/bff/settings/analysis")
+    async def update_analysis(
+        principal: Annotated[Principal, Depends(_principal)],
+        body: AnalysisDefaults,
+    ) -> dict[str, Any]:
+        return _settings_client().update_analysis(user_id=principal.user_id, body=body.model_dump())
+
+    @app.put("/bff/settings/exports")
+    async def update_exports(
+        principal: Annotated[Principal, Depends(_principal)],
+        body: ExportFormats,
+    ) -> dict[str, Any]:
+        return _settings_client().update_exports(user_id=principal.user_id, body=body.model_dump())
+
+    @app.put("/bff/settings/appearance")
+    async def update_appearance(
+        principal: Annotated[Principal, Depends(_principal)],
+        body: Appearance,
+    ) -> dict[str, Any]:
+        return _settings_client().update_appearance(
+            user_id=principal.user_id, body=body.model_dump()
+        )
+
+    # ------------------------------------------------------------- admin (AGENTS_14)
+    # The BFF resolves the principal's role from the admin service and forwards
+    # it as X-User-Role so the admin service enforces RBAC server-side (the
+    # admin service is never exposed to the browser). Non-admin callers get 403
+    # from the admin service; the BFF returns that 403 to the browser.
+
+    @app.get("/bff/admin/users")
+    async def admin_users(
+        principal: Annotated[Principal, Depends(_principal)],
+        page: int = 1,
+        limit: int = 50,
+        role: str | None = None,
+        status: str | None = None,
+        org_id: str | None = None,
+    ) -> dict[str, Any]:
+        params: dict[str, Any] = {"page": page, "limit": limit}
+        if role:
+            params["role"] = role
+        if status:
+            params["status"] = status
+        if org_id:
+            params["org_id"] = org_id
+        return _admin().list_users(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            page=page,
+            limit=limit,
+        )
+
+    @app.post("/bff/admin/users/invite", status_code=201)
+    async def admin_invite(
+        principal: Annotated[Principal, Depends(_principal)],
+        body: dict[str, Any],
+    ) -> dict[str, Any]:
+        return _admin().invite_user(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            body=body,
+        )
+
+    @app.put("/bff/admin/users/{user_id}/role")
+    async def admin_role(
+        principal: Annotated[Principal, Depends(_principal)],
+        user_id: str,
+        body: dict[str, Any],
+    ) -> dict[str, Any]:
+        return _admin().update_user_role(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            user_id=user_id,
+            new_role=body.get("role", "analyst"),
+        )
+
+    @app.put("/bff/admin/users/{user_id}/status")
+    async def admin_status(
+        principal: Annotated[Principal, Depends(_principal)],
+        user_id: str,
+        body: dict[str, Any],
+    ) -> dict[str, Any]:
+        return _admin().update_user_status(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            user_id=user_id,
+            status=body.get("status", "inactive"),
+        )
+
+    @app.post("/bff/admin/users/bulk-deactivate")
+    async def admin_bulk_deactivate(
+        principal: Annotated[Principal, Depends(_principal)],
+        body: dict[str, Any],
+    ) -> dict[str, Any]:
+        return _admin().bulk_deactivate(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            user_ids=body.get("user_ids", []),
+        )
+
+    @app.get("/bff/admin/organizations")
+    async def admin_orgs(
+        principal: Annotated[Principal, Depends(_principal)],
+        page: int = 1,
+        limit: int = 50,
+        tier: str | None = None,
+    ) -> dict[str, Any]:
+        return _admin().list_organizations(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            page=page,
+            limit=limit,
+            tier=tier,
+        )
+
+    @app.post("/bff/admin/organizations", status_code=201)
+    async def admin_create_org(
+        principal: Annotated[Principal, Depends(_principal)],
+        body: dict[str, Any],
+    ) -> dict[str, Any]:
+        return _admin().create_organization(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            body=body,
+        )
+
+    @app.put("/bff/admin/organizations/{org_id}/credits")
+    async def admin_credits(
+        principal: Annotated[Principal, Depends(_principal)],
+        org_id: str,
+        body: dict[str, Any],
+    ) -> dict[str, Any]:
+        return _admin().adjust_credits(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=org_id,
+            body=body,
+        )
+
+    @app.put("/bff/admin/organizations/{org_id}/tier")
+    async def admin_org_tier(
+        principal: Annotated[Principal, Depends(_principal)],
+        org_id: str,
+        body: dict[str, Any],
+    ) -> dict[str, Any]:
+        return _admin().update_org_tier(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=org_id,
+            tier=body.get("tier", "starter"),
+        )
+
+    @app.get("/bff/admin/licenses/tiers")
+    async def admin_tiers(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _admin().list_license_tiers(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+        )
+
+    @app.get("/bff/admin/features")
+    async def admin_features(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _admin().list_features(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+        )
+
+    @app.put("/bff/admin/features/{feature_id}")
+    async def admin_feature_update(
+        principal: Annotated[Principal, Depends(_principal)],
+        feature_id: str,
+        body: dict[str, Any],
+    ) -> dict[str, Any]:
+        return _admin().update_feature(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            feature_id=feature_id,
+            body=body,
+        )
+
+    @app.put("/bff/admin/features/{feature_id}/orgs/{org_id}")
+    async def admin_feature_override(
+        principal: Annotated[Principal, Depends(_principal)],
+        feature_id: str,
+        org_id: str,
+        body: dict[str, Any],
+    ) -> dict[str, Any]:
+        return _admin().set_feature_override(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            feature_id=feature_id,
+            org_id=org_id,
+            enabled=bool(body.get("enabled")),
+        )
+
+    @app.get("/bff/admin/audit-logs")
+    async def admin_audit_logs(
+        principal: Annotated[Principal, Depends(_principal)],
+        page: int = 1,
+        limit: int = 100,
+        user_id: str | None = None,
+        action: str | None = None,
+        resource_type: str | None = None,
+        from_ts: str | None = None,
+        to_ts: str | None = None,
+    ) -> dict[str, Any]:
+        params: dict[str, Any] = {"page": page, "limit": limit}
+        if user_id:
+            params["user_id"] = user_id
+        if action:
+            params["action"] = action
+        if resource_type:
+            params["resource_type"] = resource_type
+        if from_ts:
+            params["from"] = from_ts
+        if to_ts:
+            params["to"] = to_ts
+        return _admin().list_audit_logs(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            **params,
+        )
+
+    @app.get("/bff/admin/system/status")
+    async def admin_system_status(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _admin().system_status(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+        )
+
+    @app.put("/bff/admin/system/maintenance")
+    async def admin_maintenance(
+        principal: Annotated[Principal, Depends(_principal)],
+        body: dict[str, Any],
+    ) -> dict[str, Any]:
+        return _admin().set_maintenance(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            body=body,
+        )
+
+    @app.get("/bff/admin/system/maintenance")
+    async def admin_get_maintenance(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _admin().get_maintenance(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+        )
+
+    @app.get("/bff/admin/system/llm-providers")
+    async def admin_llm_providers(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _admin().llm_providers(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+        )
+
+    # --------------------------------------------------- billing (AGENTS_16)
+
+    @app.get("/bff/billing/subscription")
+    async def billing_subscription(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _billing().get_subscription(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+        )
+
+    @app.post("/bff/billing/checkout")
+    async def billing_checkout(
+        body: dict[str, Any],
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _billing().create_checkout(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            body=body,
+        )
+
+    @app.post("/bff/billing/portal")
+    async def billing_portal(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _billing().create_portal(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+        )
+
+    @app.get("/bff/billing/history")
+    async def billing_history(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _billing().list_history(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+        )
+
+    @app.get("/bff/admin/billing/accounts")
+    async def admin_billing_accounts(
+        principal: Annotated[Principal, Depends(_principal)],
+        page: int = 1,
+        limit: int = 50,
+        tier: str | None = None,
+    ) -> dict[str, Any]:
+        return _billing().list_accounts(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            page=page,
+            limit=limit,
+            tier=tier,
+        )
+
+    @app.put("/bff/admin/billing/tiers/{tier_name}")
+    async def admin_billing_update_tier(
+        principal: Annotated[Principal, Depends(_principal)],
+        tier_name: str,
+        body: dict[str, Any],
+    ) -> dict[str, Any]:
+        return _billing().update_tier(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            tier_name=tier_name,
+            body=body,
+        )
+
+    @app.post("/bff/admin/billing/refund")
+    async def admin_billing_refund(
+        principal: Annotated[Principal, Depends(_principal)],
+        body: dict[str, Any],
+    ) -> dict[str, Any]:
+        return _billing().refund(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            body=body,
+        )
+
+    # --------------------------------------------------- teams (AGENTS_17)
+
+    @app.get("/bff/teams")
+    async def teams_list(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _teams().list_teams(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+        )
+
+    @app.post("/bff/teams")
+    async def teams_create(
+        body: dict[str, Any],
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _teams().create_team(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            body=body,
+        )
+
+    @app.get("/bff/teams/{team_id}")
+    async def teams_detail(
+        team_id: str,
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _teams().get_team(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            team_id=team_id,
+        )
+
+    @app.put("/bff/teams/{team_id}")
+    async def teams_update(
+        team_id: str,
+        body: dict[str, Any],
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _teams().update_team(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            team_id=team_id,
+            body=body,
+        )
+
+    @app.delete("/bff/teams/{team_id}")
+    async def teams_delete(
+        team_id: str,
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _teams().delete_team(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            team_id=team_id,
+        )
+
+    @app.get("/bff/teams/{team_id}/members")
+    async def teams_members(
+        team_id: str,
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _teams().list_members(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            team_id=team_id,
+        )
+
+    @app.post("/bff/teams/{team_id}/members")
+    async def teams_add_member(
+        team_id: str,
+        body: dict[str, Any],
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _teams().add_member(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            team_id=team_id,
+            body=body,
+        )
+
+    @app.put("/bff/teams/{team_id}/members/{user_id}")
+    async def teams_update_member(
+        team_id: str,
+        user_id: str,
+        body: dict[str, Any],
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _teams().update_member_role(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            team_id=team_id,
+            user_id=user_id,
+            body=body,
+        )
+
+    @app.delete("/bff/teams/{team_id}/members/{user_id}")
+    async def teams_remove_member(
+        team_id: str,
+        user_id: str,
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _teams().remove_member(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            team_id=team_id,
+            user_id=user_id,
+        )
+
+    @app.get("/bff/teams/{team_id}/members/available")
+    async def teams_available_members(
+        team_id: str,
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _teams().list_available_members(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            team_id=team_id,
+        )
+
+    @app.get("/bff/teams/{team_id}/deals")
+    async def teams_deals(
+        team_id: str,
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _teams().list_team_deals(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            team_id=team_id,
+        )
+
+    @app.post("/bff/teams/{team_id}/deals")
+    async def teams_assign_deals(
+        team_id: str,
+        body: dict[str, Any],
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _teams().assign_deals(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            team_id=team_id,
+            body=body,
+        )
+
+    @app.delete("/bff/teams/{team_id}/deals/{deal_id}")
+    async def teams_unassign_deal(
+        team_id: str,
+        deal_id: str,
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _teams().unassign_deal(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            team_id=team_id,
+            deal_id=deal_id,
+        )
+
+    # ----------------------------------------------- integrations (AGENTS_18)
+
+    @app.get("/bff/integrations/webhooks")
+    async def integrations_list_webhooks(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _integrations().list_webhooks(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+        )
+
+    @app.post("/bff/integrations/webhooks", status_code=201)
+    async def integrations_create_webhook(
+        body: dict[str, Any],
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _integrations().create_webhook(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            body=body,
+        )
+
+    @app.put("/bff/integrations/webhooks/{webhook_id}")
+    async def integrations_update_webhook(
+        webhook_id: str,
+        body: dict[str, Any],
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _integrations().update_webhook(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            webhook_id=webhook_id,
+            body=body,
+        )
+
+    @app.delete("/bff/integrations/webhooks/{webhook_id}")
+    async def integrations_delete_webhook(
+        webhook_id: str,
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _integrations().delete_webhook(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            webhook_id=webhook_id,
+        )
+
+    @app.get("/bff/integrations/webhooks/{webhook_id}/deliveries")
+    async def integrations_webhook_deliveries(
+        webhook_id: str,
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _integrations().list_webhook_deliveries(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            webhook_id=webhook_id,
+        )
+
+    @app.post("/bff/integrations/webhooks/{webhook_id}/test")
+    async def integrations_test_webhook(
+        webhook_id: str,
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _integrations().test_webhook(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            webhook_id=webhook_id,
+        )
+
+    @app.get("/bff/integrations/data-rooms")
+    async def integrations_list_data_rooms(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _integrations().list_data_rooms(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+        )
+
+    @app.post("/bff/integrations/data-rooms", status_code=201)
+    async def integrations_create_data_room(
+        body: dict[str, Any],
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _integrations().create_data_room(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            body=body,
+        )
+
+    @app.get("/bff/integrations/data-rooms/{connection_id}")
+    async def integrations_get_data_room(
+        connection_id: str,
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _integrations().get_data_room(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            connection_id=connection_id,
+        )
+
+    @app.delete("/bff/integrations/data-rooms/{connection_id}")
+    async def integrations_delete_data_room(
+        connection_id: str,
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _integrations().delete_data_room(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            connection_id=connection_id,
+        )
+
+    @app.post("/bff/integrations/data-rooms/{connection_id}/sync")
+    async def integrations_sync_data_room(
+        connection_id: str,
+        principal: Annotated[Principal, Depends(_principal)],
+        folder: str | None = None,
+    ) -> dict[str, Any]:
+        return _integrations().sync_data_room(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            connection_id=connection_id,
+            folder=folder,
+        )
+
+    @app.get("/bff/integrations/data-rooms/{connection_id}/documents")
+    async def integrations_list_data_room_documents(
+        connection_id: str,
+        principal: Annotated[Principal, Depends(_principal)],
+        synced: bool | None = None,
+        folder: str | None = None,
+    ) -> dict[str, Any]:
+        return _integrations().list_data_room_documents(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            connection_id=connection_id,
+            synced=synced,
+            folder=folder,
+        )
+
+    @app.post("/bff/integrations/data-rooms/{connection_id}/documents/import")
+    async def integrations_import_data_room_documents(
+        connection_id: str,
+        body: dict[str, Any],
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _integrations().import_data_room_documents(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            connection_id=connection_id,
+            body=body,
+        )
+
+    @app.get("/bff/integrations/api-keys")
+    async def integrations_list_api_keys(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _integrations().list_api_keys(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+        )
+
+    @app.post("/bff/integrations/api-keys", status_code=201)
+    async def integrations_create_api_key(
+        body: dict[str, Any],
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _integrations().create_api_key(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            body=body,
+        )
+
+    @app.delete("/bff/integrations/api-keys/{api_key_id}")
+    async def integrations_delete_api_key(
+        api_key_id: str,
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _integrations().delete_api_key(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            api_key_id=api_key_id,
+        )
+
+    @app.get("/bff/integrations/api-keys/{api_key_id}/usage")
+    async def integrations_api_key_usage(
+        api_key_id: str,
+        principal: Annotated[Principal, Depends(_principal)],
+        from_ts: str | None = None,
+        to_ts: str | None = None,
+    ) -> dict[str, Any]:
+        return _integrations().get_api_key_usage(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            api_key_id=api_key_id,
+            from_ts=from_ts,
+            to_ts=to_ts,
+        )
+
+    # -------------------------------------------------- branding (AGENTS_19)
+
+    @app.get("/bff/branding")
+    async def branding_get(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _branding().get_branding(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+        )
+
+    @app.put("/bff/branding")
+    async def branding_update(
+        body: dict[str, Any],
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _branding().update_branding(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            body=body,
+        )
+
+    @app.post("/bff/branding/{asset_kind}")
+    async def branding_upload_logo(
+        asset_kind: str,
+        principal: Annotated[Principal, Depends(_principal)],
+        file: Annotated[UploadFile, File(description="The logo image")],
+    ) -> dict[str, Any]:
+        data = await file.read()
+        return _branding().upload_logo(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            asset_kind=asset_kind,
+            filename=file.filename or "logo",
+            content_type=file.content_type or "application/octet-stream",
+            data=data,
+        )
+
+    @app.delete("/bff/branding/{asset_kind}")
+    async def branding_delete_logo(
+        asset_kind: str,
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _branding().delete_logo(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            asset_kind=asset_kind,
+        )
+
+    @app.get("/bff/branding/domains")
+    async def branding_list_domains(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _branding().list_domains(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+        )
+
+    @app.post("/bff/branding/domains", status_code=201)
+    async def branding_create_domain(
+        body: dict[str, Any],
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _branding().create_domain(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            body=body,
+        )
+
+    @app.post("/bff/branding/domains/{domain_id}/verify")
+    async def branding_verify_domain(
+        domain_id: str,
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _branding().verify_domain(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            domain_id=domain_id,
+        )
+
+    @app.delete("/bff/branding/domains/{domain_id}")
+    async def branding_delete_domain(
+        domain_id: str,
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _branding().delete_domain(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            domain_id=domain_id,
+        )
+
+    @app.get("/bff/branding/domains/{domain_id}/tls-status")
+    async def branding_tls_status(
+        domain_id: str,
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _branding().tls_status(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            domain_id=domain_id,
+        )
+
+    @app.get("/bff/branding/email-templates")
+    async def branding_list_email_templates(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _branding().list_email_templates(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+        )
+
+    @app.get("/bff/branding/email-templates/{template_type}")
+    async def branding_get_email_template(
+        template_type: str,
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _branding().get_email_template(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            template_type=template_type,
+        )
+
+    @app.put("/bff/branding/email-templates/{template_type}")
+    async def branding_update_email_template(
+        template_type: str,
+        body: dict[str, Any],
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _branding().update_email_template(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            template_type=template_type,
+            body=body,
+        )
+
+    @app.delete("/bff/branding/email-templates/{template_type}")
+    async def branding_delete_email_template(
+        template_type: str,
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _branding().delete_email_template(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            template_type=template_type,
+        )
+
+    @app.post("/bff/branding/email-templates/{template_type}/preview")
+    async def branding_preview_email_template(
+        template_type: str,
+        body: dict[str, Any],
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _branding().preview_email_template(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            template_type=template_type,
+            body=body,
+        )
+
+    # --------------------------------------------------- notifications (§15)
+    # The BFF proxies the notification inbox + preferences through
+    # /bff/notifications/*, resolving the principal from the bearer token and
+    # forwarding it as X-User-Id / X-User-Role / X-User-Org (the same scoping
+    # seam the admin/billing/teams/branding services use). The notifications
+    # service is never exposed to the browser.
+
+    @app.get("/bff/notifications")
+    async def notifications_list(
+        principal: Annotated[Principal, Depends(_principal)],
+        page: Annotated[int, Query(ge=1)] = 1,
+        limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    ) -> dict[str, Any]:
+        return _notifications().list_notifications(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            page=page,
+            limit=limit,
+        )
+
+    @app.get("/bff/notifications/unread-count")
+    async def notifications_unread_count(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _notifications().unread_count(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+        )
+
+    @app.post("/bff/notifications/read-all")
+    async def notifications_read_all(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _notifications().mark_all_read(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+        )
+
+    @app.post("/bff/notifications/{notification_id}/read")
+    async def notifications_mark_read(
+        notification_id: str,
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _notifications().mark_read(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            notification_id=notification_id,
+        )
+
+    @app.get("/bff/notifications/preferences")
+    async def notifications_get_preferences(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _notifications().get_preferences(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+        )
+
+    @app.put("/bff/notifications/preferences")
+    async def notifications_update_preferences(
+        body: dict[str, Any],
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _notifications().update_preferences(
+            principal_id=principal.user_id,
+            role=_admin_role(principal),
+            org_id=_org_id_for(principal),
+            body=body,
+        )
+
+    # Map upstream (httpx) errors to their status code so an upstream 403
+    @app.exception_handler(httpx.HTTPStatusError)
+    async def _upstream_error_handler(_: Request, exc: httpx.HTTPStatusError) -> JSONResponse:
+        status = exc.response.status_code
+        # Don't leak upstream bodies for 5xx; 4xx detail is useful to the SPA.
+        detail = exc.response.text if status < 500 else "upstream error"
+        return JSONResponse(status_code=status, content={"detail": detail})
 
     # ------------------------------------------------------------- portal spa
 

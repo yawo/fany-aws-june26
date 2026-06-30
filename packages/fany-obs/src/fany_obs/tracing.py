@@ -20,7 +20,7 @@ def get_tracer(service_name: str | None = None) -> Any:
         return _tracer
     try:
         settings = get_settings()
-    except Exception:  # noqa: BLE001 - dev/tests may run without full env
+    except Exception:
         settings = None
 
     endpoint = settings.otel_exporter_otlp_endpoint if settings else None

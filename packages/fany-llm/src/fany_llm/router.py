@@ -7,11 +7,27 @@ services use to run a chat completion against the right model per category.
 
 from __future__ import annotations
 
+import asyncio
+import logging
+import os
+import random
+import time
 from collections.abc import Iterable
 from typing import Any
 
 from fany_config import LLM_CATEGORIES, get_settings
-from openai import OpenAI
+from openai import (
+    APIConnectionError,
+    APIStatusError,
+    APITimeoutError,
+    InternalServerError,
+    OpenAI,
+    RateLimitError,
+)
+
+from fany_llm.cost import record_call
+
+log = logging.getLogger("fany_llm.router")
 
 #: Re-exported so callers can avoid importing fany_config for the tuple.
 CATEGORIES: tuple[str, ...] = LLM_CATEGORIES
@@ -36,6 +52,154 @@ def get_client(category: str) -> OpenAI:
     return _client_cache[category]
 
 
+#: Circuit breaker config (override via env vars)
+LLM_CIRCUIT_BREAKER_FAILURE_THRESHOLD = int(
+    os.environ.get("LLM_CIRCUIT_BREAKER_FAILURE_THRESHOLD", "5")
+)
+LLM_CIRCUIT_BREAKER_RESET_TIMEOUT_SECONDS = int(
+    os.environ.get("LLM_CIRCUIT_BREAKER_RESET_TIMEOUT_SECONDS", "60")
+)
+
+
+class CircuitBreaker:
+    """Thread-safe circuit breaker for a single LLM category.
+
+    States:
+        - CLOSED: Normal operation, requests flow through.
+        - OPEN: Fail-fast mode, consecutive failures exceeded threshold.
+        - HALF-OPEN: After reset timeout, allowing one probe request.
+
+    Thread-safety: Uses asyncio.Lock for async context protection.
+    """
+
+    def __init__(
+        self,
+        failure_threshold: int = LLM_CIRCUIT_BREAKER_FAILURE_THRESHOLD,
+        reset_timeout_seconds: int = LLM_CIRCUIT_BREAKER_RESET_TIMEOUT_SECONDS,
+    ):
+        self._failure_threshold = failure_threshold
+        self._reset_timeout_seconds = reset_timeout_seconds
+        self._consecutive_failures = 0
+        self._last_failure_time: float | None = None
+        self._lock = asyncio.Lock()
+
+    @property
+    def is_open(self) -> bool:
+        """Check if the breaker is currently open (fail-fast mode)."""
+        if self._consecutive_failures < self._failure_threshold:
+            return False
+        if self._last_failure_time is None:
+            return False
+        elapsed = time.monotonic() - self._last_failure_time
+        if elapsed >= self._reset_timeout_seconds:
+            return False
+        return True
+
+    def record_success(self) -> None:
+        """Reset the breaker after a successful call."""
+        self._consecutive_failures = 0
+        self._last_failure_time = None
+
+    def record_failure(self) -> None:
+        """Increment failure count; trip the breaker if threshold exceeded."""
+        self._consecutive_failures += 1
+        self._last_failure_time = time.monotonic()
+
+    async def acquire(self) -> bool:
+        """Attempt to acquire the breaker. Returns False if open (fail-fast)."""
+        async with self._lock:
+            if not self.is_open:
+                return True
+            elapsed = time.monotonic() - (self._last_failure_time or 0)
+            if elapsed >= self._reset_timeout_seconds:
+                return True
+            return False
+
+
+_breakers: dict[str, CircuitBreaker] = {cat: CircuitBreaker() for cat in LLM_CATEGORIES}
+
+
+def get_circuit_breaker(category: str) -> CircuitBreaker:
+    """Get the circuit breaker for a category."""
+    return _breakers[category]
+
+
+class CircuitBreakerOpenError(Exception):
+    """Raised when a call is rejected due to an open circuit breaker."""
+
+    def __init__(self, category: str, reset_in_seconds: float):
+        self.category = category
+        self.reset_in_seconds = reset_in_seconds
+        super().__init__(
+            f"Circuit breaker open for {category}; retry in {reset_in_seconds:.1f}s"
+        )
+
+
+#: FULL_REVIEW_1 D4: retry on transient LLM failures (429 + 5xx + connection
+#: errors) so a single Deepseek/GLM 429 no longer kills a specialist run.
+#: The resumable harness saves the *run*; this keeps a single call alive.
+LLM_RETRY_MAX_ATTEMPTS = int(os.environ.get("LLM_RETRY_MAX_ATTEMPTS", "3"))
+#: Base backoff (seconds) for the exponential retry (jitter added per attempt).
+LLM_RETRY_BASE_BACKOFF = float(os.environ.get("LLM_RETRY_BASE_BACKOFF", "0.5"))
+#: Max backoff (seconds) for a single retry sleep (caps the exponential growth).
+LLM_RETRY_MAX_BACKOFF = float(os.environ.get("LLM_RETRY_MAX_BACKOFF", "8.0"))
+
+
+def _is_retryable(exc: BaseException) -> bool:
+    """Return True for transient failures worth retrying (D4).
+
+    - ``RateLimitError`` (HTTP 429): retry after backoff.
+    - ``InternalServerError`` + any other 5xx ``APIStatusError``: retry.
+    - ``APIConnectionError`` / ``APITimeoutError``: retry (network blip).
+    Non-retryable (4xx auth/validation/permission) re-raise immediately so the
+    caller sees the real failure instead of masking it with retries.
+    """
+    if isinstance(exc, RateLimitError):
+        return True
+    if isinstance(exc, InternalServerError):
+        return True
+    if isinstance(exc, APIStatusError):
+        # 5xx are retryable; 4xx are not (auth, validation, permission).
+        return 500 <= exc.status_code < 600
+    if isinstance(exc, APIConnectionError | APITimeoutError):
+        return True
+    return False
+
+
+def _retry_after(exc: BaseException) -> float | None:
+    """Honour a ``Retry-After`` header on a 429/503 if present (seconds).
+
+    The OpenAI SDK does not surface ``retry_after`` as an attribute; the header
+    lives on ``exc.response.headers``. Read it defensively so any error shape
+    (real SDK, test doubles) is handled.
+    """
+    response = getattr(exc, "response", None)
+    headers = getattr(response, "headers", None)
+    if headers is None:
+        return None
+    try:
+        value = headers.get("retry-after") or headers.get("Retry-After")
+    except Exception:
+        return None
+    if value is None:
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _backoff_seconds(attempt: int, exc: BaseException) -> float:
+    """Exponential backoff with jitter, capped + honouring Retry-After (D4)."""
+    honoured = _retry_after(exc)
+    if honoured is not None:
+        return float(min(honoured, LLM_RETRY_MAX_BACKOFF))
+    # attempt is 0-indexed for the *first* retry; 2^attempt * base.
+    raw = LLM_RETRY_BASE_BACKOFF * (2**attempt)
+    jitter = random.uniform(0, raw / 2)
+    return float(min(raw + jitter, LLM_RETRY_MAX_BACKOFF))
+
+
 def chat_complete(
     category: str,
     messages: list[dict[str, str]],
@@ -54,9 +218,26 @@ def chat_complete(
       - target ``LLM_<CATEGORY>_OPENAI_BASE_URL`` via the configured client
       - send ``Authorization: Bearer <LLM_<CATEGORY>_OPENAI_API_KEY>``
       - use ``LLM_<CATEGORY>_OPENAI_MODEL`` as the model name
+      - retry transient failures (429 + 5xx + connection/timeout) with
+        exponential backoff + jitter, honouring ``Retry-After``
+        (FULL_REVIEW_1 D4); non-retryable errors propagate immediately.
+      - fail fast when the circuit breaker for the category is open
+        (LLM_CIRCUIT_BREAKER_FAILURE_THRESHOLD consecutive failures).
     """
     if category not in LLM_CATEGORIES:
         raise ValueError(f"Unknown LLM category {category!r}; expected one of {LLM_CATEGORIES}")
+    breaker = get_circuit_breaker(category)
+
+    if breaker.is_open:
+        elapsed = time.monotonic() - (breaker._last_failure_time or 0)
+        reset_in = LLM_CIRCUIT_BREAKER_RESET_TIMEOUT_SECONDS - elapsed
+        log.warning(
+            "Circuit breaker open for %s (failures: %d); failing fast",
+            category,
+            breaker._consecutive_failures,
+        )
+        raise CircuitBreakerOpenError(category, max(0.0, reset_in))
+
     active_client = client if client is not None else get_client(category)
     settings = get_settings()
     cfg = settings.llm_category(category)
@@ -71,15 +252,70 @@ def chat_complete(
     if extra:
         kwargs.update(extra)
 
-    response = active_client.chat.completions.create(**kwargs)
-    # Guard against empty/None choices for type-safety.
-    choices: Iterable[Any] = response.choices
-    first = next(iter(choices), None)
-    if first is None or first.message is None or first.message.content is None:
-        return ""
-    return str(first.message.content)
+    last_exc: BaseException | None = None
+    for attempt in range(max(1, LLM_RETRY_MAX_ATTEMPTS)):
+        started = time.perf_counter()
+        try:
+            response = active_client.chat.completions.create(**kwargs)
+        except Exception as exc:
+            last_exc = exc
+            if not _is_retryable(exc) or attempt + 1 >= LLM_RETRY_MAX_ATTEMPTS:
+                breaker.record_failure()
+                log.warning(
+                    "Circuit breaker failure recorded for %s (consecutive: %d/%d)",
+                    category,
+                    breaker._consecutive_failures,
+                    LLM_CIRCUIT_BREAKER_FAILURE_THRESHOLD,
+                )
+                raise
+            sleep_for = _backoff_seconds(attempt, exc)
+            log.warning(
+                "LLM %s call failed (attempt %d/%d: %s); retrying in %.2fs",
+                category,
+                attempt + 1,
+                LLM_RETRY_MAX_ATTEMPTS,
+                exc,
+                sleep_for,
+            )
+            time.sleep(sleep_for)
+            continue
+        breaker.record_success()
+        latency_ms = int((time.perf_counter() - started) * 1000)
+        usage = getattr(response, "usage", None)
+        record_call(
+            category,
+            input_tokens=_usage_tokens(usage, "prompt_tokens"),
+            output_tokens=_usage_tokens(usage, "completion_tokens"),
+            latency_ms=latency_ms,
+            model=cfg.model,
+        )
+        choices: Iterable[Any] = response.choices
+        first = next(iter(choices), None)
+        if first is None or first.message is None or first.message.content is None:
+            return ""
+        return str(first.message.content)
+    if last_exc is not None:
+        breaker.record_failure()
+        raise last_exc
+    return ""
+
+
+def _usage_tokens(usage: Any, attr: str) -> int:
+    """Best-effort int extraction from an OpenAI-shaped ``usage`` object."""
+    if usage is None:
+        return 0
+    try:
+        return int(getattr(usage, attr, 0) or 0)
+    except (TypeError, ValueError):
+        return 0
 
 
 def reset_client_cache() -> None:
     """Clear the cached clients. Used by tests that swap settings."""
     _client_cache.clear()
+
+
+def reset_circuit_breakers() -> None:
+    """Reset all circuit breakers. Used by tests."""
+    for breaker in _breakers.values():
+        breaker.record_success()

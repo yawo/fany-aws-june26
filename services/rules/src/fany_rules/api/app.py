@@ -8,6 +8,7 @@ Exposes:
     GET  /rules                  List rules (optionally filtered by status).
     POST /rules/run?deal_id=...  Evaluate active release against a graph slice.
     POST /rules/feedback         Practitioner feedback (AGENTS_08 -> AGENTS_04).
+    POST /rules/feedback/poll   Drain the feedback stream (operability).
     POST /rules/export-training?deal_id=...  Future SFT export (gated).
 """
 
@@ -110,13 +111,18 @@ def _release_to_response(store: RuleStore, release: Release) -> ReleaseResponse:
     )
 
 
-def create_app(runner: RulesRunner | None = None) -> FastAPI:
+def create_app(
+    runner: RulesRunner | None = None,
+    *,
+    feedback_consumer: Any | None = None,
+) -> FastAPI:
     from fany_obs import build_health_app
 
     base = build_health_app("rules", ready_fn=lambda: True)
     app = base
     app.state.runner = runner
     app.state.seeded = False
+    app.state.feedback_consumer = None
 
     def _runner() -> RulesRunner:
         if app.state.runner is not None:
@@ -125,6 +131,52 @@ def create_app(runner: RulesRunner | None = None) -> FastAPI:
         r = RulesRunner(store=store)
         app.state.runner = r
         return r
+
+    # FULL_REVIEW_1 E3: drain the ``fany:feedback`` Redis stream for the
+    # lifetime of the app so AGENTS_08's feedback.received events stage pending
+    # rule versions without a direct HTTP call (EXEC.md Wave 4). The consumer
+    # is a no-op when Redis is not configured (hermetic tests / dev); the
+    # lifespan loop still runs but each poll returns 0 immediately.
+    def _build_feedback_consumer() -> Any:
+        from fany_config import get_settings
+
+        from fany_rules.consumer import build_feedback_consumer
+
+        settings = get_settings()
+        return build_feedback_consumer(_runner(), redis_url=settings.redis_url)
+
+    if feedback_consumer is not None:
+        consumer: Any = feedback_consumer
+    elif runner is not None:
+        # Tests inject a runner (in-memory store) -> no-op consumer so the
+        # lifespan loop never touches Redis.
+        from fany_rules.consumer import NullFeedbackConsumer
+
+        consumer = NullFeedbackConsumer()
+    else:
+        # Production: build the real consumer lazily on first poll (deferred so
+        # a missing Redis at boot does not crash the service).
+        _deferred: dict[str, Any] = {}
+
+        class _DeferredConsumer:
+            def poll_once(self) -> int:
+                if "consumer" not in _deferred:
+                    _deferred["consumer"] = _build_feedback_consumer()
+                return int(_deferred["consumer"].poll_once())
+
+        consumer = _DeferredConsumer()
+    app.state.feedback_consumer = consumer
+
+    from fany_rules.loop import build_lifespan
+
+    lifespan = build_lifespan(feedback_consumer=consumer)
+    # Rebuild the base app with the lifespan attached (FastAPI lifespan must
+    # be set at construction; the no-op ready_fn is preserved).
+    base = build_health_app("rules", ready_fn=lambda: True, lifespan=lifespan)
+    app = base
+    app.state.runner = runner
+    app.state.seeded = False
+    app.state.feedback_consumer = consumer
 
     def _ensure_seeded() -> None:
         if getattr(app.state, "seeded", False):
@@ -212,6 +264,40 @@ def create_app(runner: RulesRunner | None = None) -> FastAPI:
     async def list_feedback(rule_id: str | None = None) -> list[FeedbackRecord]:
         runner = _runner()
         return runner.store.list_feedback(rule_id=rule_id)
+
+    @app.post("/rules/feedback/poll")
+    async def poll_feedback() -> dict[str, Any]:
+        """Drain one batch from the ``fany:feedback`` Redis stream into the store.
+
+        Returns the number of feedback rows staged (rejected/modified decisions
+        that produced a new pending rule version). No-op when Redis is not
+        configured (hermetic). Mirrors ``POST /audit/bus/poll`` for
+        operability: an operator can force a drain without waiting for the
+        lifespan background loop.
+        """
+        consumer = app.state.feedback_consumer
+        if consumer is None:
+            return {"staged": 0}
+        staged = consumer.poll_once()
+        return {"staged": staged}
+
+    @app.post("/rules/sec/ingest")
+    async def ingest_sec_corpus_endpoint() -> dict[str, Any]:
+        """Ingest the on-disk SEC comment-letter corpus as draft rule candidates (E2).
+
+        Mirrors the arq ``ingest_sec_batch`` task so an operator can force an
+        ingestion run without waiting for the daily cron. Idempotent (re-running
+        upserts the same drafts). Returns a summary ``{letters, candidates,
+        stored, errors}``.
+        """
+        from fany_rules.sec_ingest import ingest_sec_corpus
+
+        _ensure_seeded()
+        runner = _runner()
+        # Ingest into the app's rule store (the same store the release +
+        # feedback endpoints use) so the staged drafts are queryable via
+        # GET /rules?status=draft immediately, not a separate process-local store.
+        return ingest_sec_corpus(store=runner.store)
 
     @app.post("/rules/export-training")
     async def export_training(

@@ -1,0 +1,23 @@
+id: cfi.revenue.principal_vs_agent
+version: "1.0.0"
+name: Principal vs agent gross/net judgement
+ifrs_ref: IFRS 15
+cfi_ref: CFI-REV-3.2
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [Revenue]
+    - op: line_item.reported_label_contains
+      needle: commission
+    - op: ratio_gt
+      numerator: { op: line_item.value }
+      denominator: { op: relative.value, canonical: GrossTransactionValue }
+      threshold: 0.1
+action:
+  type: flag
+  category: revenue_recognition
+  materiality: high
+  confidence_weight: 0.8
+  recommended_verification: "Assess control of goods/services; gross vs net presentation appropriate (IFRS 15)."
+source: cfi-base

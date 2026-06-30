@@ -97,10 +97,31 @@ def refresh_datasets(
 # --------------------------------------------------------------------------- arq
 
 
+class _RedisAuditBus:
+    """Publishes audit events to the fany:audit Redis stream."""
+
+    def __init__(self, redis_url: str) -> None:
+        import redis
+
+        self._r = redis.from_url(redis_url)
+
+    def publish(self, event: dict[str, Any]) -> None:
+        import json
+
+        self._r.xadd("fany:audit", {"payload": json.dumps(event)})
+
+
 async def arq_refresh(ctx: dict[str, Any]) -> dict[str, Any]:
     """arq entrypoint for the scheduled Damodaran refresh job."""
-    refresh_audit = os.environ.get("ARQ_SCHEDULER_ENABLED", "true").lower() in {"1", "true"}
-    bus: AuditBus = NullAuditBus() if not refresh_audit else NullAuditBus()
+    redis_url = os.environ.get("REDIS_URL", "")
+    bus: AuditBus
+    if redis_url:
+        try:
+            bus = _RedisAuditBus(redis_url)
+        except Exception:
+            bus = NullAuditBus()
+    else:
+        bus = NullAuditBus()
     return refresh_datasets(audit_bus=bus)
 
 

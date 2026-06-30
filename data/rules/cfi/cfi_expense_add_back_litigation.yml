@@ -1,0 +1,20 @@
+id: cfi.expense.add_back.litigation
+version: "1.0.0"
+name: Litigation settlement add-back
+ifrs_ref: IAS 37
+cfi_ref: CFI-EBITDA-1.14
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [LegalExpense, SettlementExpense]
+    - op: line_item.reported_label_contains
+      needle: litigation
+action:
+  type: adjustment
+  target_line_item: self
+  delta: { op: negate, value: { op: line_item.value } }
+  impact_estimate: { op: abs, value: { op: line_item.value } }
+  confidence_weight: 0.85
+  rationale: "Litigation settlements are typically non-recurring; add back to normalised EBITDA (IAS 37)."
+source: cfi-base

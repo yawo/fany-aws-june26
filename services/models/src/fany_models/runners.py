@@ -45,7 +45,7 @@ class HttpAdjustedFinancialsLoader:
     def load(self, deal_id: str) -> AdjustedFinancials:
         url = f"{self._base_url}/agents/runs?deal_id={deal_id}"
         try:
-            with urllib.request.urlopen(url, timeout=self._timeout) as resp:  # noqa: S310
+            with urllib.request.urlopen(url, timeout=self._timeout) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
         except (urllib.error.URLError, OSError, ValueError) as exc:
             raise ValueError(f"could not load adjusted financials for {deal_id}: {exc}") from exc

@@ -1,4 +1,4 @@
-var _a, _b, _c;
+var _a, _b, _c, _d;
 /// <reference types="vitest" />
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
@@ -15,12 +15,18 @@ export default defineConfig({
                 target: (_a = process.env.BFF_URL) !== null && _a !== void 0 ? _a : "http://localhost:8089",
                 changeOrigin: true,
             },
+            "/auth": {
+                // AGENTS_16: MFA/SSO flows hit the auth service directly (the IdP).
+                // Production routes these through /bff/auth/*; the contract is stable.
+                target: (_b = process.env.AUTH_URL) !== null && _b !== void 0 ? _b : "http://localhost:8093",
+                changeOrigin: true,
+            },
             "/healthz": {
-                target: (_b = process.env.BFF_URL) !== null && _b !== void 0 ? _b : "http://localhost:8089",
+                target: (_c = process.env.BFF_URL) !== null && _c !== void 0 ? _c : "http://localhost:8089",
                 changeOrigin: true,
             },
             "/readyz": {
-                target: (_c = process.env.BFF_URL) !== null && _c !== void 0 ? _c : "http://localhost:8089",
+                target: (_d = process.env.BFF_URL) !== null && _d !== void 0 ? _d : "http://localhost:8089",
                 changeOrigin: true,
             },
         },

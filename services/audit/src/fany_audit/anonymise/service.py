@@ -138,7 +138,7 @@ class AnonymiseService:
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=self._timeout) as resp:  # noqa: S310
+            with urllib.request.urlopen(req, timeout=self._timeout) as resp:
                 body = resp.read().decode("utf-8")
         except (urllib.error.URLError, OSError, ValueError) as exc:
             log.warning("presidio HTTP call failed: %s", exc)

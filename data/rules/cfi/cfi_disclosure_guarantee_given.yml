@@ -1,0 +1,20 @@
+id: cfi.disclosure_guarantee_given
+version: "1.0.0"
+name: Guaranteed financial liability
+ifrs_ref: IFRS 9
+cfi_ref: CFI-DISC-1.10
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [GuaranteePayable, FinancialGuaranteeIssued]
+    - op: gt
+      left: { op: line_item.value }
+      right: 0
+action:
+  type: flag
+  category: contingent_liability
+  materiality: medium
+  confidence_weight: 0.85
+  recommended_verification: "Assess credit risk of underlying obligation; consider if guarantee is financial guarantee contract (IFRS 9)."
+source: cfi-base

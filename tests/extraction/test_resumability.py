@@ -42,7 +42,7 @@ def test_rerun_does_not_duplicate_nodes(
     first = pipeline.run(DEAL_ID)
     assert first.status == "completed"
     nodes_after_first = registry.count()
-    edges_after_first = len(registry.store._edges)  # noqa: SLF001 - in-memory store
+    edges_after_first = len(registry.store._edges)
 
     # Simulate a resume: re-run the same fixture (a killed run restart picks
     # up the same documents and re-invokes the linker).
@@ -51,7 +51,7 @@ def test_rerun_does_not_duplicate_nodes(
     # No duplicate nodes: deterministic ULIDs make writes idempotent.
     assert registry.count() == nodes_after_first
     # No duplicate edges: write_edge MERGEs on (from, to, type).
-    assert len(registry.store._edges) == edges_after_first  # noqa: SLF001
+    assert len(registry.store._edges) == edges_after_first
 
 
 def test_idempotent_on_provenance_key(registry, ifrs) -> None:

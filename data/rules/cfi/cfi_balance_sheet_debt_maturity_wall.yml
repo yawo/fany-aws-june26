@@ -1,0 +1,21 @@
+id: cfi.balance_sheet.debt_maturity_wall
+version: "1.0.0"
+name: Concentrated debt maturity
+ifrs_ref: IFRS 7
+cfi_ref: CFI-BS-5.1
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [CurrentPortionOfLongTermDebt, ShortTermBorrowings]
+    - op: ratio_gt
+      numerator: { op: line_item.value }
+      denominator: { op: relative.value, canonical: TotalDebt }
+      threshold: 0.4
+action:
+  type: flag
+  category: liquidity_risk
+  materiality: high
+  confidence_weight: 0.8
+  recommended_verification: "Review debt maturity profile; assess refinancing risk and covenant headroom (IFRS 7)."
+source: cfi-base

@@ -1,0 +1,21 @@
+[project]
+name = "fany-teams"
+version = "0.1.0"
+description = "Fany teams service (AGENTS_17). Team management with sub-organizations, team leads, granular permissions, and deal assignment. Hermetic by default: in-memory teams store when no live postgres is configured (mirrors AGENTS_08/13/14/15/16)."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.30,<1",
+    "pydantic[email]>=2.9,<3",
+    "httpx>=0.27,<1",
+    "fany-config",
+    "fany-obs",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fany_teams"]
+force-include = {"src/fany_teams/py.typed" = "src/fany_teams/py.typed"}

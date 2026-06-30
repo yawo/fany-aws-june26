@@ -104,14 +104,139 @@ class RunStore:
         return self.update(run_id, status=status, finished_at=_now())
 
 
+class PostgresRunStore(RunStore):
+    """Production run store backed by postgres (FULL_REVIEW_1 G1).
+
+    Mirrors :class:`fany_rules.store.PostgresRuleStore` /
+    :class:`fany_audit.store.PostgresAuditStore`: the in-memory ``RunStore``
+    contract is unchanged, but every create/update/finish persists to the
+    ``agent_runs`` table (schema in ``infra/init/agents_schema.sql``) so a
+    container restart does not lose the run list + adjusted_financials
+    payload. Constructed lazily from the DSN so the service boots without a
+    live postgres (the API falls back to the in-memory store in dev).
+
+    The ``payload`` column holds the full ``RunState.to_dict()`` JSON so the
+    HTTP contract is the row (GET /agents/runs/{id} returns the persisted
+    payload; GET /agents/runs lists the denormalised status index).
+    """
+
+    def __init__(self, dsn: str) -> None:  # pragma: no cover - integration only
+        super().__init__()
+        self._dsn = dsn
+        self._conn: Any = None
+
+    def _connect(self) -> Any:  # pragma: no cover - integration only
+        if self._conn is not None:
+            return self._conn
+        import psycopg2
+
+        self._conn = psycopg2.connect(self._dsn)
+        return self._conn
+
+    def _persist(self, state: RunState) -> None:  # pragma: no cover - integration only
+        import json
+
+        conn = self._connect()
+        payload = json.dumps(state.to_dict(), sort_keys=True, default=str)
+        with conn.cursor() as cur:
+            cur.execute(
+                """INSERT INTO agent_runs (run_id, deal_id, status, started_at,
+                                           finished_at, confidence, payload)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s)
+                   ON CONFLICT (run_id) DO UPDATE SET
+                       status = EXCLUDED.status,
+                       finished_at = EXCLUDED.finished_at,
+                       confidence = EXCLUDED.confidence,
+                       payload = EXCLUDED.payload""",
+                (
+                    state.run_id,
+                    state.deal_id,
+                    state.status,
+                    state.started_at,
+                    state.finished_at,
+                    state.confidence,
+                    payload,
+                ),
+            )
+            conn.commit()
+
+    def create(self, run_id: str, deal_id: str) -> RunState:  # pragma: no cover
+        state = super().create(run_id, deal_id)
+        self._persist(state)
+        return state
+
+    def get(self, run_id: str) -> RunState | None:  # pragma: no cover - integration only
+        in_memory = super().get(run_id)
+        if in_memory is not None:
+            return in_memory
+        # Fall back to the persisted row (a restart re-hydrates the envelope).
+        import json
+
+        conn = self._connect()
+        with conn.cursor() as cur:
+            cur.execute("SELECT payload FROM agent_runs WHERE run_id = %s", (run_id,))
+            row = cur.fetchone()
+        if row is None:
+            return None
+        payload = json.loads(row[0]) if isinstance(row[0], str) else row[0]
+        return _run_state_from_payload(payload)
+
+    def all_runs(self) -> list[RunState]:  # pragma: no cover - integration only
+        import json
+
+        conn = self._connect()
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT payload FROM agent_runs ORDER BY started_at DESC LIMIT 500"
+            )
+            rows = cur.fetchall()
+        return [_run_state_from_payload(json.loads(r[0]) if isinstance(r[0], str) else r[0]) for r in rows]
+
+    def update(self, run_id: str, **fields: Any) -> RunState | None:  # pragma: no cover
+        state = super().update(run_id, **fields)
+        if state is not None:
+            self._persist(state)
+        return state
+
+
+def _run_state_from_payload(payload: dict[str, Any]) -> RunState:
+    """Re-hydrate a ``RunState`` from a persisted ``to_dict()`` payload."""
+    state = RunState(
+        run_id=payload["run_id"],
+        deal_id=payload["deal_id"],
+        status=payload.get("status", "planning"),
+        started_at=payload.get("started_at", _now()),
+        finished_at=payload.get("finished_at"),
+        adjusted_financials=payload.get("adjusted_financials"),
+        confidence=payload.get("confidence"),
+    )
+    for t in payload.get("transitions", []):
+        state.transitions.append(dict(t))
+    for d in payload.get("dispatched", []):
+        state.dispatched.append(d)
+    for f in payload.get("failed_agents", []):
+        state.failed_agents.append(f)
+    return state
+
+
 _default_store: RunStore | None = None
 
 
-def get_run_store() -> RunStore:
+def get_run_store(dsn: str | None = None) -> RunStore:
+    """Return the process-wide run store.
+
+    FULL_REVIEW_1 G1: when ``dsn`` is set (production, ``AGENTS_DATABASE_URL``
+    or the shared ``POSTGRES_DSN``), return a :class:`PostgresRunStore` so runs
+    survive restarts. Otherwise return the in-memory store (hermetic tests +
+    dev). The first call wins; subsequent calls return the cached store.
+    """
     global _default_store
     if _default_store is None:
-        _default_store = RunStore()
+        if dsn:
+            _default_store = PostgresRunStore(dsn)
+        else:
+            _default_store = RunStore()
     return _default_store
 
 
-__all__ = ["RunState", "RunStore", "get_run_store"]
+__all__ = ["PostgresRunStore", "RunState", "RunStore", "get_run_store"]

@@ -1,0 +1,19 @@
+id: cfi.balance_sheet.ifrs16_rou_depreciation
+version: "1.0.0"
+name: IFRS 16 right-of-use asset depreciation flag
+ifrs_ref: IFRS 16
+cfi_ref: CFI-BS-4.7
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [RightOfUseAssets, DepreciationOfRightOfUseAssets]
+    - op: line_item.reported_label_contains
+      needle: right
+action:
+  type: flag
+  category: ifrs16_lease_capitalisation
+  materiality: medium
+  confidence_weight: 0.75
+  recommended_verification: "Confirm ROU assets + lease liabilities are reconciled; check the lease term + incremental borrowing rate applied (IFRS 16)."
+source: cfi-base

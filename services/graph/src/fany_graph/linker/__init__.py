@@ -16,6 +16,7 @@ from fany_graph.linker.embeddings import (
     build_embedder,
     cosine_similarity,
 )
+from fany_graph.linker.enrichment import enrich_line_items
 from fany_graph.linker.graph import LinkerGraph
 from fany_graph.linker.judgment import keyword_verdict, llm_verdict
 from fany_graph.linker.state import (
@@ -34,6 +35,7 @@ __all__ = [
     "CohereEmbedder",
     "Embedder",
     "LinkerGraph",
+    "enrich_line_items",
     "LinkerState",
     "LocalHashEmbedder",
     "Relation",

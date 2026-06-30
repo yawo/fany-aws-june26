@@ -81,6 +81,10 @@ def _free_cash_flow_base(af: AdjustedFinancials) -> dict[str, float]:
     if capex == 0.0:
         capex = 0.06 * revenue if revenue else 0.0
     tax_rate = 0.25  # EU mid-market blended rate; assumption records it.
+    # Net debt = total debt - cash. Derived from balance sheet line items.
+    total_debt = _line_value(af, {"BorrowingsTotal", "LongTermDebt", "ShortTermBorrowings"})
+    cash = _line_value(af, {"CashAndCashEquivalents", "Cash"})
+    net_debt = total_debt - cash
     return {
         "revenue": revenue,
         "ebitda": ebitda,
@@ -89,6 +93,7 @@ def _free_cash_flow_base(af: AdjustedFinancials) -> dict[str, float]:
         "capex": capex,
         "tax_rate": tax_rate,
         "delta_wc": 0.02 * revenue if revenue else 0.0,
+        "net_debt": net_debt,
     }
 
 
@@ -118,8 +123,6 @@ def _project(
         delta_wc = rev * wc_margin
         fcff = nopat + da - capex - delta_wc
         years.append(FCFFYear(y, rev, ebitda, ebit, nopat, capex, delta_wc, fcff))
-    # Stash terminal_growth on the last year for the TV calc (not a real field).
-    years[-1].fcff = years[-1].fcff  # noqa: keep for clarity
     return years
 
 
@@ -365,9 +368,7 @@ class DCFModel:
         )
 
     def _net_debt(self, base: dict[str, float]) -> float:
-        # Debt not in adjusted financials scope by default; models apply net debt
-        # only when debt_weight>0 (an LBO entry). For a vanilla DCF, net debt=0.
-        return 0.0
+        return base.get("net_debt", 0.0)
 
     def _sensitivity(self, base: dict[str, float], comp: WaccComponents) -> list[dict[str, Any]]:
         """±10% grid on growth + discount (PRD sensitivity sanity test)."""
@@ -389,7 +390,7 @@ class DCFModel:
                         "growth": growth,
                         "wacc": wacc,
                         "enterprise_value": ev,
-                        "equity_value": ev,
+                        "equity_value": ev - base.get("net_debt", 0.0),
                     }
                 )
         return rows

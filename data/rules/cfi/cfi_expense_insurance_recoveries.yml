@@ -1,0 +1,19 @@
+id: cfi.expense.insurance_recoveries
+version: "1.0.0"
+name: Insurance recovery offset
+ifrs_ref: IAS 37
+cfi_ref: CFI-EXP-1.3
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [InsuranceRecoveryIncome, OtherIncome]
+    - op: line_item.reported_label_contains
+      needle: insurance
+action:
+  type: flag
+  category: non_operating_income
+  materiality: medium
+  confidence_weight: 0.8
+  recommended_verification: "Verify if insurance recovery is one-time; assess offset against incurred loss (IAS 37)."
+source: cfi-base

@@ -1,0 +1,21 @@
+id: cfi.balance_sheet.deferred_income
+version: "1.0.0"
+name: High deferred income balance
+ifrs_ref: IFRS 15
+cfi_ref: CFI-BS-2.1
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [DeferredRevenue, ContractLiability]
+    - op: ratio_gt
+      numerator: { op: line_item.value }
+      denominator: { op: relative.value, canonical: Revenue }
+      threshold: 0.2
+action:
+  type: flag
+  category: revenue_quality
+  materiality: medium
+  confidence_weight: 0.7
+  recommended_verification: "Review performance obligation timing; ensure revenue recognition criteria are met (IFRS 15)."
+source: cfi-base

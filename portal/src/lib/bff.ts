@@ -383,3 +383,1486 @@ export function traceProvenance(
   const suffix = qs.toString() ? `?${qs.toString()}` : "";
   return request(`/bff/audit/trace/${encodeURIComponent(entityUlid)}${suffix}`);
 }
+
+// ---- Dashboard (AGENTS_12) ------------------------------------------------
+
+export interface DashboardSummary {
+  principal_id: string;
+  deals_total: number;
+  active: number;
+  completed: number;
+  credits_used: number;
+  credits_remaining: number;
+  license_tier: string;
+  generated_at: string;
+  degraded: string[];
+}
+
+export interface PipelineCard {
+  deal_id: string;
+  client_id: string;
+  company: string;
+  last_activity: string | null;
+  ebitda_delta_pct: number | null;
+  latest_run_id: string | null;
+  latest_signal: string | null;
+}
+
+export interface PipelineColumn {
+  status: string;
+  deals: PipelineCard[];
+}
+
+export interface DashboardPipeline {
+  principal_id: string;
+  columns: PipelineColumn[];
+  generated_at: string;
+  degraded: string[];
+}
+
+export interface RecentAnalysis {
+  deal_id: string;
+  client_id: string;
+  company: string;
+  run_id: string;
+  finished_at: string | null;
+  signal: string | null;
+  confidence: number | null;
+  one_page_pdf_url: string | null;
+}
+
+export interface DashboardRecent {
+  principal_id: string;
+  analyses: RecentAnalysis[];
+  generated_at: string;
+  degraded: string[];
+}
+
+export interface DashboardUsage {
+  principal_id: string;
+  license_tier: string;
+  deals_this_quarter: number;
+  deals_included: number;
+  overage_deals: number;
+  credits_used: number;
+  credits_remaining: number;
+  generated_at: string;
+  degraded: string[];
+}
+
+export function dashboardSummary(): Promise<DashboardSummary> {
+  return request("/bff/dashboard/summary");
+}
+
+export function dashboardPipeline(teamId: string | null = null): Promise<DashboardPipeline> {
+  const qs = teamId ? `?team_id=${encodeURIComponent(teamId)}` : "";
+  return request(`/bff/dashboard/pipeline${qs}`);
+}
+
+export function dashboardRecent(limit = 10): Promise<DashboardRecent> {
+  const qs = new URLSearchParams({ limit: String(limit) });
+  return request(`/bff/dashboard/recent-analyses?${qs.toString()}`);
+}
+
+export function dashboardUsage(): Promise<DashboardUsage> {
+  return request("/bff/dashboard/usage");
+}
+
+// ---- Settings (AGENTS_13) -------------------------------------------------
+
+export type FlagThreshold = "low" | "medium" | "high";
+export type AnalysisDepth = "standard" | "deep" | "comprehensive";
+export type Currency = "EUR" | "USD" | "GBP";
+export type ConfidenceThreshold = "low" | "medium" | "high";
+export type PdfLayout = "compact" | "full";
+export type ExcelTemplate = "standard" | "custom";
+export type Theme = "light" | "dark" | "system";
+export type DateFormat = "DD/MM/YYYY" | "MM/DD/YYYY";
+export type NumberFormat = "european" | "us";
+
+export interface Notifications {
+  email_on_complete: boolean;
+  email_on_flag: boolean;
+  flag_threshold: FlagThreshold;
+  weekly_digest: boolean;
+  deal_status_change: boolean;
+}
+
+export interface AnalysisDefaults {
+  depth: AnalysisDepth;
+  currency: Currency;
+  confidence_threshold: ConfidenceThreshold;
+  auto_excel: boolean;
+  include_management_agent: boolean;
+}
+
+export interface ExportFormats {
+  pdf_layout: PdfLayout;
+  excel_template: ExcelTemplate;
+  include_audit_json: boolean;
+}
+
+export interface Appearance {
+  theme: Theme;
+  date_format: DateFormat;
+  number_format: NumberFormat;
+}
+
+export interface Preferences {
+  notifications: Notifications;
+  analysis_defaults: AnalysisDefaults;
+  export_formats: ExportFormats;
+  appearance: Appearance;
+}
+
+export function getSettings(): Promise<Preferences> {
+  return request("/bff/settings");
+}
+
+export function updateNotifications(body: Notifications): Promise<{ success: boolean }> {
+  return request("/bff/settings/notifications", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function updateAnalysis(body: AnalysisDefaults): Promise<{ success: boolean }> {
+  return request("/bff/settings/analysis", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function updateExports(body: ExportFormats): Promise<{ success: boolean }> {
+  return request("/bff/settings/exports", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function updateAppearance(body: Appearance): Promise<{ success: boolean }> {
+  return request("/bff/settings/appearance", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+// ---- Appearance helpers (AGENTS_13 §3.2) ----------------------------------
+
+export function applyTheme(theme: Theme): void {
+  const root = document.documentElement;
+  root.classList.remove("theme-light", "theme-dark");
+  if (theme === "system") {
+    const prefersDark =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches;
+    root.classList.add(prefersDark ? "theme-dark" : "theme-light");
+    root.dataset.theme = prefersDark ? "dark" : "light";
+    return;
+  }
+  root.classList.add(theme === "dark" ? "theme-dark" : "theme-light");
+  root.dataset.theme = theme;
+}
+
+export function formatDate(
+  iso: string | null | undefined,
+  fmt: DateFormat,
+): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const yyyy = d.getUTCFullYear();
+  return fmt === "MM/DD/YYYY" ? `${mm}/${dd}/${yyyy}` : `${dd}/${mm}/${yyyy}`;
+}
+
+export function formatNumber(
+  n: number | null | undefined,
+  fmt: NumberFormat,
+): string {
+  if (n === null || n === undefined || Number.isNaN(n)) return "—";
+  const locale = fmt === "us" ? "en-US" : "de-DE";
+  return new Intl.NumberFormat(locale).format(n);
+}
+
+// ---- Admin (AGENTS_14) -----------------------------------------------------
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  name: string | null;
+  role: "analyst" | "admin";
+  organization_id: string | null;
+  organization_name: string | null;
+  status: "active" | "inactive" | "pending";
+  last_login_at: string | null;
+  created_at: string;
+  auth_provider: "email" | "google" | "sso";
+}
+
+export interface AdminUserList {
+  users: AdminUser[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface AdminOrganization {
+  id: string;
+  name: string;
+  license_tier: "starter" | "professional" | "enterprise";
+  deal_credits_remaining: number;
+  deal_count: number;
+  user_count: number;
+  created_at: string;
+}
+
+export interface AdminOrganizationList {
+  organizations: AdminOrganization[];
+  total: number;
+}
+
+export interface AdminLicenseTierFeatures {
+  portfolio_monitoring: boolean;
+  dcf_model: boolean;
+  lbo_model: boolean;
+  sso: boolean;
+  max_users: number;
+  [k: string]: unknown;
+}
+
+export interface AdminLicenseTier {
+  id: string;
+  name: "starter" | "professional" | "enterprise";
+  monthly_price_cents: number;
+  included_deals: number;
+  overage_price_cents: number;
+  features: AdminLicenseTierFeatures;
+}
+
+export interface AdminLicenseTiers {
+  tiers: AdminLicenseTier[];
+}
+
+export interface AdminFeatureFlag {
+  id: string;
+  name: string;
+  description: string | null;
+  enabled_globally: boolean;
+  rollout_percentage: number;
+  override_count: number;
+}
+
+export interface AdminFeatureList {
+  features: AdminFeatureFlag[];
+}
+
+export interface AdminAuditLog {
+  id: string;
+  user_id: string | null;
+  user_email: string | null;
+  action: string;
+  resource_type: string;
+  resource_id: string | null;
+  details: Record<string, unknown>;
+  ip_address: string | null;
+  created_at: string;
+}
+
+export interface AdminAuditLogList {
+  logs: AdminAuditLog[];
+  total: number;
+}
+
+export interface AdminServiceHealth {
+  name: string;
+  status: "healthy" | "degraded" | "down";
+  last_check: string;
+  latency_ms: number;
+}
+
+export interface AdminSystemStatus {
+  services: AdminServiceHealth[];
+  overall: "healthy" | "degraded" | "down";
+}
+
+export interface AdminMaintenanceState {
+  enabled: boolean;
+  message: string;
+  estimated_duration_minutes: number;
+  updated_at: string;
+}
+
+export interface AdminLLMProvider {
+  name: string;
+  category: string;
+  status: "healthy" | "degraded" | "down";
+  last_success: string | null;
+  error_rate_pct: number;
+}
+
+export interface AdminLLMProviders {
+  providers: AdminLLMProvider[];
+}
+
+export function adminUsers(
+  page = 1,
+  limit = 50,
+): Promise<AdminUserList> {
+  const qs = new URLSearchParams({ page: String(page), limit: String(limit) });
+  return request(`/bff/admin/users?${qs.toString()}`);
+}
+
+export function adminInviteUser(body: {
+  email: string;
+  name: string;
+  role: "analyst" | "admin";
+  organization_id: string;
+}): Promise<{ id: string; invite_sent: boolean; invite_expires_at: string }> {
+  return request("/bff/admin/users/invite", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function adminUpdateUserRole(
+  userId: string,
+  role: "analyst" | "admin",
+): Promise<{ success: boolean }> {
+  return request(`/bff/admin/users/${encodeURIComponent(userId)}/role`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role }),
+  });
+}
+
+export function adminUpdateUserStatus(
+  userId: string,
+  status: "active" | "inactive",
+): Promise<{ success: boolean }> {
+  return request(`/bff/admin/users/${encodeURIComponent(userId)}/status`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status }),
+  });
+}
+
+export function adminBulkDeactivate(
+  userIds: string[],
+): Promise<{ deactivated_count: number }> {
+  return request("/bff/admin/users/bulk-deactivate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user_ids: userIds }),
+  });
+}
+
+export function adminOrganizations(
+  page = 1,
+  limit = 50,
+  tier?: "starter" | "professional" | "enterprise",
+): Promise<AdminOrganizationList> {
+  const qs = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (tier) qs.set("tier", tier);
+  return request(`/bff/admin/organizations?${qs.toString()}`);
+}
+
+export function adminCreateOrganization(body: {
+  name: string;
+  license_tier: "starter" | "professional" | "enterprise";
+  initial_credits: number;
+}): Promise<{ id: string }> {
+  return request("/bff/admin/organizations", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function adminAdjustCredits(
+  orgId: string,
+  body: {
+    operation: "set" | "add" | "subtract";
+    amount: number;
+    reason: string;
+  },
+): Promise<{ previous_credits: number; new_credits: number }> {
+  return request(
+    `/bff/admin/organizations/${encodeURIComponent(orgId)}/credits`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+  );
+}
+
+export function adminUpdateOrgTier(
+  orgId: string,
+  tier: "starter" | "professional" | "enterprise",
+): Promise<{ success: boolean }> {
+  return request(`/bff/admin/organizations/${encodeURIComponent(orgId)}/tier`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tier }),
+  });
+}
+
+export function adminLicenseTiers(): Promise<AdminLicenseTiers> {
+  return request("/bff/admin/licenses/tiers");
+}
+
+export function adminFeatures(): Promise<AdminFeatureList> {
+  return request("/bff/admin/features");
+}
+
+export function adminUpdateFeature(
+  featureId: string,
+  body: { enabled_globally: boolean; rollout_percentage: number },
+): Promise<{ success: boolean }> {
+  return request(`/bff/admin/features/${encodeURIComponent(featureId)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function adminSetFeatureOverride(
+  featureId: string,
+  orgId: string,
+  enabled: boolean,
+): Promise<{ success: boolean }> {
+  return request(
+    `/bff/admin/features/${encodeURIComponent(featureId)}/orgs/${encodeURIComponent(orgId)}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled }),
+    },
+  );
+}
+
+export function adminAuditLogs(params: {
+  page?: number;
+  limit?: number;
+  user_id?: string;
+  action?: string;
+  resource_type?: string;
+  from?: string;
+  to?: string;
+} = {}): Promise<AdminAuditLogList> {
+  const qs = new URLSearchParams();
+  qs.set("page", String(params.page ?? 1));
+  qs.set("limit", String(params.limit ?? 100));
+  if (params.user_id) qs.set("user_id", params.user_id);
+  if (params.action) qs.set("action", params.action);
+  if (params.resource_type) qs.set("resource_type", params.resource_type);
+  if (params.from) qs.set("from", params.from);
+  if (params.to) qs.set("to", params.to);
+  return request(`/bff/admin/audit-logs?${qs.toString()}`);
+}
+
+export function adminSystemStatus(): Promise<AdminSystemStatus> {
+  return request("/bff/admin/system/status");
+}
+
+export function adminGetMaintenance(): Promise<AdminMaintenanceState> {
+  return request("/bff/admin/system/maintenance");
+}
+
+export function adminSetMaintenance(body: {
+  enabled: boolean;
+  message: string;
+  estimated_duration_minutes: number;
+}): Promise<AdminMaintenanceState> {
+  return request("/bff/admin/system/maintenance", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function adminLLMProviders(): Promise<AdminLLMProviders> {
+  return request("/bff/admin/system/llm-providers");
+}
+
+// ---- Billing (AGENTS_16) ---------------------------------------------------
+
+export type Tier = "starter" | "professional" | "enterprise";
+export type SubscriptionStatus =
+  | "active"
+  | "past_due"
+  | "canceled"
+  | "trialing"
+  | "incomplete";
+
+export interface Subscription {
+  tier: Tier;
+  status: SubscriptionStatus;
+  current_period_start: string | null;
+  current_period_end: string | null;
+  cancel_at_period_end: boolean;
+  deals_used: number;
+  deals_included: number;
+}
+
+export interface CheckoutResponse {
+  checkout_url: string;
+  session_id?: string;
+}
+
+export interface PortalSession {
+  portal_url: string;
+}
+
+export interface Invoice {
+  id: string;
+  billing_account_id: string;
+  stripe_invoice_id: string;
+  amount_cents: number;
+  currency: string;
+  status: string;
+  invoice_pdf_url: string | null;
+  invoice_date: string;
+  created_at: string;
+}
+
+export interface BillingHistory {
+  invoices: Invoice[];
+}
+
+export interface AdminBillingAccount {
+  id: string;
+  organization_id: string;
+  organization_name: string | null;
+  stripe_customer_id: string;
+  tier: Tier;
+  subscription_status: string;
+  total_revenue_cents: number;
+}
+
+export interface AdminBillingAccounts {
+  accounts: AdminBillingAccount[];
+  total: number;
+}
+
+export function getSubscription(): Promise<Subscription> {
+  return request("/bff/billing/subscription");
+}
+
+export function createCheckout(body: {
+  tier: Tier;
+  success_url?: string;
+  cancel_url?: string;
+}): Promise<CheckoutResponse> {
+  return request("/bff/billing/checkout", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function createPortalSession(): Promise<PortalSession> {
+  return request("/bff/billing/portal", { method: "POST" });
+}
+
+export function listInvoices(): Promise<BillingHistory> {
+  return request("/bff/billing/history");
+}
+
+export function adminBillingAccounts(params: {
+  page?: number;
+  limit?: number;
+  tier?: Tier;
+} = {}): Promise<AdminBillingAccounts> {
+  const qs = new URLSearchParams({ page: String(params.page ?? 1), limit: String(params.limit ?? 50) });
+  if (params.tier) qs.set("tier", params.tier);
+  return request(`/bff/admin/billing/accounts?${qs.toString()}`);
+}
+
+export function adminUpdateBillingTier(
+  tierName: string,
+  body: {
+    monthly_price_cents: number;
+    included_deals: number;
+    overage_price_cents: number;
+    features: Record<string, unknown>;
+    stripe_price_id?: string;
+  },
+): Promise<{ success: boolean }> {
+  return request(`/bff/admin/billing/tiers/${encodeURIComponent(tierName)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function adminRefund(body: {
+  billing_account_id: string;
+  invoice_id: string;
+  amount_cents: number;
+  reason: string;
+}): Promise<{ refund_id: string; status: string }> {
+  return request("/bff/admin/billing/refund", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+
+// --- Admin SSO (AGENTS_16 §2.5) -------------------------------------------
+// The auth service owns SSO configuration (it is the IdP). The SPA calls
+// /admin/sso directly on the auth service origin (the Vite dev proxy mounts
+// /auth + /admin so the browser shares one origin in development); production
+// routes these through /bff/admin/sso/* (the documented upgrade path).
+
+export interface SsoConfiguration {
+  id: string;
+  organization_id: string;
+  provider_type: "saml" | "oidc";
+  name: string;
+  attribute_mapping: { email: string; name: string; groups: string };
+  enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SsoConfigPayload {
+  // SAML
+  entry_point?: string;
+  certificate?: string;
+  issuer?: string;
+  // OIDC
+  discovery_url?: string;
+  client_id?: string;
+  client_secret?: string;
+}
+
+export interface AdminSsoList {
+  configurations: SsoConfiguration[];
+}
+
+const AUTH_ADMIN_BASE = (import.meta as unknown as { env?: Record<string, string> }).env
+  ?.VITE_AUTH_BASE_URL;
+
+function authAdminUrl(path: string): string {
+  if (AUTH_ADMIN_BASE) return AUTH_ADMIN_BASE.replace(/\/$/, "") + path;
+  return path;
+}
+
+async function authAdminRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = getAccessToken();
+  const headers = new Headers(init.headers);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const resp = await fetch(authAdminUrl(path), { ...init, headers });
+  if (!resp.ok) {
+    let detail = `${resp.status}`;
+    try {
+      const body = await resp.json();
+      detail = body.detail ?? detail;
+    } catch {
+      /* ignore */
+    }
+    throw new BffError(detail, resp.status);
+  }
+  return (await resp.json()) as T;
+}
+
+export function adminListSso(): Promise<AdminSsoList> {
+  return authAdminRequest("/admin/sso");
+}
+
+export function adminCreateSso(body: {
+  organization_id: string;
+  provider_type: "saml" | "oidc";
+  name: string;
+  config: SsoConfigPayload;
+  attribute_mapping: { email: string; name: string; groups: string };
+  enabled?: boolean;
+}): Promise<{ id: string }> {
+  return authAdminRequest("/admin/sso", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function adminUpdateSso(
+  id: string,
+  body: {
+    name?: string;
+    enabled?: boolean;
+    config?: SsoConfigPayload;
+    attribute_mapping?: { email: string; name: string; groups: string };
+  },
+): Promise<{ success: boolean }> {
+  return authAdminRequest(`/admin/sso/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function adminDeleteSso(id: string): Promise<{ success: boolean }> {
+  return authAdminRequest(`/admin/sso/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
+// --- Teams (AGENTS_17) -----------------------------------------------------
+// The teams service owns team + membership + permission state. The SPA calls
+// /bff/teams/* on the BFF origin; the BFF resolves the principal and forwards
+// it as X-User-Id/X-User-Role/X-User-Org so the teams service enforces RBAC
+// server-side. Non-members get 403 from the teams service.
+
+export type TeamRole = "member" | "lead";
+
+export interface TeamListItem {
+  id: string;
+  name: string;
+  description: string | null;
+  member_count: number;
+  deal_count: number;
+  my_role: TeamRole | "admin" | null;
+}
+
+export interface TeamListResponse {
+  teams: TeamListItem[];
+}
+
+export interface TeamMember {
+  user_id: string;
+  name: string | null;
+  email: string | null;
+  role: TeamRole;
+  joined_at: string;
+  avatar_url?: string | null;
+  last_active_at?: string | null;
+}
+
+export interface TeamMemberListResponse {
+  members: TeamMember[];
+  total: number;
+}
+
+export interface TeamDetail {
+  id: string;
+  name: string;
+  description: string | null;
+  organization_id: string;
+  created_at: string;
+  members: TeamMember[];
+  deal_count: number;
+  my_role: TeamRole | "admin" | null;
+  my_permissions: string[];
+}
+
+export interface TeamDealSummary {
+  id: string;
+  company_name: string | null;
+  status: string | null;
+  created_at: string | null;
+  assigned_by: { name: string } | null;
+  analysis_count: number;
+}
+
+export interface TeamDealListResponse {
+  deals: TeamDealSummary[];
+}
+
+export function listTeams(): Promise<TeamListResponse> {
+  return request("/bff/teams");
+}
+
+export function createTeam(body: {
+  name: string;
+  description?: string | null;
+}): Promise<{ id: string; name: string }> {
+  return request("/bff/teams", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function getTeam(teamId: string): Promise<TeamDetail> {
+  return request(`/bff/teams/${encodeURIComponent(teamId)}`);
+}
+
+export function updateTeam(
+  teamId: string,
+  body: { name: string; description?: string | null },
+): Promise<{ success: boolean }> {
+  return request(`/bff/teams/${encodeURIComponent(teamId)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function deleteTeam(teamId: string): Promise<{ success: boolean }> {
+  return request(`/bff/teams/${encodeURIComponent(teamId)}`, {
+    method: "DELETE",
+  });
+}
+
+export function listTeamMembers(teamId: string): Promise<TeamMemberListResponse> {
+  return request(`/bff/teams/${encodeURIComponent(teamId)}/members`);
+}
+
+export function addTeamMember(
+  teamId: string,
+  body: { user_id: string; role: TeamRole },
+): Promise<{ success: boolean; joined_at: string }> {
+  return request(`/bff/teams/${encodeURIComponent(teamId)}/members`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function updateTeamMemberRole(
+  teamId: string,
+  userId: string,
+  role: TeamRole,
+): Promise<{ success: boolean }> {
+  return request(
+    `/bff/teams/${encodeURIComponent(teamId)}/members/${encodeURIComponent(userId)}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role }),
+    },
+  );
+}
+
+export function removeTeamMember(
+  teamId: string,
+  userId: string,
+): Promise<{ success: boolean }> {
+  return request(
+    `/bff/teams/${encodeURIComponent(teamId)}/members/${encodeURIComponent(userId)}`,
+    { method: "DELETE" },
+  );
+}
+
+export function listAvailableTeamMembers(
+  teamId: string,
+): Promise<{
+  users: { id: string; name: string | null; email: string | null; is_member: boolean }[];
+}> {
+  return request(`/bff/teams/${encodeURIComponent(teamId)}/members/available`);
+}
+
+export function listTeamDeals(teamId: string): Promise<TeamDealListResponse> {
+  return request(`/bff/teams/${encodeURIComponent(teamId)}/deals`);
+}
+
+export function assignTeamDeals(
+  teamId: string,
+  dealIds: string[],
+): Promise<{ assigned_count: number }> {
+  return request(`/bff/teams/${encodeURIComponent(teamId)}/deals`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ deal_ids: dealIds }),
+  });
+}
+
+export function unassignTeamDeal(
+  teamId: string,
+  dealId: string,
+): Promise<{ success: boolean }> {
+  return request(
+    `/bff/teams/${encodeURIComponent(teamId)}/deals/${encodeURIComponent(dealId)}`,
+    { method: "DELETE" },
+  );
+}
+
+// Permission guard helper (AGENTS_17 §2.6 portal UI).
+export function hasPermission(perms: string[], permission: string): boolean {
+  return perms.includes(permission);
+}
+
+// --- Integrations (AGENTS_18) ----------------------------------------------
+// The integrations service owns webhook + data room + api key state. The SPA
+// calls /bff/integrations/* on the BFF origin; the BFF resolves the principal
+// and forwards it as X-User-Id/X-User-Role/X-User-Org so the integrations
+// service enforces RBAC server-side. Cross-org access returns 403.
+
+export type WebhookEvent =
+  | "analysis.completed"
+  | "analysis.failed"
+  | "flag.detected"
+  | "deal.created"
+  | "deal.status_changed"
+  | "document.uploaded"
+  | "credit.low";
+
+export interface WebhookListItem {
+  id: string;
+  name: string;
+  url: string;
+  events: WebhookEvent[];
+  enabled: boolean;
+  last_triggered_at: string | null;
+  last_status: number | null;
+  failure_count: number;
+}
+
+export interface WebhookListResponse {
+  webhooks: WebhookListItem[];
+}
+
+export interface CreateWebhookResponse {
+  id: string;
+  name: string;
+  secret: string;
+}
+
+export interface WebhookDeliveryListItem {
+  id: string;
+  event_type: string;
+  status: "success" | "failed" | "pending";
+  response_status: number | null;
+  delivered_at: string | null;
+  attempts: number;
+}
+
+export interface WebhookDeliveryListResponse {
+  deliveries: WebhookDeliveryListItem[];
+  total: number;
+}
+
+export interface WebhookTestResponse {
+  success: boolean;
+  response_status: number | null;
+  error: string | null;
+}
+
+export type DataRoomProvider =
+  | "datasite"
+  | "intralinks"
+  | "ansarada"
+  | "google_drive"
+  | "sharepoint";
+
+export interface DataRoomListItem {
+  id: string;
+  provider: DataRoomProvider;
+  name: string;
+  last_sync_at: string | null;
+  sync_status: string;
+  document_count: number;
+  enabled: boolean;
+}
+
+export interface DataRoomListResponse {
+  connections: DataRoomListItem[];
+}
+
+export interface CreateDataRoomResponse {
+  id: string;
+  authorization_url: string | null;
+}
+
+export interface DataRoomDocumentListItem {
+  id: string;
+  name: string;
+  path: string | null;
+  size_bytes: number | null;
+  last_modified_at: string | null;
+  synced: boolean;
+  fany_document_id: string | null;
+}
+
+export interface DataRoomDocumentListResponse {
+  documents: DataRoomDocumentListItem[];
+  total: number;
+}
+
+export interface ImportDocumentsResponse {
+  imported_count: number;
+  deals: {
+    deal_id: string;
+    document_id: string;
+    fany_document_id: string;
+    name: string;
+  }[];
+}
+
+export interface ApiKeyListItem {
+  id: string;
+  name: string;
+  key_prefix: string;
+  scopes: string[];
+  expires_at: string | null;
+  last_used_at: string | null;
+  created_at: string;
+}
+
+export interface ApiKeyListResponse {
+  api_keys: ApiKeyListItem[];
+}
+
+export interface CreateApiKeyResponse {
+  id: string;
+  name: string;
+  key: string;
+  key_prefix: string;
+}
+
+export interface ApiKeyUsageRow {
+  endpoint: string;
+  method: string;
+  status_code: number;
+  response_time_ms: number | null;
+  created_at: string;
+}
+
+export interface ApiKeyUsageResponse {
+  usage: ApiKeyUsageRow[];
+  summary: { total_requests: number; by_endpoint: Record<string, number> };
+}
+
+export function listWebhooks(): Promise<WebhookListResponse> {
+  return request("/bff/integrations/webhooks");
+}
+
+export function createWebhook(body: {
+  name: string;
+  url: string;
+  events: WebhookEvent[];
+  secret?: string | null;
+}): Promise<CreateWebhookResponse> {
+  return request("/bff/integrations/webhooks", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function updateWebhook(
+  webhookId: string,
+  body: {
+    name: string;
+    url: string;
+    events: WebhookEvent[];
+    enabled: boolean;
+  },
+): Promise<{ success: boolean }> {
+  return request(`/bff/integrations/webhooks/${encodeURIComponent(webhookId)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function deleteWebhook(webhookId: string): Promise<{ success: boolean }> {
+  return request(
+    `/bff/integrations/webhooks/${encodeURIComponent(webhookId)}`,
+    { method: "DELETE" },
+  );
+}
+
+export function listWebhookDeliveries(
+  webhookId: string,
+): Promise<WebhookDeliveryListResponse> {
+  return request(
+    `/bff/integrations/webhooks/${encodeURIComponent(webhookId)}/deliveries`,
+  );
+}
+
+export function testWebhook(
+  webhookId: string,
+): Promise<WebhookTestResponse> {
+  return request(
+    `/bff/integrations/webhooks/${encodeURIComponent(webhookId)}/test`,
+    { method: "POST" },
+  );
+}
+
+export function listDataRooms(): Promise<DataRoomListResponse> {
+  return request("/bff/integrations/data-rooms");
+}
+
+export function createDataRoom(body: {
+  provider: DataRoomProvider;
+  name: string;
+  credentials: Record<string, unknown>;
+  config?: Record<string, unknown>;
+}): Promise<CreateDataRoomResponse> {
+  return request("/bff/integrations/data-rooms", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function deleteDataRoom(connectionId: string): Promise<{ success: boolean }> {
+  return request(
+    `/bff/integrations/data-rooms/${encodeURIComponent(connectionId)}`,
+    { method: "DELETE" },
+  );
+}
+
+export function syncDataRoom(
+  connectionId: string,
+  folder?: string,
+): Promise<{ sync_started: boolean; estimated_documents: number }> {
+  const qs = folder ? `?folder=${encodeURIComponent(folder)}` : "";
+  return request(
+    `/bff/integrations/data-rooms/${encodeURIComponent(connectionId)}/sync${qs}`,
+    { method: "POST" },
+  );
+}
+
+export function listDataRoomDocuments(
+  connectionId: string,
+  params: { synced?: boolean; folder?: string } = {},
+): Promise<DataRoomDocumentListResponse> {
+  const qs = new URLSearchParams();
+  if (params.synced !== undefined) qs.set("synced", String(params.synced));
+  if (params.folder) qs.set("folder", params.folder);
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return request(
+    `/bff/integrations/data-rooms/${encodeURIComponent(connectionId)}/documents${suffix}`,
+  );
+}
+
+export function importDataRoomDocuments(
+  connectionId: string,
+  body: { document_ids: string[]; deal_id: string },
+): Promise<ImportDocumentsResponse> {
+  return request(
+    `/bff/integrations/data-rooms/${encodeURIComponent(connectionId)}/documents/import`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+  );
+}
+
+export function listApiKeys(): Promise<ApiKeyListResponse> {
+  return request("/bff/integrations/api-keys");
+}
+
+export function createApiKey(body: {
+  name: string;
+  scopes: string[];
+  expires_at?: string | null;
+}): Promise<CreateApiKeyResponse> {
+  return request("/bff/integrations/api-keys", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function deleteApiKey(apiKeyId: string): Promise<{ success: boolean }> {
+  return request(
+    `/bff/integrations/api-keys/${encodeURIComponent(apiKeyId)}`,
+    { method: "DELETE" },
+  );
+}
+
+export function getApiKeyUsage(
+  apiKeyId: string,
+  params: { from?: string; to?: string } = {},
+): Promise<ApiKeyUsageResponse> {
+  const qs = new URLSearchParams();
+  if (params.from) qs.set("from", params.from);
+  if (params.to) qs.set("to", params.to);
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return request(
+    `/bff/integrations/api-keys/${encodeURIComponent(apiKeyId)}/usage${suffix}`,
+  );
+}
+
+// ---- branding (AGENTS_19) --------------------------------------------------
+
+export interface BrandConfig {
+  logo_url: string | null;
+  logo_url_dark: string | null;
+  primary_color: string;
+  secondary_color: string;
+  accent_color: string;
+  font_family: string;
+  custom_css: string | null;
+  report_footer_text: string | null;
+  report_footer_logo_url: string | null;
+  email_from_name: string | null;
+  email_reply_to: string | null;
+}
+
+export interface UpdateBrandConfigBody {
+  primary_color: string;
+  secondary_color: string;
+  accent_color: string;
+  font_family: string;
+  custom_css?: string | null;
+  report_footer_text?: string | null;
+  email_from_name?: string | null;
+  email_reply_to?: string | null;
+}
+
+export interface LogoUploadResponse {
+  logo_url: string;
+  size_bytes: number;
+}
+
+export type DomainStatus = "pending" | "verified" | "active" | "failed";
+
+export interface DnsInstructions {
+  type: string;
+  name: string;
+  value: string;
+}
+
+export interface DomainListItem {
+  id: string;
+  domain: string;
+  status: DomainStatus;
+  verified_at: string | null;
+  tls_provisioned_at: string | null;
+  dns_instructions: DnsInstructions;
+}
+
+export interface DomainListResponse {
+  domains: DomainListItem[];
+}
+
+export interface CreateDomainResponse {
+  id: string;
+  domain: string;
+  verification_token: string;
+  dns_instructions: DnsInstructions;
+  cname_target: string;
+}
+
+export interface VerifyDomainResponse {
+  verified: boolean;
+  status: DomainStatus;
+  dns_records: DnsInstructions[];
+  next_step: string | null;
+}
+
+export interface TlsStatusResponse {
+  provisioned: boolean;
+  certificate_expiry: string | null;
+  next_renewal_at: string | null;
+}
+
+export type EmailTemplateType =
+  | "analysis_complete"
+  | "invite"
+  | "alert"
+  | "password_reset";
+
+export interface EmailTemplateListItem {
+  type: EmailTemplateType;
+  subject: string;
+  has_custom: boolean;
+  last_updated: string | null;
+}
+
+export interface EmailTemplateListResponse {
+  templates: EmailTemplateListItem[];
+}
+
+export interface EmailTemplateResponse {
+  type: EmailTemplateType;
+  subject_template: string;
+  body_template: string;
+  variables: string[];
+}
+
+export interface PreviewEmailTemplateResponse {
+  subject: string;
+  body_html: string;
+}
+
+export function getBrandConfig(): Promise<BrandConfig> {
+  return request("/bff/branding");
+}
+
+export function updateBrandConfig(body: UpdateBrandConfigBody): Promise<{ success: boolean }> {
+  return request("/bff/branding", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function uploadLogo(
+  assetKind: "logo" | "logo-dark",
+  file: File,
+): Promise<LogoUploadResponse> {
+  const form = new FormData();
+  form.append("file", file);
+  return request(`/bff/branding/${assetKind}`, {
+    method: "POST",
+    body: form,
+  });
+}
+
+export function deleteLogo(assetKind: "logo" | "logo-dark"): Promise<{ success: boolean }> {
+  return request(`/bff/branding/${assetKind}`, { method: "DELETE" });
+}
+
+export function listDomains(): Promise<DomainListResponse> {
+  return request("/bff/branding/domains");
+}
+
+export function createDomain(domain: string): Promise<CreateDomainResponse> {
+  return request("/bff/branding/domains", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ domain }),
+  });
+}
+
+export function verifyDomain(domainId: string): Promise<VerifyDomainResponse> {
+  return request(`/bff/branding/domains/${encodeURIComponent(domainId)}/verify`, {
+    method: "POST",
+  });
+}
+
+export function deleteDomain(domainId: string): Promise<{ success: boolean }> {
+  return request(`/bff/branding/domains/${encodeURIComponent(domainId)}`, {
+    method: "DELETE",
+  });
+}
+
+export function getDomainTlsStatus(domainId: string): Promise<TlsStatusResponse> {
+  return request(`/bff/branding/domains/${encodeURIComponent(domainId)}/tls-status`);
+}
+
+export function listEmailTemplates(): Promise<EmailTemplateListResponse> {
+  return request("/bff/branding/email-templates");
+}
+
+export function getEmailTemplate(
+  templateType: EmailTemplateType,
+): Promise<EmailTemplateResponse> {
+  return request(`/bff/branding/email-templates/${templateType}`);
+}
+
+export function updateEmailTemplate(
+  templateType: EmailTemplateType,
+  body: { subject_template: string; body_template: string },
+): Promise<{ success: boolean }> {
+  return request(`/bff/branding/email-templates/${templateType}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function deleteEmailTemplate(
+  templateType: EmailTemplateType,
+): Promise<{ success: boolean }> {
+  return request(`/bff/branding/email-templates/${templateType}`, {
+    method: "DELETE",
+  });
+}
+
+export function previewEmailTemplate(
+  templateType: EmailTemplateType,
+  body: {
+    subject_template: string;
+    body_template: string;
+    sample_data: Record<string, unknown>;
+  },
+): Promise<PreviewEmailTemplateResponse> {
+  return request(`/bff/branding/email-templates/${templateType}/preview`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+// ---- notifications (PLAN_ADDITION_1 §15) ---------------------------------
+
+export type NotificationType =
+  | "analysis.completed"
+  | "flag.detected"
+  | "deal.invited"
+  | "team.invited"
+  | "credit.low"
+  | "billing.renewal"
+  | "system.maintenance";
+
+export interface Notification {
+  id: string;
+  user_id: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  data: Record<string, unknown>;
+  read_at: string | null;
+  emailed_at: string | null;
+  created_at: string;
+}
+
+export interface NotificationListResponse {
+  notifications: Notification[];
+  total: number;
+  unread: number;
+  page: number;
+  limit: number;
+}
+
+export interface NotificationPreferences {
+  email_enabled: boolean;
+  in_app_enabled: boolean;
+  preferences: Record<string, unknown>;
+}
+
+export function listNotifications(
+  page = 1,
+  limit = 20,
+): Promise<NotificationListResponse> {
+  return request(
+    `/bff/notifications?page=${encodeURIComponent(page)}&limit=${encodeURIComponent(limit)}`,
+  );
+}
+
+export function getUnreadNotificationCount(): Promise<{ unread: number }> {
+  return request("/bff/notifications/unread-count");
+}
+
+export function markNotificationRead(
+  notificationId: string,
+): Promise<Notification> {
+  return request(`/bff/notifications/${notificationId}/read`, { method: "POST" });
+}
+
+export function markAllNotificationsRead(): Promise<{ success: boolean; marked: number }> {
+  return request("/bff/notifications/read-all", { method: "POST" });
+}
+
+export function getNotificationPreferences(): Promise<NotificationPreferences> {
+  return request("/bff/notifications/preferences");
+}
+
+export function updateNotificationPreferences(
+  body: Partial<Pick<NotificationPreferences, "email_enabled" | "in_app_enabled">> & {
+    preferences?: Record<string, unknown>;
+  },
+): Promise<NotificationPreferences> {
+  return request("/bff/notifications/preferences", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}

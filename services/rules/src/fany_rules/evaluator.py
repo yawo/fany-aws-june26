@@ -139,7 +139,7 @@ class Engine:
         ctx = Context(node=node, graph_slice=graph_slice, deal_id=deal_id)
         try:
             fired = evaluate(rule.condition, ctx)
-        except Exception as exc:  # noqa: BLE001 - a bad rule must not crash the run
+        except Exception as exc:
             log.warning(
                 "rule %s v%s failed on node %s: %s", rule.id, rule.version, node.get("ulid"), exc
             )

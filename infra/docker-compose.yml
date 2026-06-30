@@ -105,14 +105,48 @@ services:
     networks:
       - fany.internal
 
-  deer-flow:
-    # deer-flow harness image. The bytedance/deer-flow entrypoint is vendored
-    # in services/agents by AGENTS_05; here we only provide a standing image
-    # so the harness has its runtime available.
-    image: python:3.12-slim
-    container_name: fany-deer-flow
+  presidio:
+    # Microsoft Presidio analyzer + anonymizer (AGENTS_00 owns the image;
+    # FULL_REVIEW_1 B1: the container was absent, so flipping
+    # PRESIDIO_ENABLED=true hit a non-existent host and every anonymise call
+    # returned 502). The single combined image exposes the OpenAI-compatible
+    # anonymise endpoint the audit + ingestion clients POST to.
+    image: mcr.microsoft.com/presidio-analyzer:latest
+    container_name: fany-presidio
     restart: unless-stopped
-    command: ["sleep", "infinity"]
+    environment:
+      # Presidio analyzer listens on 3000 by default; the anonymizer is a
+      # sidecar in production. The fany contract POSTs to
+      # {PRESIDIO_ENDPOINT}/anonymise; the dev image exposes 3000 so we map
+      # the service's 5000 default via PRESIDIO_ENDPOINT=http://presidio:5000.
+      PRESIDIO_PORT: ${PRESIDIO_INTERNAL_PORT:-5000}
+    ports:
+      - "${PRESIDIO_PORT:-5000}:5000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:5000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks:
+      - fany.internal
+
+  presidio-anonymizer:
+    # Presidio anonymizer sidecar (FULL_REVIEW_1 B1): the analyzer detects
+    # entities; the anonymizer replaces them with tokens. The audit +
+    # ingestion clients POST to {PRESIDIO_ENDPOINT}/anonymise which the
+    # analyzer proxies to this sidecar in the combined image; in dev we run
+    # the standalone anonymizer so the contract is exercised without a
+    # custom proxy.
+    image: mcr.microsoft.com/presidio-anonymizer:latest
+    container_name: fany-presidio-anonymizer
+    restart: unless-stopped
+    ports:
+      - "${PRESIDIO_ANONYMIZER_PORT:-5001}:5000"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:5000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
     networks:
       - fany.internal
 
@@ -172,14 +206,14 @@ services:
       INGESTION_PORT: 8081
       INGESTION_WORKER_CONCURRENCY: ${INGESTION_WORKER_CONCURRENCY:-2}
       FANY_DOCUMENTS_BUCKET: ${FANY_DOCUMENTS_BUCKET:-fany-documents}
-      LLM_FAST_EXTRACT_OPENAI_BASE_URL: ${LLM_FAST_EXTRACT_OPENAI_BASE_URL:-http://deer-flow:8000/v1}
-      LLM_FAST_EXTRACT_OPENAI_MODEL: ${LLM_FAST_EXTRACT_OPENAI_MODEL:-fast-extract-model}
+      LLM_FAST_EXTRACT_OPENAI_BASE_URL: ${LLM_FAST_EXTRACT_OPENAI_BASE_URL:-https://api.deepseek.com/v1}
+      LLM_FAST_EXTRACT_OPENAI_MODEL: ${LLM_FAST_EXTRACT_OPENAI_MODEL:-deepseek-chat}
       LLM_FAST_EXTRACT_OPENAI_API_KEY: ${LLM_FAST_EXTRACT_OPENAI_API_KEY:-dummy-fast-extract-key}
-      LLM_JUDGMENT_OPENAI_BASE_URL: ${LLM_JUDGMENT_OPENAI_BASE_URL:-http://deer-flow:8000/v1}
-      LLM_JUDGMENT_OPENAI_MODEL: ${LLM_JUDGMENT_OPENAI_MODEL:-judgment-model}
+      LLM_JUDGMENT_OPENAI_BASE_URL: ${LLM_JUDGMENT_OPENAI_BASE_URL:-https://api.deepseek.com/v1}
+      LLM_JUDGMENT_OPENAI_MODEL: ${LLM_JUDGMENT_OPENAI_MODEL:-deepseek-chat}
       LLM_JUDGMENT_OPENAI_API_KEY: ${LLM_JUDGMENT_OPENAI_API_KEY:-dummy-judgment-key}
-      LLM_CRITICAL_FLAG_OPENAI_BASE_URL: ${LLM_CRITICAL_FLAG_OPENAI_BASE_URL:-http://deer-flow:8000/v1}
-      LLM_CRITICAL_FLAG_OPENAI_MODEL: ${LLM_CRITICAL_FLAG_OPENAI_MODEL:-critical-flag-model}
+      LLM_CRITICAL_FLAG_OPENAI_BASE_URL: ${LLM_CRITICAL_FLAG_OPENAI_BASE_URL:-https://open.bigmodel.cn/api/paas/v4}
+      LLM_CRITICAL_FLAG_OPENAI_MODEL: ${LLM_CRITICAL_FLAG_OPENAI_MODEL:-glm-4-plus}
       LLM_CRITICAL_FLAG_OPENAI_API_KEY: ${LLM_CRITICAL_FLAG_OPENAI_API_KEY:-dummy-critical-flag-key}
     depends_on:
       postgres:
@@ -222,14 +256,14 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_SERVICE_NAME: graph
       GRAPH_PORT: 8082
-      LLM_FAST_EXTRACT_OPENAI_BASE_URL: ${LLM_FAST_EXTRACT_OPENAI_BASE_URL:-http://deer-flow:8000/v1}
-      LLM_FAST_EXTRACT_OPENAI_MODEL: ${LLM_FAST_EXTRACT_OPENAI_MODEL:-fast-extract-model}
+      LLM_FAST_EXTRACT_OPENAI_BASE_URL: ${LLM_FAST_EXTRACT_OPENAI_BASE_URL:-https://api.deepseek.com/v1}
+      LLM_FAST_EXTRACT_OPENAI_MODEL: ${LLM_FAST_EXTRACT_OPENAI_MODEL:-deepseek-chat}
       LLM_FAST_EXTRACT_OPENAI_API_KEY: ${LLM_FAST_EXTRACT_OPENAI_API_KEY:-dummy-fast-extract-key}
-      LLM_JUDGMENT_OPENAI_BASE_URL: ${LLM_JUDGMENT_OPENAI_BASE_URL:-http://deer-flow:8000/v1}
-      LLM_JUDGMENT_OPENAI_MODEL: ${LLM_JUDGMENT_OPENAI_MODEL:-judgment-model}
+      LLM_JUDGMENT_OPENAI_BASE_URL: ${LLM_JUDGMENT_OPENAI_BASE_URL:-https://api.deepseek.com/v1}
+      LLM_JUDGMENT_OPENAI_MODEL: ${LLM_JUDGMENT_OPENAI_MODEL:-deepseek-chat}
       LLM_JUDGMENT_OPENAI_API_KEY: ${LLM_JUDGMENT_OPENAI_API_KEY:-dummy-judgment-key}
-      LLM_CRITICAL_FLAG_OPENAI_BASE_URL: ${LLM_CRITICAL_FLAG_OPENAI_BASE_URL:-http://deer-flow:8000/v1}
-      LLM_CRITICAL_FLAG_OPENAI_MODEL: ${LLM_CRITICAL_FLAG_OPENAI_MODEL:-critical-flag-model}
+      LLM_CRITICAL_FLAG_OPENAI_BASE_URL: ${LLM_CRITICAL_FLAG_OPENAI_BASE_URL:-https://open.bigmodel.cn/api/paas/v4}
+      LLM_CRITICAL_FLAG_OPENAI_MODEL: ${LLM_CRITICAL_FLAG_OPENAI_MODEL:-glm-4-plus}
       LLM_CRITICAL_FLAG_OPENAI_API_KEY: ${LLM_CRITICAL_FLAG_OPENAI_API_KEY:-dummy-critical-flag-key}
       # AGENTS_03 extraction + linker configuration.
       INGESTION_BASE_URL: ${INGESTION_BASE_URL:-http://ingestion:8081}
@@ -239,6 +273,10 @@ services:
       COHERE_BASE_URL: ${COHERE_BASE_URL:-https://api.cohere.ai/v1}
       COHERE_API_KEY: ${COHERE_API_KEY:-}
       COHERE_MODEL: ${COHERE_MODEL:-embed-v3}
+      # Optional embeddings LLM category (Cohere embed-v3 via fany_llm).
+      LLM_EMBEDDINGS_OPENAI_BASE_URL: ${LLM_EMBEDDINGS_OPENAI_BASE_URL:-}
+      LLM_EMBEDDINGS_OPENAI_MODEL: ${LLM_EMBEDDINGS_OPENAI_MODEL:-embed-v3}
+      LLM_EMBEDDINGS_OPENAI_API_KEY: ${LLM_EMBEDDINGS_OPENAI_API_KEY:-}
       FANY_EMBED_DIM: ${FANY_EMBED_DIM:-384}
       REQUIRES_AGENTS_08: ${REQUIRES_AGENTS_08:-0}
     depends_on:
@@ -286,14 +324,14 @@ services:
       RULES_PORT: 8084
       FANY_RULES_DATA_ROOT: /app/data/rules
       TRAINING_EXPORT_ENABLED: ${TRAINING_EXPORT_ENABLED:-false}
-      LLM_FAST_EXTRACT_OPENAI_BASE_URL: ${LLM_FAST_EXTRACT_OPENAI_BASE_URL:-http://deer-flow:8000/v1}
-      LLM_FAST_EXTRACT_OPENAI_MODEL: ${LLM_FAST_EXTRACT_OPENAI_MODEL:-fast-extract-model}
+      LLM_FAST_EXTRACT_OPENAI_BASE_URL: ${LLM_FAST_EXTRACT_OPENAI_BASE_URL:-https://api.deepseek.com/v1}
+      LLM_FAST_EXTRACT_OPENAI_MODEL: ${LLM_FAST_EXTRACT_OPENAI_MODEL:-deepseek-chat}
       LLM_FAST_EXTRACT_OPENAI_API_KEY: ${LLM_FAST_EXTRACT_OPENAI_API_KEY:-dummy-fast-extract-key}
-      LLM_JUDGMENT_OPENAI_BASE_URL: ${LLM_JUDGMENT_OPENAI_BASE_URL:-http://deer-flow:8000/v1}
-      LLM_JUDGMENT_OPENAI_MODEL: ${LLM_JUDGMENT_OPENAI_MODEL:-judgment-model}
+      LLM_JUDGMENT_OPENAI_BASE_URL: ${LLM_JUDGMENT_OPENAI_BASE_URL:-https://api.deepseek.com/v1}
+      LLM_JUDGMENT_OPENAI_MODEL: ${LLM_JUDGMENT_OPENAI_MODEL:-deepseek-chat}
       LLM_JUDGMENT_OPENAI_API_KEY: ${LLM_JUDGMENT_OPENAI_API_KEY:-dummy-judgment-key}
-      LLM_CRITICAL_FLAG_OPENAI_BASE_URL: ${LLM_CRITICAL_FLAG_OPENAI_BASE_URL:-http://deer-flow:8000/v1}
-      LLM_CRITICAL_FLAG_OPENAI_MODEL: ${LLM_CRITICAL_FLAG_OPENAI_MODEL:-critical-flag-model}
+      LLM_CRITICAL_FLAG_OPENAI_BASE_URL: ${LLM_CRITICAL_FLAG_OPENAI_BASE_URL:-https://open.bigmodel.cn/api/paas/v4}
+      LLM_CRITICAL_FLAG_OPENAI_MODEL: ${LLM_CRITICAL_FLAG_OPENAI_MODEL:-glm-4-plus}
       LLM_CRITICAL_FLAG_OPENAI_API_KEY: ${LLM_CRITICAL_FLAG_OPENAI_API_KEY:-dummy-critical-flag-key}
     depends_on:
       postgres:
@@ -379,14 +417,17 @@ services:
       OTEL_SERVICE_NAME: agents
       AGENTS_PORT: 8085
       FANY_AGENTS_CHECKPOINT_DIR: /data/checkpoints
-      LLM_FAST_EXTRACT_OPENAI_BASE_URL: ${LLM_FAST_EXTRACT_OPENAI_BASE_URL:-http://deer-flow:8000/v1}
-      LLM_FAST_EXTRACT_OPENAI_MODEL: ${LLM_FAST_EXTRACT_OPENAI_MODEL:-fast-extract-model}
+      # FULL_REVIEW_1 G1: persist agent runs to postgres so a restart does not
+      # lose the run list + adjusted_financials. Falls back to POSTGRES_DSN.
+      AGENTS_DATABASE_URL: ${AGENTS_DATABASE_URL:-postgresql://${POSTGRES_USER:-fany}:${POSTGRES_PASSWORD:-fany_dev_password}@postgres:5432/${POSTGRES_DB:-fany}}
+      LLM_FAST_EXTRACT_OPENAI_BASE_URL: ${LLM_FAST_EXTRACT_OPENAI_BASE_URL:-https://api.deepseek.com/v1}
+      LLM_FAST_EXTRACT_OPENAI_MODEL: ${LLM_FAST_EXTRACT_OPENAI_MODEL:-deepseek-chat}
       LLM_FAST_EXTRACT_OPENAI_API_KEY: ${LLM_FAST_EXTRACT_OPENAI_API_KEY:-dummy-fast-extract-key}
-      LLM_JUDGMENT_OPENAI_BASE_URL: ${LLM_JUDGMENT_OPENAI_BASE_URL:-http://deer-flow:8000/v1}
-      LLM_JUDGMENT_OPENAI_MODEL: ${LLM_JUDGMENT_OPENAI_MODEL:-judgment-model}
+      LLM_JUDGMENT_OPENAI_BASE_URL: ${LLM_JUDGMENT_OPENAI_BASE_URL:-https://api.deepseek.com/v1}
+      LLM_JUDGMENT_OPENAI_MODEL: ${LLM_JUDGMENT_OPENAI_MODEL:-deepseek-chat}
       LLM_JUDGMENT_OPENAI_API_KEY: ${LLM_JUDGMENT_OPENAI_API_KEY:-dummy-judgment-key}
-      LLM_CRITICAL_FLAG_OPENAI_BASE_URL: ${LLM_CRITICAL_FLAG_OPENAI_BASE_URL:-http://deer-flow:8000/v1}
-      LLM_CRITICAL_FLAG_OPENAI_MODEL: ${LLM_CRITICAL_FLAG_OPENAI_MODEL:-critical-flag-model}
+      LLM_CRITICAL_FLAG_OPENAI_BASE_URL: ${LLM_CRITICAL_FLAG_OPENAI_BASE_URL:-https://open.bigmodel.cn/api/paas/v4}
+      LLM_CRITICAL_FLAG_OPENAI_MODEL: ${LLM_CRITICAL_FLAG_OPENAI_MODEL:-glm-4-plus}
       LLM_CRITICAL_FLAG_OPENAI_API_KEY: ${LLM_CRITICAL_FLAG_OPENAI_API_KEY:-dummy-critical-flag-key}
     depends_on:
       postgres:
@@ -400,6 +441,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
+    networks:
+      - fany.internal
   audit:
     # Layer 3 audit trail + Presidio anonymisation + feedback pipeline
     # (AGENTS_08). Owns the append-only, versioned JSON audit trail consumed
@@ -473,6 +516,7 @@ services:
       MODELS_BASE_URL: ${MODELS_BASE_URL:-http://models:8086}
       INGESTION_BASE_URL: ${INGESTION_BASE_URL:-http://ingestion:8081}
       AUDIT_BASE_URL: ${AUDIT_BASE_URL:-http://audit:8087}
+      BRANDING_BASE_URL: ${BRANDING_BASE_URL:-http://branding:8097}
       FANY_MATERIALITY_THRESHOLD: ${FANY_MATERIALITY_THRESHOLD:-0.05}
     depends_on:
       postgres:
@@ -483,6 +527,46 @@ services:
       - "${OUTPUT_PORT:-8088}:8088"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8088/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - fany.internal
+
+  branding:
+    # Branding service (AGENTS_19): custom branding, custom domains
+    # (DNS + TLS), and email templates for white-label deployments. Hermetic by
+    # default (in-memory branding store + hermetic logo store + hermetic ACME
+    # client) when BRANDING_DATABASE_URL / BRANDING_ASSETS_STORAGE /
+    # ACME_ACCOUNT_KEY_PATH are unset. Not exposed to the browser directly;
+    # the portal BFF proxies branding flows through /bff/branding/*.
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.branding
+    container_name: fany-branding
+    restart: unless-stopped
+    environment:
+      BRANDING_DATABASE_URL: postgresql://${POSTGRES_USER:-fany}:${POSTGRES_PASSWORD:-fany_dev_password}@postgres:5432/${POSTGRES_DB:-fany}
+      BRANDING_ASSETS_STORAGE: ${BRANDING_ASSETS_STORAGE:-s3://fany-brand-assets}
+      BRANDING_MAX_LOGO_SIZE_MB: ${BRANDING_MAX_LOGO_SIZE_MB:-5}
+      CUSTOM_DOMAIN_BASE: ${CUSTOM_DOMAIN_BASE:-custom.fany.ai}
+      ACME_DIRECTORY: ${ACME_DIRECTORY:-https://acme-v02.api.letsencrypt.org/directory}
+      ACME_ACCOUNT_KEY_PATH: ${ACME_ACCOUNT_KEY_PATH:-}
+      EMAIL_DEFAULT_FROM: ${EMAIL_DEFAULT_FROM:-Fany <noreply@fany.ai>}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-minio:9000}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-fany}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-fany_dev_password}
+      FANY_LOG_LEVEL: ${FANY_LOG_LEVEL:-INFO}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: branding
+      BRANDING_PORT: 8097
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${BRANDING_PORT:-8097}:8097"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8097/healthz"]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -511,6 +595,14 @@ services:
       OUTPUT_BASE_URL: ${OUTPUT_BASE_URL:-http://output:8088}
       FANY_PORTAL_AUTH_KEY: ${FANY_PORTAL_AUTH_KEY:-fany-portal-dev-auth-key}
       FANY_PORTAL_DIST: ${FANY_PORTAL_DIST:-}
+      DASHBOARD_BASE_URL: ${DASHBOARD_BASE_URL:-http://dashboard:8090}
+      SETTINGS_BASE_URL: ${SETTINGS_BASE_URL:-http://settings:8091}
+      ADMIN_BASE_URL: ${ADMIN_BASE_URL:-http://admin:8092}
+      AUTH_BASE_URL: ${AUTH_BASE_URL:-http://auth:8093}
+      TEAMS_BASE_URL: ${TEAMS_BASE_URL:-http://teams:8095}
+      INTEGRATIONS_BASE_URL: ${INTEGRATIONS_BASE_URL:-http://integrations:8096}
+      BRANDING_BASE_URL: ${BRANDING_BASE_URL:-http://branding:8097}
+      NOTIFICATIONS_BASE_URL: ${NOTIFICATIONS_BASE_URL:-http://notifications:8098}
       FANY_LOG_LEVEL: ${FANY_LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_SERVICE_NAME: portal
@@ -522,6 +614,14 @@ services:
       - models
       - audit
       - output
+      - dashboard
+      - settings
+      - admin
+      - auth
+      - teams
+      - integrations
+      - branding
+      - notifications
     ports:
       - "${PORTAL_PORT:-8089}:8089"
     healthcheck:
@@ -531,10 +631,294 @@ services:
       retries: 12
     networks:
       - fany.internal
+      - fany.edge
+
+
+  dashboard:
+    # Dashboard aggregation service (AGENTS_12): composes deal pipeline,
+    # recent analyses, and usage stats from ingestion/agents/audit/output. Pure
+    # aggregator — owns no database state of its own. Not exposed to the
+    # browser; the portal BFF proxies authenticated, principal-scoped calls
+    # to it via /bff/dashboard/*.
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.dashboard
+    container_name: fany-dashboard
+    restart: unless-stopped
+    environment:
+      INGESTION_BASE_URL: ${INGESTION_BASE_URL:-http://ingestion:8081}
+      AGENTS_BASE_URL: ${AGENTS_BASE_URL:-http://agents:8085}
+      AUDIT_BASE_URL: ${AUDIT_BASE_URL:-http://audit:8087}
+      OUTPUT_BASE_URL: ${OUTPUT_BASE_URL:-http://output:8088}
+      FANY_LICENSE_TIER: ${FANY_LICENSE_TIER:-professional}
+      FANY_LICENSE_DEALS_INCLUDED: ${FANY_LICENSE_DEALS_INCLUDED:-10}
+      FANY_LOG_LEVEL: ${FANY_LOG_LEVEL:-INFO}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: dashboard
+      DASHBOARD_PORT: 8090
+    depends_on:
+      - ingestion
+      - agents
+      - audit
+      - output
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8090/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - fany.internal
+
+  settings:
+    # User preferences & settings service (AGENTS_13): per-user notifications,
+    # analysis defaults, export formats, and appearance preferences. Not
+    # exposed to the browser; the portal BFF resolves the bearer token to a
+    # user id and forwards it as X-User-Id.
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.settings
+    container_name: fany-settings
+    restart: unless-stopped
+    environment:
+      SETTINGS_DATABASE_URL: postgresql://${POSTGRES_USER:-fany}:${POSTGRES_PASSWORD:-fany_dev_password}@postgres:5432/${POSTGRES_DB:-fany}
+      FANY_LOG_LEVEL: ${FANY_LOG_LEVEL:-INFO}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: settings
+      SETTINGS_PORT: 8091
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8091/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - fany.internal
+
+
+  admin:
+    # Admin panel service (AGENTS_14): manages users, organizations,
+    # licenses, feature flags, audit logs, and system configuration. All
+    # endpoints require the admin role (enforced via X-User-Role forwarded by
+    # the portal BFF). Not exposed to the browser; the portal BFF resolves the
+    # principal, looks up the role, and forwards it as X-User-Id / X-User-Role.
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.admin
+    container_name: fany-admin
+    restart: unless-stopped
+    environment:
+      ADMIN_DATABASE_URL: postgresql://${POSTGRES_USER:-fany}:${POSTGRES_PASSWORD:-fany_dev_password}@postgres:5432/${POSTGRES_DB:-fany}
+      AUDIT_BASE_URL: ${AUDIT_BASE_URL:-http://audit:8087}
+      FANY_LOG_LEVEL: ${FANY_LOG_LEVEL:-INFO}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: admin
+      ADMIN_PORT: 8092
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8092/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - fany.internal
+
+  auth:
+    # Auth & RBAC service (AGENTS_15): email/password, Google OAuth, JWT
+    # session management, and role-based access control. Issues JWT
+    # access/refresh tokens (HS256 by default; RS256 is the documented upgrade
+    # path) and is the single source of truth for the principal claim set the
+    # portal BFF + admin service verify against. Hermetic by default (in-memory
+    # user + session stores) when AUTH_DATABASE_URL is unset.
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.auth
+    container_name: fany-auth
+    restart: unless-stopped
+    environment:
+      AUTH_DATABASE_URL: postgresql://${POSTGRES_USER:-fany}:${POSTGRES_PASSWORD:-fany_dev_password}@postgres:5432/${POSTGRES_DB:-fany}
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:-fany-auth-dev-secret-key-min-32-chars-xx}
+      AUTH_JWT_ALGORITHM: ${AUTH_JWT_ALGORITHM:-HS256}
+      AUTH_ACCESS_TOKEN_EXPIRE_MINUTES: ${AUTH_ACCESS_TOKEN_EXPIRE_MINUTES:-15}
+      AUTH_REFRESH_TOKEN_EXPIRE_DAYS: ${AUTH_REFRESH_TOKEN_EXPIRE_DAYS:-7}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8089/auth/google/callback}
+      FANY_LOG_LEVEL: ${FANY_LOG_LEVEL:-INFO}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: auth
+      AUTH_PORT: 8093
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:-fany-mfa-dev-key-32-bytes-xxxxxxxx}
+      SSO_ENCRYPTION_KEY: ${SSO_ENCRYPTION_KEY:-fany-sso-dev-key-32-bytes-xxxxxxxx}
+      SAML_SP_ENTITY_ID: ${SAML_SP_ENTITY_ID:-https://fany.example/sp}
+      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-http://localhost:8089/auth/sso/callback}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${AUTH_PORT:-8093}:8093"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8093/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - fany.internal
+
+  billing:
+    # Billing service (AGENTS_16): Stripe billing integration, subscription
+    # management, invoice history, credit allocation, webhook handling, and
+    # admin billing endpoints. Hermetic by default (in-memory billing store +
+    # mock Stripe client) when BILLING_DATABASE_URL / STRIPE_SECRET_KEY are
+    # unset. The portal BFF proxies billing flows through /bff/billing/*.
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.billing
+    container_name: fany-billing
+    restart: unless-stopped
+    environment:
+      BILLING_DATABASE_URL: postgresql://${POSTGRES_USER:-fany}:${POSTGRES_PASSWORD:-fany_dev_password}@postgres:5432/${POSTGRES_DB:-fany}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-whsec_fany_dev}
+      BILLING_ENCRYPTION_KEY: ${BILLING_ENCRYPTION_KEY:-fany-billing-dev-key-32-bytes-xxxxxxxx}
+      PORTAL_BASE_URL: ${PORTAL_BASE_URL:-http://localhost:8089}
+      FANY_LOG_LEVEL: ${FANY_LOG_LEVEL:-INFO}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: billing
+      NOTIFICATIONS_BASE_URL: ${NOTIFICATIONS_BASE_URL:-http://notifications:8098}
+      BILLING_PORT: 8094
+    depends_on:
+      postgres:
+        condition: service_healthy
+      notifications:
+        condition: service_healthy
+    ports:
+      - "${BILLING_PORT:-8094}:8094"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8094/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - fany.internal
+
+  teams:
+    # Teams service (AGENTS_17): team management with sub-organizations, team
+    # leads, granular permissions, and deal assignment. Hermetic by default
+    # (in-memory teams store) when TEAMS_DATABASE_URL is unset. The portal BFF
+    # proxies team flows through /bff/teams/*.
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.teams
+    container_name: fany-teams
+    restart: unless-stopped
+    environment:
+      TEAMS_DATABASE_URL: postgresql://${POSTGRES_USER:-fany}:${POSTGRES_PASSWORD:-fany_dev_password}@postgres:5432/${POSTGRES_DB:-fany}
+      AUDIT_BASE_URL: ${AUDIT_BASE_URL:-http://audit:8087}
+      FANY_LOG_LEVEL: ${FANY_LOG_LEVEL:-INFO}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: teams
+      TEAMS_PORT: 8095
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${TEAMS_PORT:-8095}:8095"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8095/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - fany.internal
+
+  integrations:
+    # Integrations service (AGENTS_18): webhook notifications, data room
+    # connectors, and API key management for external integrations. Hermetic by
+    # default (in-memory integrations store + mock data room providers) when
+    # INTEGRATIONS_DATABASE_URL is unset. Not exposed to the browser directly;
+    # the portal BFF proxies integration flows through /bff/integrations/*.
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.integrations
+    container_name: fany-integrations
+    restart: unless-stopped
+    environment:
+      INTEGRATIONS_DATABASE_URL: postgresql://${POSTGRES_USER:-fany}:${POSTGRES_PASSWORD:-fany_dev_password}@postgres:5432/${POSTGRES_DB:-fany}
+      AUDIT_BASE_URL: ${AUDIT_BASE_URL:-http://audit:8087}
+      WEBHOOK_MAX_RETRIES: ${WEBHOOK_MAX_RETRIES:-5}
+      WEBHOOK_RETRY_DELAYS: ${WEBHOOK_RETRY_DELAYS:-60,300,900,3600,21600}
+      WEBHOOK_FAILURE_THRESHOLD: ${WEBHOOK_FAILURE_THRESHOLD:-10}
+      DATAROOM_SYNC_CONCURRENCY: ${DATAROOM_SYNC_CONCURRENCY:-5}
+      DATAROOM_DOWNLOAD_CHUNK_SIZE: ${DATAROOM_DOWNLOAD_CHUNK_SIZE:-10485760}
+      API_KEY_SALT: ${API_KEY_SALT:-fany-api-key-dev-salt}
+      FANY_LOG_LEVEL: ${FANY_LOG_LEVEL:-INFO}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: integrations
+      INTEGRATIONS_PORT: 8096
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${INTEGRATIONS_PORT:-8096}:8096"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8096/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - fany.internal
+
+  notifications:
+    # Notifications service (PLAN_ADDITION_1 §15): per-user notification inbox
+    # + preferences (notifications + notification_preferences tables). Hermetic
+    # by default (in-memory store) when NOTIFICATIONS_DATABASE_URL is unset.
+    # Not exposed to the browser; the portal BFF proxies flows through
+    # /bff/notifications/* and the billing service fans billing events into
+    # /notifications/emit.
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.notifications
+    container_name: fany-notifications
+    restart: unless-stopped
+    environment:
+      NOTIFICATIONS_DATABASE_URL: postgresql://${POSTGRES_USER:-fany}:${POSTGRES_PASSWORD:-fany_dev_password}@postgres:5432/${POSTGRES_DB:-fany}
+      FANY_LOG_LEVEL: ${FANY_LOG_LEVEL:-INFO}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: notifications
+      NOTIFICATIONS_PORT: 8098
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${NOTIFICATIONS_PORT:-8098}:8098"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8098/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - fany.internal
 
 
 networks:
+  # fany.internal — every service (data stores + fany services + portal). The
+  # v1 trust model (docs/security.md) is "all services share this bridge; no
+  # per-request auth between them". For production, attach only `portal` to the
+  # `fany.edge` network and leave internal services on `fany.internal` alone
+  # so a misconfigured ingress cannot reach `POST /rules/feedback` or
+  # `POST /audit/events` without crossing the BFF (FULL_REVIEW_1 I2).
   fany.internal:
+    driver: bridge
+  # fany.edge — the browser-facing network. Only `portal` is attached to both
+  # so it is the sole ingress point; the docker-compose.prod.yml override
+  # publishes ports only on the edge network + drops the internal port mappings
+  # the dev compose carries for data stores (FULL_REVIEW_1 I2).
+  fany.edge:
     driver: bridge
 
 volumes:

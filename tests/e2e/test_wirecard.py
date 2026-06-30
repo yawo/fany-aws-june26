@@ -75,7 +75,13 @@ def test_models_produce_defensible_outputs(wirecard_run) -> None:
     # LBO: sources == uses (balance invariant), IRR computed.
     su = lbo.sources_uses
     assert abs(su.total_sources() - su.total_uses()) < 1e-6
-    assert -1.0 < lbo.irr < 1.0
+    # FULL_REVIEW_1 F2: tighten the IRR sanity bound. The previous ±100% range
+    # only caught catastrophic bugs (NaN, sign flip); a 95% IRR would pass but
+    # is almost always a modelling error. A real mid-market LBO IRR is typically
+    # -20% to +60%; use (-0.5, 0.8) so the bound still tolerates an aggressive
+    # upside case while rejecting implausible values. The Wirecard fixture's
+    # base IRR is ~0.24, comfortably inside.
+    assert -0.5 < lbo.irr < 0.8
 
 
 def test_one_page_and_analysis_pack_pdfs_render(wirecard_run, pack_store) -> None:

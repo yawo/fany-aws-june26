@@ -47,9 +47,37 @@ All services share the Docker Compose `fany.internal` bridge network. There is
 no per-request auth or mTLS between services at this stage. When migrating to
 cloud, add network policies / mTLS without changing business logic.
 
+**Production network boundary (FULL_REVIEW_1 I2).** The dev compose
+(`infra/docker-compose.yml`) publishes host ports on the data stores + every
+internal service for local development convenience. The production override
+(`infra/docker-compose.prod.yml`) drops those host port bindings so only the
+`portal` BFF is reachable from outside `fany.internal`: the portal is attached
+to both `fany.internal` + a `fany.edge` network and is the sole browser
+ingress. A misconfigured ingress that exposes `fany.internal` to the office
+network cannot reach `POST /rules/feedback` or `POST /audit/events` without
+crossing the BFF (which carries the authenticated principal's scoping
+headers). Run production with:
+
+```
+docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml up -d
+```
+
+For v2, add service-to-service mTLS or a shared JWT (the auth service already
+issues JWTs; reuse the `decode_access_token` seam) and drop the network
+boundary as the sole control.
+
 ## Anonymisation
 
 Microsoft Presidio runs at ingestion (AGENTS_01) and before any external LLM
 call (AGENTS_08). In dev and unit tests, `PRESIDIO_ENABLED=false` routes calls
 to the mock fixture in `packages/fany-config/presidio_fixture.py`, which has
 the same response contract as the real service.
+
+## TODO: EU AI Act compliance tracking
+
+- **Inter-service auth**: Deferred in v1 per the network-trust model above (all
+  services share `fany.internal` bridge with no per-request auth). Network
+  segregation via `fany.internal` / `fany.edge` is the sole control; see
+  `infra/docker-compose.yml` lines 927-941. For EU AI Act compliance, track
+  addition of service-to-service mTLS or JWT auth (reusing
+  `decode_access_token`) in v2+.

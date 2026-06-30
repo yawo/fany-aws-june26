@@ -6,7 +6,11 @@ Two paths (AGENTS_03 implementation notes):
     deterministic feature-hashing embedder stands in so the linker stays
     testable in hermetic/CI environments without a model download.
   - **Cohere embed-v3** via an OpenAI-compatible API for cross-lingual
-    embedding when BGE3 confidence is low or ``USE_COHERE_EMBED=1``.
+    embedding when BGE3 confidence is low or ``USE_COHERE_EMBED=1``. The
+    Cohere path routes through ``fany_llm.create_embeddings`` (the shared
+    embeddings client) so it gets the same cost tracking + base URL/key
+    config as every chat call (PRD cross-cutting mandate; round-2 review
+    finding NEW-GAP-4).
 
 Both paths return vectors of the same dimension (default 384, matching
 ``BAAI/bge-small-en-v1.5``) so the retrieve/classify nodes can mix them.
@@ -112,12 +116,23 @@ class BGE3Embedder:
         if self._loaded:
             return self._model
         self._loaded = True
+        # FULL_REVIEW_1 C3: sentence-transformers is now a declared dependency,
+        # so the container installs it. But loading the BGE3 model downloads
+        # weights from Hugging Face Hub, which breaks the hermetic-by-default
+        # posture the PRD mandates (CI/dev must not touch the network or depend
+        # on a model cache). Gate the actual model load behind
+        # ``FANY_BGE3_ENABLED=1`` (set in the production graph container); the
+        # hermetic default falls back to :class:`LocalHashEmbedder` immediately.
+        if os.environ.get("FANY_BGE3_ENABLED", "0") != "1":
+            self._model = None
+            self.fallback_used = True
+            return self._model
         try:
-            from sentence_transformers import SentenceTransformer  # type: ignore[import-not-found]
+            from sentence_transformers import SentenceTransformer
 
             self._model = SentenceTransformer(self.model_name)
             log.info("loaded BGE3 model %s", self.model_name)
-        except Exception as exc:  # noqa: BLE001 - degrade to fallback
+        except Exception as exc:
             log.warning(
                 "BGE3 model %s unavailable (%s); using local hash fallback", self.model_name, exc
             )
@@ -138,19 +153,20 @@ class BGE3Embedder:
                 arr = arr.reshape(1, -1)
             self.dim = int(arr.shape[1])
             return [row.tolist() for row in arr]
-        except Exception as exc:  # noqa: BLE001 - degrade to fallback
+        except Exception as exc:
             log.warning("BGE3 encode failed (%s); using local hash fallback", exc)
             self.fallback_used = True
             return self.fallback.embed(texts)
 
 
 class CohereEmbedder:
-    """Cohere embed-v3 via an OpenAI-compatible API.
+    """Cohere embed-v3 via the shared ``fany_llm`` embeddings client.
 
     Cross-lingual; used when ``USE_COHERE_EMBED=1`` or when the BGE3 path
     reports low confidence. The OpenAI-compatible client is injected so tests
-    stay hermetic; production wires it from ``COHERE_BASE_URL`` /
-    ``COHERE_API_KEY`` env (or ``fany_llm`` when configured).
+    stay hermetic; production wires it through ``fany_llm.create_embeddings``
+    (the ``embeddings`` LLM category) so the Cohere call is logged against
+    the same cost tracker + base URL/key config as every chat completion.
     """
 
     name = "cohere"
@@ -168,11 +184,33 @@ class CohereEmbedder:
     def _ensure_client(self) -> Any:
         if self._client is not None:
             return self._client
-        from openai import OpenAI
+        # Route through fany_llm so the Cohere embeddings call gets the same
+        # observability (cost tracking, base URL/key config via the
+        # `embeddings` LLM category) as every chat call. No direct
+        # openai.OpenAI instantiation lives outside packages/fany-llm
+        # (PRD cross-cutting mandate; round-2 review finding NEW-GAP-4).
+        from fany_llm import create_embeddings
 
-        base_url = os.environ.get("COHERE_BASE_URL", "https://api.cohere.ai/v1")
-        api_key = os.environ.get("COHERE_API_KEY", "")
-        self._client = OpenAI(base_url=base_url, api_key=api_key)
+        class _RoutedClient:
+            """Adapter exposing the embeddings.create surface the embedder
+            calls, backed by fany_llm.create_embeddings."""
+
+            def __init__(self, model: str) -> None:
+                self._model = model
+                self.embeddings = self
+
+            def create(self, *, model: str, input: list[str]) -> Any:
+                return _EmbeddingsResponse(create_embeddings(input, model=model or self._model))
+
+        class _EmbeddingsResponse:
+            def __init__(self, vectors: list[list[float]]) -> None:
+                self.data = [_EmbeddingData(vec) for vec in vectors]
+
+        class _EmbeddingData:
+            def __init__(self, vector: list[float]) -> None:
+                self.embedding = vector
+
+        self._client = _RoutedClient(str(self._model))
         return self._client
 
     def embed(self, texts: list[str]) -> list[list[float]]:

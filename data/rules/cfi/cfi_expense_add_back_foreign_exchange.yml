@@ -1,0 +1,18 @@
+id: cfi.expense.add_back_foreign_exchange
+version: "1.0.0"
+name: Foreign exchange loss add-back
+ifrs_ref: IAS 21
+cfi_ref: CFI-EBITDA-1.18
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [ForeignExchangeLoss, CurrencyTranslationLoss]
+action:
+  type: adjustment
+  target_line_item: self
+  delta: { op: negate, value: { op: line_item.value } }
+  impact_estimate: { op: abs, value: { op: line_item.value } }
+  confidence_weight: 0.8
+  rationale: "FX gains/losses are non-operational; add back to underlying profit (IAS 21)."
+source: cfi-base

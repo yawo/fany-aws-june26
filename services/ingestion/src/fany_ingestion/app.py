@@ -15,11 +15,12 @@ Exposes the AGENTS_01 surface:
 
 from __future__ import annotations
 
+import logging
 import os
 from typing import Annotated, Any
 
 from fany_config import get_settings
-from fastapi import FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 
 from fany_ingestion.classifier import classify
@@ -27,6 +28,70 @@ from fany_ingestion.extractor import extract
 from fany_ingestion.models import DOCUMENT_KINDS
 from fany_ingestion.presidio import anonymise as presidio_anonymise
 from fany_ingestion.registry import DocumentRegistry
+from fany_ingestion.tasks import enqueue_extraction as _enqueue_extraction
+
+log = logging.getLogger("fany_ingestion.app")
+
+
+def _get_client_ip(request: Request) -> str:
+    """Extract client IP for rate limiting.
+
+    Respects X-Forwarded-For when present (reverse proxy), falls back to
+    direct client address. Takes the first X-Forwarded-For entry as the
+    originating client.
+    """
+    forwarded = request.headers.get("X-Forwarded-For")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    if request.client:
+        return request.client.host
+    return "unknown"
+
+
+def _rate_limit_decorator(app: FastAPI) -> None:
+    """Configure per-IP rate limiting on upload endpoint.
+
+    Feature-flagged via INGESTION_RATE_LIMIT_ENABLED (default off).
+    Limit configurable via INGESTION_RATE_LIMIT_PER_MINUTE (default 10).
+    """
+    enabled = os.environ.get("INGESTION_RATE_LIMIT_ENABLED", "0") == "1"
+    if not enabled:
+        return
+
+    try:
+        from slowapi import Limiter
+    except ImportError:  # pragma: no cover - slowapi optional
+        log.warning("INGESTION_RATE_LIMIT_ENABLED=1 but slowapi not installed")
+        return
+
+    limit_per_minute = int(os.environ.get("INGESTION_RATE_LIMIT_PER_MINUTE", "10"))
+
+    if limit_per_minute <= 0:
+        return
+
+    limiter = Limiter(
+        key_func=_get_client_ip,
+        default_limits=[f"{limit_per_minute}/minute"],
+        headers_enabled=True,
+    )
+    app.state.limiter = limiter
+
+    @app.middleware("http")
+    async def rate_limit_middleware(request: Request, call_next):
+        if request.url.path == "/documents" and request.method == "POST":
+            client_ip = _get_client_ip(request)
+            try:
+                limiter.test(request, client_ip)
+            except Exception as exc:
+                if hasattr(exc, "status_code") and exc.status_code == 429:
+                    retry_after = getattr(exc, "detail", "60")
+                    return JSONResponse(
+                        status_code=429,
+                        content={"detail": "Rate limit exceeded"},
+                        headers={"Retry-After": str(retry_after)},
+                    )
+                raise
+        return await call_next(request)
 
 
 def _build_registry() -> DocumentRegistry:
@@ -75,7 +140,7 @@ def _dependency_ready() -> bool:
 
     try:
         settings = get_settings()
-    except Exception:  # noqa: BLE001
+    except Exception:
         return False
     targets: list[tuple[str, int]] = []
     for url in (settings.postgres_dsn, settings.falkordb_url, settings.redis_url):
@@ -103,26 +168,43 @@ def _dependency_ready() -> bool:
 
 
 def create_app(registry: DocumentRegistry | None = None) -> FastAPI:
-    from fany_obs import build_health_app
+    from fany_obs import LLMCostTracker, build_health_app, mount_llm_metrics
 
     base = build_health_app("ingestion", ready_fn=_dependency_ready)
     app = base
     app.state.registry = registry
+    # FULL_REVIEW_1 D3: mount /metrics/llm so IFRS-normaliser + extractor
+    # fallback LLM spend is observable.
+    try:
+        mount_llm_metrics(app, LLMCostTracker())
+    except Exception:  # pragma: no cover - mount must never break boot
+        pass
+
+    _rate_limit_decorator(app)
 
     @app.get("/documents")
-    async def list_documents(deal_id: str | None = None) -> dict[str, Any]:
+    async def list_documents(
+        deal_id: str | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> dict[str, Any]:
         reg = app.state.registry
         if reg is None:
             reg = app.state.registry = _build_registry()
-        with reg._sessionmaker() as session:  # noqa: SLF001
-            from sqlalchemy import select
+        limit = max(1, min(limit, 1000))
+        offset = max(0, offset)
+        with reg._sessionmaker() as session:
+            from sqlalchemy import func, select
 
             from fany_ingestion.models import Document
 
             stmt = select(Document)
+            count_stmt = select(func.count()).select_from(Document)
             if deal_id:
                 stmt = stmt.where(Document.deal_id == deal_id)
-            rows = session.scalars(stmt).all()
+                count_stmt = count_stmt.where(Document.deal_id == deal_id)
+            total = session.scalar(count_stmt) or 0
+            rows = session.scalars(stmt.offset(offset).limit(limit)).all()
             return {
                 "documents": [
                     {
@@ -133,8 +215,22 @@ def create_app(registry: DocumentRegistry | None = None) -> FastAPI:
                         "status": d.status,
                     }
                     for d in rows
-                ]
+                ],
+                "total": total,
+                "limit": limit,
+                "offset": offset,
             }
+
+    @app.delete("/documents/{document_ulid}", status_code=204)
+    async def delete_document(document_ulid: str) -> Response:
+        reg = app.state.registry
+        if reg is None:
+            reg = app.state.registry = _build_registry()
+        doc = reg.get_document(document_ulid)
+        if doc is None:
+            raise HTTPException(404, "document not found")
+        reg.delete_document(document_ulid)
+        return Response(status_code=204)
 
     @app.post("/documents", status_code=201)
     async def upload_document(
@@ -142,21 +238,71 @@ def create_app(registry: DocumentRegistry | None = None) -> FastAPI:
         client_id: Annotated[str, Header(alias="X-Client-Id")],
         deal_id: Annotated[str | None, Header(alias="X-Deal-Id")] = None,
     ) -> dict[str, Any]:
+        # FULL_REVIEW_1 B4: upload size + MIME guard so a 2GB upload OOMs the
+        # worker with 413 (not a crash) and a .exe "annual report" is rejected
+        # with 415. The allow-list covers the PRD Layer 1 document types.
+        content = await file.read()
+        max_bytes = int(os.environ.get("MAX_UPLOAD_BYTES", str(100 * 1024 * 1024)))
+        if len(content) > max_bytes:
+            raise HTTPException(
+                413,
+                f"upload too large: {len(content)} bytes > {max_bytes} (MAX_UPLOAD_BYTES)",
+            )
+        mime = (file.content_type or "application/octet-stream").lower()
+        allowed_prefixes = tuple(
+            p.strip()
+            for p in os.environ.get(
+                "UPLOAD_MIME_ALLOWLIST",
+                "application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,"
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document,"
+                "application/vnd.ms-excel,application/msword,image/,text/plain",
+            ).split(",")
+            if p.strip()
+        )
+        if not any(mime.startswith(prefix) for prefix in allowed_prefixes):
+            raise HTTPException(415, f"unsupported MIME type: {mime!r}")
+
         reg = app.state.registry
         if reg is None:
             reg = app.state.registry = _build_registry()
-        content = await file.read()
-        result = extract(content, file.filename or "upload")
-        classification = classify("\n".join(b.text for b in result.text_blocks[:20]))
-        doc, created = reg.ingest(
-            filename=file.filename or "upload",
-            content=content,
-            mime=file.content_type or "application/octet-stream",
-            client_id=client_id,
-            deal_id=deal_id,
-            classification=classification,
-            extraction=result,
-        )
+
+        # FULL_REVIEW_1 B2: when ASYNC_EXTRACTION=1 (production), defer Docling
+        # extraction to the arq queue so upload returns 201 immediately with
+        # status=received; the portal already polls /documents for status. The
+        # hermetic default (ASYNC_EXTRACTION unset) keeps the synchronous path
+        # so the existing tests + the M9 gate are unchanged.
+        async_extraction = os.environ.get("ASYNC_EXTRACTION", "0") == "1"
+        if async_extraction:
+            doc, created = reg.ingest(
+                filename=file.filename or "upload",
+                content=content,
+                mime=mime,
+                client_id=client_id,
+                deal_id=deal_id,
+            )
+            # Enqueue the extraction job; the arq worker runs
+            # `ingestion.extract_document` against the stored blob. Best-effort:
+            # if the queue is unavailable, fall back to synchronous extraction
+            # so the upload still produces a usable payload.
+            try:
+                await _enqueue_extraction(doc.ulid, deal_id or doc.deal_id)
+            except Exception as exc:  # pragma: no cover - queue optional
+                log.warning("async extraction enqueue failed (%s); extracting inline", exc)
+                result = extract(content, file.filename or "upload")
+                reg.attach_extraction(doc.ulid, result)
+                doc = reg.get_document(doc.ulid) or doc
+        else:
+            result = extract(content, file.filename or "upload")
+            classification = classify("\n".join(b.text for b in result.text_blocks[:20]))
+            doc, created = reg.ingest(
+                filename=file.filename or "upload",
+                content=content,
+                mime=mime,
+                client_id=client_id,
+                deal_id=deal_id,
+                classification=classification,
+                extraction=result,
+            )
         return {
             "document_ulid": doc.ulid,
             "deal_id": doc.deal_id,

@@ -65,7 +65,7 @@ class DeerFlowHarness:
             return
         try:
             self.audit_bus.publish(event)
-        except Exception as exc:  # noqa: BLE001 - audit must never crash a run
+        except Exception as exc:
             log.warning("audit bus publish failed: %s", exc)
 
 

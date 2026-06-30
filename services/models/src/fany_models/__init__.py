@@ -16,6 +16,12 @@ Public surface:
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from fastapi import FastAPI
+
+
 from fany_models.assumptions import (
     Assumption,
     AssumptionsLog,
@@ -78,7 +84,7 @@ __all__ = [
 ]
 
 
-def create_app():  # type: ignore[no-untyped-def]
+def create_app() -> FastAPI:
     """Construct the models FastAPI app (lazy import to keep package import cheap)."""
     from fany_models.api import create_app as _create_app
 

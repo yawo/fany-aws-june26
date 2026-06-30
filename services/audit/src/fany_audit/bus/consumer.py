@@ -82,7 +82,7 @@ class RedisFeedbackStream:
         try:
             client = self._connect()
             client.xadd(self._stream, {"event": json.dumps(payload, sort_keys=True)})
-        except Exception as exc:  # noqa: BLE001 - feedback must never crash the API
+        except Exception as exc:
             log.warning("feedback stream publish failed: %s", exc)
 
 
@@ -132,7 +132,7 @@ class AuditBusConsumer:
             return
         try:
             client.xgroup_create(self._stream, self._group, id="0", mkstream=True)
-        except Exception as exc:  # noqa: BLE001 - "BUSYGROUP" is benign on restart
+        except Exception as exc:
             if "BUSYGROUP" not in str(exc):
                 log.debug("xgroup_create %s: %s", self._stream, exc)
         self._group_ready = True
@@ -160,7 +160,7 @@ class AuditBusConsumer:
                 count=self._batch_size,
                 block=self._block_ms,
             )
-        except Exception as exc:  # noqa: BLE001 - consumer must keep running
+        except Exception as exc:
             log.warning("audit stream read failed: %s", exc)
             return 0
         for _stream, messages in response or []:
@@ -174,12 +174,12 @@ class AuditBusConsumer:
                     self._store.append(event)
                     client.xack(self._stream, self._group, msg_id)
                     appended += 1
-                except Exception as exc:  # noqa: BLE001 - bad/redelivered event
+                except Exception as exc:
                     log.warning("audit stream append failed for %s: %s", msg_id, exc)
                     # Ack redeliveries so the consumer is not stuck on a bad row.
                     try:
                         client.xack(self._stream, self._group, msg_id)
-                    except Exception:  # noqa: BLE001
+                    except Exception:
                         pass
         return appended
 
@@ -193,6 +193,18 @@ class AuditBusConsumer:
         self._store.append(event)
 
 
+class NullAuditBusConsumer:
+    """No-op audit-bus consumer for hermetic tests (no live Redis).
+
+    Exposes the same ``poll_once`` contract as :class:`AuditBusConsumer` so the
+    audit service's lifespan loop (``fany_audit.loop``) runs without touching
+    Redis when an in-memory store is injected (tests / dev).
+    """
+
+    def poll_once(self) -> int:
+        return 0
+
+
 def build_feedback_stream(redis_url: str | None = None) -> FeedbackStream:
     """Factory: Redis in production, no-op when Redis is not configured."""
     if not redis_url:
@@ -203,6 +215,7 @@ def build_feedback_stream(redis_url: str | None = None) -> FeedbackStream:
 __all__ = [
     "AUDIT_STREAM",
     "AuditBusConsumer",
+    "NullAuditBusConsumer",
     "CapturingFeedbackStream",
     "FEEDBACK_STREAM",
     "FeedbackStream",

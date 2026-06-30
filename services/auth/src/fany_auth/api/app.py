@@ -1,0 +1,166 @@
+"""FastAPI application for the auth service (AGENTS_15 §2.1).
+
+Exposes the AGENTS_15 surface:
+    GET  /healthz /readyz               Liveness + readiness (via fany_obs).
+    POST /auth/login                    Email + password -> tokens + user.
+    POST /auth/logout                   Revoke the refresh session.
+    POST /auth/refresh                  Exchange a refresh token for a fresh pair.
+    GET  /auth/me                       Principal claims + permissions.
+    POST /auth/forgot-password          Create a reset token (constant response).
+    POST /auth/reset-password            Consume the token + set a new password.
+    POST /auth/change-password          Auth-required: verify current, set new.
+    GET  /auth/google                   Redirect to Google's consent screen.
+    GET  /auth/google/callback           Exchange the code, issue tokens.
+    POST /auth/google/mobile             Exchange a Google id token (mobile/web).
+    POST /auth/register                  Self-registration (disabled by default).
+    POST /auth/mfa/enable                Generate TOTP secret + QR + backup codes.
+    POST /auth/mfa/verify                Verify a TOTP code; enable on first success.
+    POST /auth/mfa/disable               Disable MFA (password + code).
+    POST /auth/mfa/backup-codes          Regenerate backup codes.
+    POST /auth/login/mfa                 Complete login with the second factor.
+    GET  /auth/sso/{org_slug}            Redirect to the SSO IdP (SAML/OIDC).
+    GET  /auth/sso/{org_slug}/callback   Complete SSO + issue tokens.
+    POST /admin/sso                      Create an SSO configuration.
+    PUT  /admin/sso/{id}                 Update an SSO configuration.
+    DELETE /admin/sso/{id}              Delete an SSO configuration.
+
+Hermetic by default: in-memory user + session stores when no live postgres is
+configured (mirrors AGENTS_08/13/14). The service issues JWT access/refresh
+tokens (HS256 by default; RS256 is the documented upgrade path) and is the
+single source of truth for the principal claim set the portal BFF + admin
+service verify against (AGENTS_10/14 replace their signed-token seam with
+``decode_access_token``).
+"""
+
+from __future__ import annotations
+
+import os
+from typing import cast
+
+from fastapi import FastAPI
+
+from fany_auth.middleware.auth_middleware import CurrentUser, get_current_user
+from fany_auth.routes import register_routes
+from fany_auth.services import (
+    GoogleOAuthService,
+    InMemorySessionStore,
+    PasswordService,
+    SessionService,
+)
+from fany_auth.services.auth_service import AuthService
+from fany_auth.settings import AuthSettings
+from fany_auth.storage import AuthStore, build_store
+
+
+def _build_store() -> AuthStore:
+    dsn = os.environ.get("AUTH_DATABASE_URL", "")
+    return cast(AuthStore, build_store(dsn=dsn))
+
+
+def _build_sessions(*, expire_days: int) -> SessionService:
+    # In-memory by default (no live postgres in dev/CI). The postgres
+    # session backend lands with the production wiring; the contract is
+    # stable (SessionService is the seam).
+    return SessionService(InMemorySessionStore(), refresh_token_expire_days=expire_days)
+
+
+def _build_google(settings: AuthSettings) -> GoogleOAuthService:
+    return GoogleOAuthService(
+        client_id=settings.google_client_id,
+        client_secret=settings.google_client_secret,
+        redirect_uri=settings.google_redirect_uri,
+    )
+
+
+def create_app(
+    *,
+    settings: AuthSettings | None = None,
+    store: AuthStore | None = None,
+    sessions: SessionService | None = None,
+    google: GoogleOAuthService | None = None,
+    password_service: PasswordService | None = None,
+    allow_self_register: bool | None = None,
+) -> FastAPI:
+    from fany_obs import build_health_app
+
+    base = build_health_app("auth", ready_fn=lambda: True)
+    app = base
+    s = settings or AuthSettings()
+    app.state.auth_settings = s
+    app.state.store = store
+    app.state.sessions = sessions
+    app.state.google = google
+    app.state.password_service = password_service
+    app.state.allow_self_register = (
+        allow_self_register
+        if allow_self_register is not None
+        else os.environ.get("AUTH_ALLOW_SELF_REGISTER", "0") == "1"
+    )
+
+    def _store() -> AuthStore:
+        if app.state.store is not None:
+            return cast(AuthStore, app.state.store)
+        st = _build_store()
+        app.state.store = st
+        return st
+
+    def _sessions() -> SessionService:
+        if app.state.sessions is not None:
+            return cast(SessionService, app.state.sessions)
+        ss = _build_sessions(expire_days=s.refresh_token_expire_days)
+        app.state.sessions = ss
+        return ss
+
+    def _google() -> GoogleOAuthService:
+        if app.state.google is not None:
+            return cast(GoogleOAuthService, app.state.google)
+        g = _build_google(s)
+        app.state.google = g
+        return g
+
+    def _passwords() -> PasswordService:
+        if app.state.password_service is not None:
+            return cast(PasswordService, app.state.password_service)
+        ps = PasswordService()
+        app.state.password_service = ps
+        return ps
+
+    # AGENTS_16 §2.7/§2.8: MFA + SSO services. Built eagerly so the MFA/SSO
+    # routes are functional out of the box; the service returns 503 only when
+    # the store does not implement the AGENTS_16 MFA/SSO surface.
+    from fany_auth.services.oidc_service import OidcService
+    from fany_auth.services.saml_service import SamlService
+    from fany_auth.services.totp_service import TotpService
+
+    totp = TotpService()
+    saml = SamlService(sp_entity_id=s.saml_sp_entity_id)
+    oidc = OidcService()
+
+    service = AuthService(
+        store=_store(),
+        sessions=_sessions(),
+        settings=s,
+        password_service=_passwords(),
+        totp_service=totp,
+        saml_service=saml,
+        oidc_service=oidc,
+    )
+
+    @app.get("/")
+    async def root() -> dict[str, str]:
+        return {"service": "auth"}
+
+    register_routes(app, service=service, google=_google())
+    return app
+
+
+app = create_app()
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("AUTH_PORT", "8093")))
+
+
+__all__ = ["CurrentUser", "app", "create_app", "get_current_user"]

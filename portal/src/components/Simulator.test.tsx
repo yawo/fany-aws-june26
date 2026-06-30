@@ -10,6 +10,7 @@ vi.mock("../lib/bff", async () => {
   return {
     ...actual,
     simulatorSpec: vi.fn(),
+    getAccessToken: vi.fn(() => null),
   };
 });
 
@@ -57,7 +58,7 @@ describe("Simulator", () => {
       json: async () => ({ equity_value: 12_000_000, run_id: "r1", snapshot_version: "v20260101" }),
     }));
     globalThis.fetch = fetchMock as unknown as typeof fetch;
-    (getAccessToken as () => string | null) = vi.fn(() => null) as unknown as typeof getAccessToken;
+    (getAccessToken as ReturnType<typeof vi.fn>).mockReturnValue(null);
     renderSim();
     await waitFor(() => {
       expect(screen.getByText("Revenue growth")).toBeInTheDocument();

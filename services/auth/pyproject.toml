@@ -1,0 +1,26 @@
+[project]
+name = "fany-auth"
+version = "0.1.0"
+description = "Fany auth & RBAC service (AGENTS_15 + AGENTS_16). Email/password, Google OAuth, JWT session management, role-based access control, TOTP MFA, SSO (SAML/OIDC), and backup codes. Issues JWT access/refresh tokens and enforces RBAC + org isolation across the platform."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.30,<1",
+    "pydantic[email]>=2.9,<3",
+    "pyjwt>=2.8,<3",
+    "argon2-cffi>=23,<26",
+    "httpx>=0.27,<1",
+    "pyotp>=2.9,<3",
+    "bcrypt>=4,<6",
+    "cryptography>=43,<46",
+    "fany-config",
+    "fany-obs",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fany_auth"]
+force-include = {"src/fany_auth/py.typed" = "src/fany_auth/py.typed"}

@@ -13,29 +13,46 @@ import { GraphExplorer } from "./components/GraphExplorer";
 import { Simulator } from "./components/Simulator";
 import { RedFlags } from "./components/RedFlags";
 import { AuditTrail } from "./components/AuditTrail";
+import { Dashboard } from "./components/Dashboard";
+import { Settings } from "./components/Settings";
+import { Admin } from "./components/Admin";
+import { Teams } from "./components/Teams";
+import { Notifications } from "./components/Notifications";
+import { TeamSelector } from "./components/teams/TeamSelector";
 
 type Tab =
+  | "dashboard"
+  | "settings"
   | "workspace"
   | "checklist"
   | "graph"
   | "simulator"
   | "flags"
-  | "audit";
+  | "audit"
+  | "admin"
+  | "teams"
+  | "notifications";
 
 const TABS: { id: Tab; label: string }[] = [
+  { id: "dashboard", label: "Dashboard" },
+  { id: "settings", label: "Settings" },
   { id: "workspace", label: "Workspace" },
   { id: "checklist", label: "Checklist" },
   { id: "graph", label: "Graph" },
   { id: "simulator", label: "Simulator" },
   { id: "flags", label: "Red flags" },
   { id: "audit", label: "Audit" },
+  { id: "admin", label: "Admin" },
+  { id: "teams", label: "Teams" },
+  { id: "notifications", label: "Notifications" },
 ];
 
 function Shell() {
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [user, setUser] = useState<{ user_id: string; client_id: string } | null>(null);
   const [dealId, setDealId] = useState("");
-  const [tab, setTab] = useState<Tab>("workspace");
+  const [teamFilter, setTeamFilter] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("dashboard");
   const { push } = useToast();
 
   useEffect(() => {
@@ -95,15 +112,24 @@ function Shell() {
         </div>
       </header>
       <main id="main" aria-label="Deal workspace" className="max-w-6xl mx-auto px-4 py-6 space-y-6">
-        <label className="block text-sm">
-          Deal ULID
-          <input
-            value={dealId}
-            onChange={(e) => setDealId(e.target.value)}
-            placeholder="01J0DEAL000000000000000001"
-            className="block w-full max-w-md border border-gray-300 rounded px-2 py-1 font-mono"
-          />
-        </label>
+        <div className="flex flex-wrap gap-4 items-end">
+          <label className="block text-sm">
+            Deal ULID
+            <input
+              value={dealId}
+              onChange={(e) => setDealId(e.target.value)}
+              placeholder="01J0DEAL000000000000000001"
+              className="block w-full max-w-md border border-gray-300 rounded px-2 py-1 font-mono"
+            />
+          </label>
+          <div className="w-64">
+            <TeamSelector
+              selectedTeamId={teamFilter}
+              onChange={setTeamFilter}
+              label="Filter by team"
+            />
+          </div>
+        </div>
         <nav role="tablist" aria-label="Workspace sections" className="flex flex-wrap gap-2">
           {TABS.map((t) => (
             <button
@@ -122,7 +148,35 @@ function Shell() {
             </button>
           ))}
         </nav>
-        {dealId ? (
+        {tab === "dashboard" ? (
+          <section role="tabpanel" aria-label="Dashboard">
+            <Dashboard
+              onNewDeal={() => {
+                setTab("workspace");
+                setDealId("");
+              }}
+              onUpload={() => {
+                setTab("workspace");
+              }}
+            />
+          </section>
+        ) : tab === "settings" ? (
+          <section role="tabpanel" aria-label="Settings">
+            <Settings />
+          </section>
+        ) : tab === "admin" ? (
+          <section role="tabpanel" aria-label="Admin">
+            <Admin />
+          </section>
+        ) : tab === "teams" ? (
+          <section role="tabpanel" aria-label="Teams">
+            <Teams />
+          </section>
+        ) : tab === "notifications" ? (
+          <section role="tabpanel" aria-label="Notifications">
+            <Notifications />
+          </section>
+        ) : dealId ? (
           <section role="tabpanel" aria-label={tab}>
             {tab === "workspace" && (
               <Workspace dealId={dealId} clientId={user.client_id} />

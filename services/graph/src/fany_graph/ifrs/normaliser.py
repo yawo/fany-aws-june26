@@ -27,6 +27,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from fany_graph.ifrs.coverage import get_coverage_stats
+
 log = logging.getLogger("fany_graph.ifrs")
 
 #: Confidence below which a result is flagged for human review (AGENTS_02).
@@ -183,13 +185,15 @@ class IFRSNormaliser:
         yields ``status="pending_review", canonical_ifrs=None``.
         """
         if not reported_label or not reported_label.strip():
-            return self._no_match(reported_label, jurisdiction, statement, "none")
+            result = self._no_match(reported_label, jurisdiction, statement, "none")
+            get_coverage_stats().record(via=result.via, status=result.status)
+            return result
         jx = jurisdiction.upper().strip()
         stmt = statement.lower().strip()
         # 1. Deterministic (exact, folded) match scoped by jurisdiction+statement.
         det = self._deterministic(reported_label, jx, stmt)
         if det is not None:
-            return NormalisationResult(
+            result = NormalisationResult(
                 reported_label=reported_label,
                 jurisdiction=jurisdiction,
                 statement=statement,
@@ -200,20 +204,24 @@ class IFRSNormaliser:
                 via="deterministic",
                 ifrs_mapping_version=self.ifrs_mapping_version,
             )
+            get_coverage_stats().record(via=result.via, status=result.status)
+            return result
         # 2. Fuzzy match against mappings (same jurisdiction+statement) then the
         #    canonical taxonomy.
         fuzzy = self._fuzzy(reported_label, jx, stmt)
         if fuzzy is not None and fuzzy[1] >= FUZZY_MIN_RATIO:
             canonical, confidence, rule_id = fuzzy
-            return self._finish(
+            result = self._finish(
                 reported_label, jurisdiction, statement, canonical, confidence, rule_id, "fuzzy"
             )
+            get_coverage_stats().record(via=result.via, status=result.status)
+            return result
         # 3. LLM fallback.
         llm = self._llm(reported_label, jurisdiction, statement)
         if llm is not None and llm[0] is not None:
             llm_canonical, llm_confidence = llm
             assert llm_canonical is not None  # guarded above
-            return self._finish(
+            result = self._finish(
                 reported_label,
                 jurisdiction,
                 statement,
@@ -222,7 +230,11 @@ class IFRSNormaliser:
                 None,
                 "llm",
             )
-        return self._no_match(reported_label, jurisdiction, statement, "none")
+            get_coverage_stats().record(via=result.via, status=result.status)
+            return result
+        result = self._no_match(reported_label, jurisdiction, statement, "none")
+        get_coverage_stats().record(via=result.via, status=result.status)
+        return result
 
     # ------------------------------------------------------------------ stages
     def _deterministic(self, label: str, jx: str, stmt: str) -> _Mapping | None:
@@ -293,7 +305,7 @@ class IFRSNormaliser:
             messages = [{"role": "user", "content": prompt}]
             raw = self.llm_fallback("fast_extract", messages)
             return self._parse_llm(str(raw))
-        except Exception as exc:  # noqa: BLE001 - LLM failures degrade to no match
+        except Exception as exc:
             log.warning("LLM IFRS fallback failed: %s", exc)
             return None
 

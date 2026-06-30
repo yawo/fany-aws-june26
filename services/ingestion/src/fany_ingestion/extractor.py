@@ -63,7 +63,7 @@ def _has_docling() -> bool:
         from docling.document_converter import DocumentConverter  # noqa: F401
 
         return True
-    except Exception:  # noqa: BLE001
+    except Exception:  # optional dep; missing in dev/CI
         return False
 
 
@@ -102,7 +102,7 @@ def _extract_with_docling(
             try:
                 data = cast("Any", item).export_to_dataframe()
                 rows = [[str(c) for c in row] for row in data.values.tolist()]
-            except Exception:  # noqa: BLE001
+            except Exception:  # docling table parse is best-effort
                 rows = []
             tables.append(Table(rows=rows, page=page_no))
         else:
@@ -133,7 +133,7 @@ def extract(
         try:
             text_blocks, tables, pages = _extract_with_docling(content, filename)
             via = "docling"
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:  # docling optional; fall back to pypdf
             log.warning("docling extraction failed (%s); falling back to pypdf", exc)
 
     if not text_blocks and filename.lower().endswith(".pdf"):

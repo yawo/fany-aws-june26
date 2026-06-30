@@ -1,0 +1,21 @@
+id: cfi.revenue.variable_consideration
+version: "1.0.0"
+name: Variable consideration constraint
+ifrs_ref: IFRS 15
+cfi_ref: CFI-REV-3.3
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [Revenue]
+    - op: ratio_gt
+      numerator: { op: line_item.extra, key: variable_portion }
+      denominator: { op: line_item.value }
+      threshold: 0.2
+action:
+  type: flag
+  category: revenue_uncertainty
+  materiality: high
+  confidence_weight: 0.8
+  recommended_verification: "Assess constraint application; verify if reversal probable for variable amounts (IFRS 15)."
+source: cfi-base

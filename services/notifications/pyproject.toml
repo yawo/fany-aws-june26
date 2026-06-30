@@ -1,0 +1,20 @@
+[project]
+name = "fany-notifications"
+version = "0.1.0"
+description = "Fany notification service (PLAN_ADDITION_1 §15). Owns the notification inbox/queue: per-user notification preferences + the notifications table + the §15.3 endpoints. Hermetic by default: in-memory store when no live postgres is configured (mirrors AGENTS_08/13/14/15/16)."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.30,<1",
+    "pydantic>=2.9,<3",
+    "fany-config",
+    "fany-obs",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fany_notifications"]
+force-include = {"src/fany_notifications/py.typed" = "src/fany_notifications/py.typed"}

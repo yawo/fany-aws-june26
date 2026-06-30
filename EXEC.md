@@ -185,6 +185,105 @@ AGENTS_10 (Client Portal)
 
 ---
 
+### Wave 8.5: User Dashboard
+**Agent:** AGENTS_12
+**Parallel-safe:** No — Depends on AGENTS_10 (portal BFF + SPA) and the upstream services it aggregates (AGENTS_01/05/08/09).
+
+```
+AGENTS_12 (User Dashboard)
+├── Dashboard aggregation service (services/dashboard)
+├── /bff/dashboard/* routes on the portal BFF
+└── Dashboard SPA component (deal pipeline, recent analyses, usage)
+```
+
+**Gate (M8.6):**
+- User sees their deal pipeline, recent analyses, and usage stats behind auth
+
+---
+
+### Wave 8.6: Settings, Admin, Auth
+**Agents:** AGENTS_13, AGENTS_14, AGENTS_15
+**Parallel-safe:** Yes after AGENTS_10 — independent services behind the BFF.
+
+```
+AGENTS_13 (Settings)   AGENTS_14 (Admin)   AGENTS_15 (Auth & RBAC)
+├── services/settings   ├── services/admin  ├── services/auth
+├── /bff/settings/*     ├── /bff/admin/*    ├── /auth/* (IdP)
+└── Settings SPA        └── AdminPanel SPA └── JWT verify seam
+```
+
+**Gate (M8.7/M8.8/M8.5):**
+- User saves preferences; admin manages users/orgs/licenses; email/password + Google OAuth login enforces roles
+
+---
+
+### Wave 8.7: Billing & MFA
+**Agent:** AGENTS_16
+**Parallel-safe:** No — extends AGENTS_15 (auth) with TOTP MFA + SSO and adds the billing service.
+
+```
+AGENTS_16 (Billing & MFA)
+├── services/billing (Stripe checkout, subscription, invoice history, credit allocation)
+├── /bff/billing/* + /bff/admin/billing/* routes
+├── MFA + SSO routes on services/auth
+└── BillingSection + SecuritySection SPA
+```
+
+**Gate (M10):**
+- Stripe checkout + subscription management + TOTP MFA work end-to-end
+
+---
+
+### Wave 8.8: Teams & Integrations
+**Agents:** AGENTS_17, AGENTS_18
+**Parallel-safe:** Yes after Wave 8.7 — independent services behind the BFF.
+
+```
+AGENTS_17 (Teams)             AGENTS_18 (Integrations)
+├── services/teams            ├── services/integrations
+├── /bff/teams/* routes       ├── /bff/integrations/{webhooks,data-rooms,api-keys}/*
+├── Teams SPA + TeamSelector  └── public /api/v1/* (API-key middleware)
+└── permission resolver       └── HMAC-signed webhook delivery
+```
+
+**Gate (M11):**
+- Teams, webhooks, data-room connectors, API keys all work behind auth
+
+---
+
+### Wave 8.9: White-label
+**Agent:** AGENTS_19
+**Parallel-safe:** No — depends on AGENTS_18 (integrations) for the data-room seam.
+
+```
+AGENTS_19 (White-label)
+├── services/branding (brand config, custom domains, email templates)
+├── /bff/branding{,/domains,/email-templates}/* routes
+└── BrandingSection + EmailTemplatesSection SPA
+```
+
+**Gate (M12):**
+- Custom branding, custom domains (DNS verify + ACME TLS), email templates render
+
+---
+
+### Wave 8.10: Notification System
+**Plan ref:** PLAN_ADDITION_1 §15 (cross-cutting M10 concern; not assigned to an AGENTS file).
+**Parallel-safe:** Yes after Wave 8.7 — the billing service fans into it; the BFF + SPA are additive.
+
+```
+§15 (Notification System)
+├── services/notifications (notification_preferences + notifications tables)
+├── /bff/notifications{,/unread-count,/read-all,/{id}/read,/preferences}/* routes
+├── POST /notifications/emit (admin-gated fan-in; billing NotificationSink uses it)
+└── Notifications SPA inbox
+```
+
+**Gate (§15):**
+- `GET /notifications` returns the principal's inbox; `POST /notifications/{id}/read` + `/read-all` + `GET /notifications/unread-count` work; billing `credit.low` fans into the inbox when `NOTIFICATIONS_BASE_URL` is set
+
+---
+
 ### Wave 9: E2E Integration
 **Agent:** AGENTS_11
 **Parallel-safe:** No — Final validation.

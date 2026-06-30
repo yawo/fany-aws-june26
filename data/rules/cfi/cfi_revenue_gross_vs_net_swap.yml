@@ -1,0 +1,23 @@
+id: cfi.revenue.gross_vs_net_swap
+version: "1.0.0"
+name: Gross/net revenue classification swap
+ifrs_ref: IFRS 15
+cfi_ref: CFI-REV-3.4
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [Revenue]
+    - op: line_item.reported_label_contains
+      needle: reclassified
+    - op: ratio_gt
+      numerator: { op: line_item.extra, key: prior_year_gross }
+      denominator: { op: line_item.value }
+      threshold: 1.5
+action:
+  type: flag
+  category: revenue_classification
+  materiality: high
+  confidence_weight: 0.85
+  recommended_verification: "Verify change in control assessment; assess impact on comparability (IFRS 15)."
+source: cfi-base

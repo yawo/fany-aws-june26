@@ -10,7 +10,10 @@
 `POST /anonymise` (owned by AGENTS_08, contract in
 `packages/fany-config/src/fany_config/anonymise.py`). Consumed by:
 
-- **AGENTS_01** — on upload, to produce a redacted view of stored documents.
+- **AGENTS_01** — on upload, to produce a redacted view of stored documents
+  (`services/ingestion/src/fany_ingestion/presidio.py` POSTs to
+  `{PRESIDIO_ENDPOINT}/anonymise` when `PRESIDIO_ENABLED=true`, failing
+  closed on transport/parse errors rather than leaking PII).
 - **AGENTS_03** — before external LLM calls where policy requires it
   (AGENTS_03 `test_presidio_before_llm.py`, gated by `REQUIRES_AGENTS_08=1`).
 
@@ -75,6 +78,20 @@ original text exactly.
 | :-- | :-- | :-- |
 | `PRESIDIO_ENABLED` | `false` | When `false`, the in-process mock redactor is used and the response carries `skipped=true` (+ the `X-Presidio-Skipped` header on the ingestion proxy). When `true`, the service POSTs to `{PRESIDIO_ENDPOINT}/anonymise`. |
 | `PRESIDIO_ENDPOINT` | `http://presidio:5000` | The real Presidio analyzer+anonymizer HTTP service (AGENTS_00 owns the image). |
+| `PRESIDIO_PORT` | `5000` | Host port for the Presidio analyzer container (FULL_REVIEW_1 B1). |
+| `PRESIDIO_ANONYMIZER_PORT` | `5001` | Host port for the Presidio anonymizer sidecar (FULL_REVIEW_1 B1). |
+
+## 5.1. The Presidio container (FULL_REVIEW_1 B1)
+
+The `presidio` + `presidio-anonymizer` services are defined in
+`infra/docker-compose.yml`. The analyzer image
+(`mcr.microsoft.com/presidio-analyzer:latest`) listens on `:5000` and proxies
+the `/anonymise` contract; the anonymizer sidecar replaces detected entities
+with tokens. Both carry a healthcheck so `make e2e-infra` waits for them.
+
+To run the live Presidio variant: copy `.env.example` to `.env`, set
+`PRESIDIO_ENABLED=true`, then `make up && REQUIRES_INFRA=1 REQUIRES_AGENTS_08=1
+uv run pytest tests/e2e/test_presidio_integration.py::test_live_presidio_pipeline`.
 
 The mock redactor is deterministic: the same input + entities always produce
 the same anonymised text + mapping, so tests are stable and the EU AI Act

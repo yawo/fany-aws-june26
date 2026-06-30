@@ -1,0 +1,23 @@
+[project]
+name = "fany-branding"
+version = "0.1.0"
+description = "Fany white-label / branding service (AGENTS_19). Custom branding, custom domains (DNS + TLS), and email templates for white-label deployments. Hermetic by default: in-memory branding store when no live postgres is configured (mirrors AGENTS_08/13/14/15/16/17/18)."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.30,<1",
+    "pydantic[email]>=2.9,<3",
+    "httpx>=0.27,<1",
+    "python-multipart>=0.0.12,<1",
+    "Jinja2>=3.1,<4",
+    "fany-config",
+    "fany-obs",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fany_branding"]
+force-include = {"src/fany_branding/py.typed" = "src/fany_branding/py.typed"}

@@ -1,0 +1,21 @@
+id: cfi.working_capital.accrued_liability_decline
+version: "1.0.0"
+name: Accrued liabilities decline
+ifrs_ref: IAS 37
+cfi_ref: CFI-WC-1.4
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [AccruedLiabilities]
+    - op: ratio_gt
+      numerator: { op: relative.value, canonical: PriorYearAccruedLiabilities }
+      denominator: { op: line_item.value }
+      threshold: 1.5
+action:
+  type: flag
+  category: working_capital_quality
+  materiality: medium
+  confidence_weight: 0.7
+  recommended_verification: "Check if accrued liabilities released to profit; assess if accrual was ever appropriate (IAS 37)."
+source: cfi-base

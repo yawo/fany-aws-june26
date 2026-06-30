@@ -1,0 +1,21 @@
+id: cfi.balance_sheet.fair_value_level3
+version: "1.0.0"
+name: Level 3 fair value concentration
+ifrs_ref: IFRS 13
+cfi_ref: CFI-BS-7.1
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [FinancialAssetsAtFvtpl, FinancialAssetsAtFvoci]
+    - op: ratio_gt
+      numerator: { op: line_item.extra, key: level3_portion }
+      denominator: { op: line_item.value }
+      threshold: 0.25
+action:
+  type: flag
+  category: fair_value_risk
+  materiality: high
+  confidence_weight: 0.8
+  recommended_verification: "Review valuation techniques; assess sensitivity to unobservable inputs (IFRS 13)."
+source: cfi-base

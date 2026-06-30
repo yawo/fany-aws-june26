@@ -42,3 +42,12 @@ def _dummy_env(monkeypatch: pytest.MonkeyPatch) -> None:
     import fany_llm.router as router_mod
 
     router_mod.reset_client_cache()
+
+    # FULL_REVIEW_1 D3: reset the LLM cost tracker singleton so cost-tracking
+    # tests do not leak spend across each other or into the rest of the suite.
+    try:
+        from fany_llm.cost import set_tracker
+
+        set_tracker(None)
+    except Exception:
+        pass

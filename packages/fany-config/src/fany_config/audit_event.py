@@ -67,6 +67,21 @@ class AuditEventType(StrEnum):
     AUDIT_EXPORTED = "audit.exported"
     FEEDBACK_RECORDED = "feedback.recorded"
 
+    # AGENTS_14 — admin panel actions (every admin action emits an audit event;
+    # AGENTS_14 §4). Additive members of the closed vocabulary.
+    USER_INVITED = "user.invited"
+    USER_DEACTIVATED = "user.deactivated"
+    USER_ROLE_CHANGED = "user.role_changed"
+    USER_PASSWORD_RESET = "user.password_reset"
+    ORGANIZATION_CREATED = "organization.created"
+    ORGANIZATION_CREDITS_ADJUSTED = "organization.credits_adjusted"
+    ORGANIZATION_TIER_CHANGED = "organization.tier_changed"
+    FEATURE_ENABLED = "feature.enabled"
+    FEATURE_DISABLED = "feature.disabled"
+    FEATURE_OVERRIDE_SET = "feature.override_set"
+    SYSTEM_MAINTENANCE_ENABLED = "system.maintenance_enabled"
+    SYSTEM_MAINTENANCE_DISABLED = "system.maintenance_disabled"
+
 
 class AuditEvent(BaseModel):
     """Canonical, versioned, append-only audit trail row.

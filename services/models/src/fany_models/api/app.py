@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field
 
 from fany_models.assumptions import NullAuditBus
 from fany_models.dcf import DCFResult
-from fany_models.excel_export import export_dcf, export_lbo
+from fany_models.excel_export import export_combined, export_dcf, export_lbo
 from fany_models.lbo import LBOResult
 from fany_models.runners import AdjustedFinancialsLoader, ModelsRunner
 
@@ -47,19 +47,64 @@ class ExcelRef(BaseModel):
     snapshot_version: str | None = None
 
 
+class _RunCache:
+    """In-memory run cache with JSON persistence to disk (survives restarts)."""
+
+    def __init__(self, cache_dir: str | None = None) -> None:
+        import pathlib
+
+        self._mem: dict[str, Any] = {}
+        self._dir = pathlib.Path(cache_dir or "/tmp/fany-models-cache")
+        self._dir.mkdir(parents=True, exist_ok=True)
+        self._load()
+
+    def _load(self) -> None:
+        import json
+
+        for f in self._dir.glob("*.json"):
+            try:
+                data = json.loads(f.read_text())
+                # ponytail: store raw dicts; re-hydration into typed objects on GET
+                self._mem[f.stem] = data
+            except Exception:
+                pass
+
+    def get(self, run_id: str) -> Any:
+        return self._mem.get(run_id)
+
+    def put(self, run_id: str, result: Any) -> None:
+        import json
+
+        self._mem[run_id] = result
+        try:
+            path = self._dir / f"{run_id}.json"
+            path.write_text(json.dumps(result.to_dict()))
+        except Exception:
+            pass
+
+    def values(self) -> Any:
+        return self._mem.values()
+
+
 def _make_loader() -> AdjustedFinancialsLoader | None:
-    # In tests the runner is injected with an in-memory loader; in production
-    # the HTTP loader is the default.
     return None
 
 
 def create_app(runner: ModelsRunner | None = None) -> FastAPI:
-    from fany_obs import build_health_app
+    import os
+
+    from fany_obs import LLMCostTracker, build_health_app, mount_llm_metrics
 
     base = build_health_app("models", ready_fn=lambda: True)
     app = base
     app.state.runner = runner
-    app.state.run_cache = {}
+    app.state.run_cache = _RunCache(os.environ.get("MODELS_CACHE_DIR"))
+    # FULL_REVIEW_1 D3: mount /metrics/llm so any models-side LLM spend is
+    # observable (the Damodaran refresh + DCF/LBO assumptions path).
+    try:
+        mount_llm_metrics(app, LLMCostTracker())
+    except Exception:  # pragma: no cover - mount must never break boot
+        pass
 
     def _runner() -> ModelsRunner:
         stored = getattr(app.state, "runner", None)
@@ -91,7 +136,7 @@ def create_app(runner: ModelsRunner | None = None) -> FastAPI:
             result = runner.run_dcf(deal_id, run_id=run_id, af=af)
         except ValueError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
-        app.state.run_cache[run_id] = result
+        app.state.run_cache.put(run_id, result)
         return result.to_dict()
 
     @app.post("/models/lbo", response_model_exclude_none=True, status_code=201)
@@ -101,6 +146,8 @@ def create_app(runner: ModelsRunner | None = None) -> FastAPI:
     ) -> dict[str, Any]:
         from fany_config import AdjustedFinancials, new_id
 
+        from fany_models.lbo import LBOModel
+
         runner = _runner()
         run_id = str(new_id())
         af = (
@@ -108,17 +155,26 @@ def create_app(runner: ModelsRunner | None = None) -> FastAPI:
             if body.adjusted_financials
             else None
         )
+        # Forward entry_multiple/debt_pct when provided (L5-G4).
+        lbo = runner.lbo
+        if body.entry_multiple is not None or body.debt_pct is not None:
+            kwargs: dict[str, float] = {}
+            if body.entry_multiple is not None:
+                kwargs["entry_multiple"] = body.entry_multiple
+            if body.debt_pct is not None:
+                kwargs["debt_pct"] = body.debt_pct
+            lbo = LBOModel(**kwargs)
+        af = af or runner.load_adjusted_financials(deal_id)
         try:
-            result = runner.run_lbo(deal_id, run_id=run_id, af=af)
+            result = lbo.run(af, run_id=run_id, audit_bus=runner.audit_bus)
         except ValueError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
-        app.state.run_cache[run_id] = result
+        app.state.run_cache.put(run_id, result)
         return result.to_dict()
 
     @app.get("/models/{run_id}/excel")
     async def excel(run_id: str) -> Response:
-        cache = getattr(app.state, "run_cache", {})
-        cached = cache.get(run_id)
+        cached = app.state.run_cache.get(run_id)
         if cached is None:
             raise HTTPException(status_code=404, detail=f"no model run {run_id}")
         if isinstance(cached, DCFResult):
@@ -131,6 +187,27 @@ def create_app(runner: ModelsRunner | None = None) -> FastAPI:
             content=content,
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             headers={"Content-Disposition": f"attachment; filename=fany_model_{run_id}.xlsx"},
+        )
+
+    @app.get("/models/{deal_id}/excel/combined")
+    async def excel_combined(deal_id: str) -> Response:
+        dcf_result = None
+        lbo_result = None
+        for v in app.state.run_cache.values():
+            if isinstance(v, DCFResult) and getattr(v, "deal_id", None) == deal_id:
+                dcf_result = v
+            elif isinstance(v, LBOResult) and getattr(v, "deal_id", None) == deal_id:
+                lbo_result = v
+        if dcf_result is None or lbo_result is None:
+            raise HTTPException(
+                status_code=404,
+                detail=f"need both DCF and LBO runs for deal {deal_id}",
+            )
+        content = export_combined(dcf_result, lbo_result)
+        return Response(
+            content=content,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={"Content-Disposition": f"attachment; filename=fany_combined_{deal_id}.xlsx"},
         )
 
     @app.post("/models/damodaran/refresh")

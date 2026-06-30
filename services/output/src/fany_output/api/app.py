@@ -24,6 +24,7 @@ from typing import Annotated, Any
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import Response
 
+from fany_output.brand_loader import BrandLoader, build_brand_loader
 from fany_output.contracts import (
     TEMPLATE_VERSION,
     OutputBundle,
@@ -38,7 +39,7 @@ from fany_output.pack_service import (
     OutputPackService,
     PackStore,
 )
-from fany_output.render import PackRenderer
+from fany_output.render import BrandConfig, PackRenderer
 
 
 class PackResponse(OutputBundle):
@@ -58,6 +59,8 @@ def create_app(
     *,
     service: OutputPackService | None = None,
     store: PackStore | None = None,
+    renderer: PackRenderer | None = None,
+    brand_loader: BrandLoader | None = None,
 ) -> FastAPI:
     from fany_obs import build_health_app
 
@@ -65,6 +68,8 @@ def create_app(
     app = base
     app.state.service = service
     app.state.store = store
+    app.state.renderer = renderer
+    app.state.brand_loader = brand_loader
 
     def _service() -> OutputPackService:
         if app.state.service is not None:
@@ -80,6 +85,20 @@ def create_app(
         app.state.store = st
         return st
 
+    def _renderer() -> PackRenderer:
+        if app.state.renderer is not None:
+            return app.state.renderer  # type: ignore[no-any-return]
+        r = PackRenderer()
+        app.state.renderer = r
+        return r
+
+    def _brand_loader() -> BrandLoader:
+        if app.state.brand_loader is not None:
+            return app.state.brand_loader  # type: ignore[no-any-return]
+        bl = build_brand_loader(os.environ.get("BRANDING_BASE_URL", ""))
+        app.state.brand_loader = bl
+        return bl
+
     @app.get("/")
     async def root() -> dict[str, str]:
         return {"service": "output"}
@@ -87,6 +106,9 @@ def create_app(
     @app.post("/output/pack", response_model=PackResponse, status_code=201)
     async def build_pack(
         deal_id: Annotated[str, Query(description="Deal ULID to render the pack for.")],
+        organization_id: Annotated[
+            str | None, Query(description="Org ULID to resolve the white-label brand for.")
+        ] = None,
     ) -> dict[str, Any]:
         svc = _service()
         store = _store()
@@ -94,7 +116,13 @@ def create_app(
             ctx = svc.build_context(deal_id)
         except ValueError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
-        rendered = PackRenderer().render(ctx)
+        # White-label brand (AGENTS_19 §2.9): resolve the org's brand config
+        # from the branding service; fall back to the default when no org is
+        # supplied or the branding service is unreachable.
+        brand: BrandConfig | None = None
+        if organization_id:
+            brand = _brand_loader().load(organization_id)
+        rendered = _renderer().render(ctx, brand=brand)
         one_url = store.put_pdf(deal_id, "one_page", rendered.one_page_pdf)
         pack_url = store.put_pdf(deal_id, "analysis_pack", rendered.analysis_pack_pdf)
         audit_json = _audit_json_bytes(ctx.audit_ref)

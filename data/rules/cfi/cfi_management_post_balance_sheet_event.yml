@@ -1,0 +1,17 @@
+id: cfi.management_post_balance_sheet_event
+version: "1.0.0"
+name: Post-balance-sheet adjusting event
+ifrs_ref: IAS 10
+cfi_ref: CFI-MGT-1.2
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [AdjustingEventPostBalanceSheetDate]
+action:
+  type: flag
+  category: subsequent_event
+  materiality: high
+  confidence_weight: 0.85
+  recommended_verification: "Assess if event provides evidence of condition at balance sheet date; adjust accordingly (IAS 10)."
+source: cfi-base

@@ -20,7 +20,7 @@ from typing import Annotated, Any
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
-from fany_agents.harness import AgentsRunner, get_run_store
+from fany_agents.harness import AgentsRunner
 from fany_agents.harness.audit import NullAuditBus
 from fany_agents.harness.runner import AgentsRunner as _Runner  # noqa: F401  (re-export)
 from fany_agents.specialists import default_registry
@@ -74,11 +74,19 @@ class RunDetailResponse(BaseModel):
 
 
 def create_app(runner: AgentsRunner | None = None) -> FastAPI:
-    from fany_obs import build_health_app
+    from fany_obs import LLMCostTracker, build_health_app, mount_llm_metrics
 
     base = build_health_app("agents", ready_fn=lambda: True)
     app = base
     app.state.runner = runner
+    # FULL_REVIEW_1 D3: mount /metrics/llm on every LLM-calling service so the
+    # cost moat is observable per service. In-process tracker (no DB) so the
+    # endpoint is available in dev; production wires a postgres-backed tracker
+    # at startup via fany_llm.set_tracker.
+    try:
+        mount_llm_metrics(app, LLMCostTracker())
+    except Exception:  # pragma: no cover - mount must never break boot
+        pass
 
     def _runner() -> AgentsRunner:
         if app.state.runner is not None:
@@ -89,6 +97,21 @@ def create_app(runner: AgentsRunner | None = None) -> FastAPI:
         )
         app.state.runner = r
         return r
+
+    def _run_store() -> Any:
+        # FULL_REVIEW_1 G1: persist runs to postgres when AGENTS_DATABASE_URL (or
+        # the shared POSTGRES_DSN) is set, so a restart does not lose the run
+        # list + adjusted_financials. Falls back to the in-memory store (hermetic
+        # tests / dev) when neither is configured.
+        import os
+
+        from fany_agents.harness import get_run_store
+
+        # FULL_REVIEW_1 G1: only persist when AGENTS_DATABASE_URL is explicitly
+        # set (production compose). Do not fall back to POSTGRES_DSN (hermetic
+        # tests set it but have no agent_runs table).
+        dsn = os.environ.get("AGENTS_DATABASE_URL")
+        return get_run_store(dsn)
 
     @app.get("/")
     async def root() -> dict[str, str]:
@@ -126,7 +149,7 @@ def create_app(runner: AgentsRunner | None = None) -> FastAPI:
 
     @app.get("/agents/runs")
     async def list_runs() -> dict[str, Any]:
-        store = get_run_store()
+        store = _run_store()
         return {"runs": [r.to_dict() for r in store.all_runs()], "count": len(store.all_runs())}
 
     return app

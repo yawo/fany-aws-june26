@@ -1,13 +1,7 @@
-"""Health/readiness FastAPI app factory.
-
-`build_health_app(service_name, ready_fn)` returns an app exposing:
-    GET /healthz  -> 200 {"status": "ok", "service": <name>}   (liveness)
-    GET /readyz   -> 200 if ready_fn() else 503                 (readiness)
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -19,9 +13,24 @@ from fastapi.responses import JSONResponse
 ReadyFn = Callable[[], bool]
 
 
-def build_health_app(service_name: str, ready_fn: ReadyFn | None = None) -> FastAPI:
-    """Return a FastAPI app with /healthz and /readyz for ``service_name``."""
-    app = FastAPI(title=f"{service_name} health", docs_url=None, redoc_url=None)
+def build_health_app(
+    service_name: str,
+    ready_fn: ReadyFn | None = None,
+    lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]] | None = None,
+) -> FastAPI:
+    """Return a FastAPI app with /healthz and /readyz for ``service_name``.
+
+    ``lifespan`` is an optional async context manager that FastAPI runs on
+    startup/shutdown; services use it to start background pollers (e.g. the
+    AGENTS_04 feedback consumer, the AGENTS_08 audit-bus consumer) that must
+    run for the lifetime of the app, not just per-request.
+    """
+    app = FastAPI(
+        title=f"{service_name} health",
+        docs_url=None,
+        redoc_url=None,
+        lifespan=lifespan,
+    )
 
     @app.get("/healthz")
     async def healthz() -> dict[str, str]:
@@ -33,7 +42,7 @@ def build_health_app(service_name: str, ready_fn: ReadyFn | None = None) -> Fast
             return {"status": "ready", "service": service_name}
         try:
             ok = bool(ready_fn())
-        except Exception as exc:  # noqa: BLE001 - readiness should never 500
+        except Exception as exc:
             return JSONResponse(
                 status_code=503,
                 content={"status": "not ready", "service": service_name, "error": str(exc)},
@@ -48,7 +57,7 @@ def build_health_app(service_name: str, ready_fn: ReadyFn | None = None) -> Fast
     return app
 
 
-def mount_llm_metrics(app: FastAPI, tracker: LLMCostTracker) -> None:  # noqa: F821
+def mount_llm_metrics(app: FastAPI, tracker: LLMCostTracker) -> None:
     """Mount GET /metrics/llm on ``app`` exposing the tracker's Prometheus output."""
     from fastapi import Response
 

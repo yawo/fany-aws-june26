@@ -6,6 +6,16 @@ mandate). No service instantiates an OpenAI client directly.
 
 from __future__ import annotations
 
+from fany_llm.cost import get_tracker, record_call, set_tracker
+from fany_llm.embeddings import EMBEDDINGS_CATEGORY, create_embeddings
 from fany_llm.router import chat_complete, get_client
 
-__all__ = ["chat_complete", "get_client"]
+__all__ = [
+    "EMBEDDINGS_CATEGORY",
+    "chat_complete",
+    "create_embeddings",
+    "get_client",
+    "get_tracker",
+    "record_call",
+    "set_tracker",
+]

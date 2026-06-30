@@ -172,6 +172,7 @@ Parallelism: after AGENTS_00 lands, AGENTS_01 and AGENTS_02 run in parallel. AGE
 | M6 — Models + audit | 07, 08 | DCF/LBO populated from adjusted financials; every action appears in audit trail JSON; feedback writeback updates rule version |
 | M7 — Outputs | 09 | One-page PDF + EBITDA bridge waterfall render from a fixture run; Excel export opens |
 | M8 — Portal | 10 | Upload + view one-page + run scenario simulator in browser |
+| M8.6 — Dashboard | 12 | User sees their deal pipeline, recent analyses, and usage stats |
 | M9 — Wirecard & compliance | 11 | Full Wirecard 2016-2018 run end-to-end surfaces ≥3 of the 4 PRD red flags; EU AI Act evidence pack assembled |
 
 ## 6. Cross-cutting success criteria (apply to all agents)
@@ -197,12 +198,21 @@ The single source of truth for "done" is the M9 gate: a Wirecard run that surfac
 
 ## 8. Post-MVP roadmap (declared, not implemented now)
 
+> Note: the extended milestones below were renumbered by `PLAN_ADDITION_1.md`
+> §16 (M10 = Billing & MFA, M11 = Teams & Integrations, M12 = White-label).
+> The roadmap rows below keep their original MVP-era labels (M10–M13) for the
+> post-MVP items they describe; they do not collide with the extended
+> milestone numbers in `PLAN_ADDITION_1.md` §16, which track the in-scope
+> delivery (AGENTS_12–19 + §15). Data-room connectors (M11 below) are now
+> partially in scope via AGENTS_18; pricing/billing (M13 below) is in scope
+> via AGENTS_16.
+
 | Milestone | Scope | Owner | Rationale |
 | :-- | :-- | :-- | :-- |
-| M10 — Portfolio monitoring | Recurring company-level financial snapshots, covenant tracking, EUR 800/company/month | Future / AGENTS_12 | PRD revenue model year 2; data model must support recurring snapshots from today |
-| M11 — Data-room connectors | Datasite / Intralinks / Ansarada API integration | Future | PRD year-two feature |
+| M10 — Portfolio monitoring | Recurring company-level financial snapshots, covenant tracking, EUR 800/company/month | Future | PRD revenue model year 2; data model must support recurring snapshots from today (AGENTS_12 dashboard renders current state; recurring snapshots are post-MVP) |
+| M11 — Data-room connectors | Datasite / Intralinks / Ansarada API integration | Partial (AGENTS_18) / Future | PRD year-two feature; AGENTS_18 ships the connector contract + mock providers |
 | M12 — Unsloth fine-tuned model | Training data export pipeline from audit trail; fine-tune on 200+ deal adjustments | Future / AGENTS_04 + AGENTS_08 | PRD "month 18+" cost moat; schema designed today so data is usable later |
-| M13 — Pricing/billing integration | Deal tracking for per-deal engagement billing; `deal.status`, `deal.completed_at` fields; usage export from audit trail | Future | PRD Session 4 pricing models; AGENTS_08 audit trail already logs per-deal metadata — schema supports this extension |
+| M13 — Pricing/billing integration | Deal tracking for per-deal engagement billing; `deal.status`, `deal.completed_at` fields; usage export from audit trail | In scope (AGENTS_16) | PRD Session 4 pricing models; AGENTS_08 audit trail already logs per-deal metadata — schema supports this extension |
 
 ## 9. EU AI Act compliance map
 

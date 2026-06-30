@@ -12,8 +12,8 @@ from pydantic import BaseModel, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 #: The three task categories every LLM call routes through (PLAN §2.2).
-LLM_CATEGORIES: tuple[str, ...] = ("fast_extract", "judgment", "critical_flag")
-LLMCategory = Literal["fast_extract", "judgment", "critical_flag"]
+LLM_CATEGORIES: tuple[str, ...] = ("fast_extract", "judgment", "critical_flag", "embeddings")
+LLMCategory = Literal["fast_extract", "judgment", "critical_flag", "embeddings"]
 
 
 class LLMCategorySettings(BaseModel):
@@ -46,6 +46,14 @@ class Settings(BaseSettings):
     llm_critical_flag_openai_base_url: str
     llm_critical_flag_openai_model: str
     llm_critical_flag_openai_api_key: str
+
+    # Optional embeddings category (Cohere embed-v3 via OpenAI-compatible
+    # API). Off by default (USE_COHERE_EMBED=0); the router only builds a
+    # client for this category when a service actually calls
+    # fany_llm.create_embeddings, so unset values do not fail boot.
+    llm_embeddings_openai_base_url: str = ""
+    llm_embeddings_openai_model: str = "embed-v3"
+    llm_embeddings_openai_api_key: str = ""
 
     llm_cost_tracking_enabled: bool = True
     # Optional rate-card overrides (USD per 1k tokens).
@@ -87,6 +95,11 @@ class Settings(BaseSettings):
     def _check_llm_categories(self) -> Settings:
         # Surface a single, friendly error if any category endpoint is missing.
         for category in LLM_CATEGORIES:
+            # The embeddings category is optional (off by default; only the
+            # Cohere embedder path uses it). Skip the required-field check so
+            # an unset embeddings endpoint does not fail boot.
+            if category == "embeddings":
+                continue
             base = getattr(self, f"llm_{category}_openai_base_url")
             model = getattr(self, f"llm_{category}_openai_model")
             key = getattr(self, f"llm_{category}_openai_api_key")
@@ -121,6 +134,7 @@ class Settings(BaseSettings):
             "fast_extract": (0.00015, 0.0006),
             "judgment": (0.0015, 0.006),
             "critical_flag": (0.005, 0.015),
+            "embeddings": (0.0001, 0.0),
         }
         if category not in defaults:
             raise ValueError(f"Unknown LLM category {category!r}")

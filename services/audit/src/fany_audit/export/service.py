@@ -37,8 +37,8 @@ class AuditExporter:
         self._store = store
         self._signing_key = signing_key or "fany-audit-export-dev-key"
 
-    def export(self, deal_id: str) -> dict[str, Any]:
-        events = self._store.list_events(deal_id=deal_id, limit=1_000_000)
+    def export(self, deal_id: str, *, limit: int = 1_000_000) -> dict[str, Any]:
+        events = self._store.list_events(deal_id=deal_id, limit=limit)
         rows = [e.to_audit_row() for e in events]
         rows.sort(key=lambda r: (r.get("ts", ""), r.get("ulid", "")))
         # The signed body is the deterministic, immutable part of the export:

@@ -30,8 +30,7 @@ def _line(ulid: str, canonical: str, value: float) -> dict[str, Any]:
     return {"ulid": ulid, "canonical_ifrs": canonical, "value": value, "reported_label": canonical}
 
 
-@pytest.fixture
-def adjusted_financials() -> AdjustedFinancials:
+def _build_adjusted_financials() -> AdjustedFinancials:
     reported_items = [
         _line("01J0PRN0000000000000000RVZ", "Revenue", 10_000_000.0),
         _line("01J0PEB0000000000000000EBZ", "OperatingProfitEBIT", 2_500_000.0),
@@ -111,6 +110,11 @@ def adjusted_financials() -> AdjustedFinancials:
         confidence=0.82,
         rule_versions=[RULES_VERSION],
     )
+
+
+@pytest.fixture
+def adjusted_financials() -> AdjustedFinancials:
+    return _build_adjusted_financials()
 
 
 class StubAFLoader:

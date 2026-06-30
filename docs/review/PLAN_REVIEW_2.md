@@ -512,6 +512,75 @@ green hermetically and now surfaces all four PRD red flags. The new gaps
 (NEW-GAP-1 through NEW-GAP-4) are about production-readiness and §6 letter
 fidelity outside the hermetic run, not about the gate failing.
 
+## Round-2 remediation (applied)
+
+All four new gaps + the actionable non-blocking observations from this
+review have been addressed in the worktree. Verification (hermetic):
+
+- `make lint` green; `make typecheck` green on all 9 mypy invocations
+  (now 26 graph source files incl. the new `linker/enrichment.py`).
+- `uv run pytest tests -m "not integration and not load"` — 359 passed,
+  2 skipped (was 345/2; the +14 are the new enrichment, Presidio HTTP,
+  fany_llm embeddings, and updated settings tests).
+- `uv run pytest tests/e2e -v` — 38 passed, 2 skipped (unchanged; the
+  golden snapshot stays byte-identical because the enrichment runs after
+  `write_edges`).
+- `cd portal && npm run test && npm run build` — 18 passed; build green.
+- `docker compose -f infra/docker-compose.yml config --quiet` — exit 0.
+
+Per-finding remediation:
+
+- **NEW-GAP-1 (linker enrichment is test-side).** Closed. The enrichment
+  now lives in the AGENTS_03 linker itself
+  (`services/graph/src/fany_graph/linker/enrichment.py`), wired as the
+  `enrich_line_items` node after `write_edges`. It attaches
+  `extra.prior_value` (prior annual report), `extra.related_party_amount`
+  (parsed from a related-party footnote via the QUALIFIES edge), and
+  `extra.one_off` (from a one-off / restructuring disclosure), idempotently
+  (the new `GraphStore.update_node_extra` / `GraphRegistry.update_node_extra`
+  merge additively and never overwrite an existing key). The test-side
+  `tests/e2e/_enrichment.py` is reduced to a no-op regression guard that
+  asserts the linker already enriched the slice. Covered by
+  `tests/extraction/test_enrichment.py` (7 tests).
+- **NEW-GAP-2 (per-service infra integration tests).** Closed. Added
+  REQUIRES_INFRA-gated integration tests mirroring
+  `tests/rules/test_postgres_store.py`:
+  `tests/graph/test_falkordb_store.py` (node/edge/enrichment round-trip
+  against the live `fany-falkordb`), `tests/audit/test_postgres_store.py`
+  (append-only CRUD + duplicate-ULID rejection against live postgres +
+  `audit_schema.sql`), `tests/models/test_damodaran_refresh_live.py`
+  (`POST /models/damodaran/refresh` against the live models container),
+  `tests/output/test_pack_service_live.py` (`POST /output/pack` against
+  the live output container + PDF download round-trip).
+- **NEW-GAP-3 (Presidio real-HTTP is `NotImplementedError`).** Closed.
+  `services/ingestion/src/fany_ingestion/presidio.py` now POSTs to
+  `{PRESIDIO_ENDPOINT}/anonymise` against the AGENTS_08
+  `AnonymiseResponse` contract when `PRESIDIO_ENABLED=true`, failing
+  closed (RuntimeError, never silent passthrough) on transport/parse
+  errors. Covered by `tests/ingestion/test_presidio_http.py` (4 tests,
+  incl. an in-process Presidio stub + fail-closed posture).
+- **NEW-GAP-4 (Cohere embedder bypasses `fany-llm`).** Closed. The Cohere
+  embedder now routes through a new `fany_llm.create_embeddings` helper
+  (optional `embeddings` LLM category in `fany_config.Settings`) so the
+  call is logged against the same cost tracker + base URL/key config as
+  every chat call. The only direct `openai.OpenAI` instantiation outside
+  `packages/fany-llm` is gone. Covered by `tests/fany_llm/test_embeddings.py`
+  (3 tests).
+- **Obs 1 (uv dev-dependencies deprecation).** Closed. Migrated to
+  `[dependency-groups] dev = [...]`; the `tool.uv.dev-dependencies`
+  deprecation warning is gone.
+- **Obs 2 (pytest-asyncio loop scope).** Closed. Added
+  `asyncio_default_fixture_loop_scope = "function"` to
+  `[tool.pytest.ini_options]`; the `asyncio_default_fixture_loop_scope
+  unset` warning is gone.
+- **Obs 4 (Simulator.test.tsx fragile mock binding).** Closed. Rewrote the
+  reassign-an-imported-binding pattern to a `vi.mock("../lib/bff", ...)`
+  covering `getAccessToken`; the vite/esbuild transform-time warning is
+  gone (portal tests + build green).
+- **Obs 3 (FastAPI testclient httpx2 deprecation)** and **Obs 5 (golden
+  snapshot top-3 table)** left as-is: cosmetic / no-drift items the review
+  itself flagged as revisit-only-on-change.
+
 ## Summary
 
 - **Round-1 gaps 1–6:** all resolved, verified with file:line evidence.

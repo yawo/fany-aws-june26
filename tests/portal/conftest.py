@@ -14,6 +14,7 @@ from fany_portal import PortalSettings, create_app
 from fany_portal.clients import (
     AgentsClient,
     AuditClient,
+    DashboardClient,
     GraphClient,
     IngestionClient,
     ModelsClient,
@@ -274,6 +275,85 @@ def _handler(request: httpx.Request) -> httpx.Response:
                 "download_url": f"/audit/export/{DEAL}/download",
             },
         )
+    # --- dashboard (AGENTS_12) ---
+    if url == "/dashboard/summary":
+        return httpx.Response(
+            200,
+            json={
+                "principal_id": "analyst-1",
+                "deals_total": 3,
+                "active": 2,
+                "completed": 1,
+                "credits_used": 3,
+                "credits_remaining": 7,
+                "license_tier": "professional",
+                "generated_at": "2026-01-01T00:00:00Z",
+                "degraded": [],
+            },
+        )
+    if url == "/dashboard/pipeline":
+        return httpx.Response(
+            200,
+            json={
+                "principal_id": "analyst-1",
+                "columns": [
+                    {
+                        "status": "in_progress",
+                        "deals": [
+                            {
+                                "deal_id": "01J0DEAL000000000000000001",
+                                "client_id": "client-7",
+                                "company": "client-7",
+                                "last_activity": "2026-01-01T00:00:00Z",
+                                "ebitda_delta_pct": 0.10,
+                                "latest_run_id": "01J0RUN0000000000000000001",
+                                "latest_signal": "Proceed",
+                            }
+                        ],
+                    },
+                    {"status": "pending", "deals": []},
+                    {"status": "completed", "deals": []},
+                ],
+                "generated_at": "2026-01-01T00:00:00Z",
+                "degraded": [],
+            },
+        )
+    if url.startswith("/dashboard/recent-analyses"):
+        return httpx.Response(
+            200,
+            json={
+                "principal_id": "analyst-1",
+                "analyses": [
+                    {
+                        "deal_id": "01J0DEAL000000000000000001",
+                        "client_id": "client-7",
+                        "company": "client-7",
+                        "run_id": "01J0RUN0000000000000000001",
+                        "finished_at": "2026-01-01T00:00:00Z",
+                        "signal": "Proceed",
+                        "confidence": 0.82,
+                        "one_page_pdf_url": "/output/01J0DEAL000000000000000001/one_page.pdf",
+                    }
+                ],
+                "generated_at": "2026-01-01T00:00:00Z",
+                "degraded": [],
+            },
+        )
+    if url == "/dashboard/usage":
+        return httpx.Response(
+            200,
+            json={
+                "principal_id": "analyst-1",
+                "license_tier": "professional",
+                "deals_this_quarter": 2,
+                "deals_included": 10,
+                "overage_deals": 0,
+                "credits_used": 2,
+                "credits_remaining": 8,
+                "generated_at": "2026-01-01T00:00:00Z",
+                "degraded": [],
+            },
+        )
     return httpx.Response(404, json={"error": f"unmocked {request.method} {url}"})
 
 
@@ -322,6 +402,11 @@ def output(transport: httpx.MockTransport) -> OutputClient:
 
 
 @pytest.fixture
+def dashboard(transport: httpx.MockTransport) -> DashboardClient:
+    return DashboardClient("http://dashboard", transport=transport)
+
+
+@pytest.fixture
 def bff(
     ingestion: IngestionClient,
     graph: GraphClient,
@@ -329,6 +414,7 @@ def bff(
     models: ModelsClient,
     audit: AuditClient,
     output: OutputClient,
+    dashboard: DashboardClient,
 ) -> TestClient:
     app = create_app(
         ingestion=ingestion,
@@ -337,6 +423,7 @@ def bff(
         models=models,
         audit=audit,
         output=output,
+        dashboard=dashboard,
     )
     return TestClient(app)
 

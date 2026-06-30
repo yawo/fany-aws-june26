@@ -38,7 +38,7 @@ def _redis_supports_checkpointer(url: str) -> bool:
         client.delete(probe_key)
         client.close()
         return True
-    except Exception as exc:  # noqa: BLE001 - any failure -> sqlite fallback
+    except Exception as exc:
         log.debug("redis checkpoint probe failed (%s); using sqlite fallback", exc)
         return False
 
@@ -55,7 +55,7 @@ def build_checkpointer(redis_url: str | None = None) -> Any:
             from langgraph.checkpoint.redis import RedisSaver
 
             return RedisSaver(redis_url=url)
-        except Exception as exc:  # noqa: BLE001 - fall back to sqlite
+        except Exception as exc:
             log.warning("Redis checkpoint unavailable (%s); using sqlite fallback", exc)
     return build_sqlite_checkpointer()
 

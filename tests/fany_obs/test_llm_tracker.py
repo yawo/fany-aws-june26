@@ -31,7 +31,7 @@ def test_prometheus_metric_appears_in_metrics_output() -> None:
     # Reset the gauge labels so the test is deterministic.
     try:
         _gauge().clear()
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
     tracker = LLMCostTracker()
     tracker.record("critical_flag", input_tokens=1000, output_tokens=500)

@@ -97,7 +97,7 @@ class StubAdjustedFinancialsLoader:
     def __init__(self, payload: dict[str, Any]) -> None:
         self._payload = payload
 
-    def load(self, deal_id: str) -> Any:  # noqa: ARG002
+    def load(self, deal_id: str) -> Any:
         from fany_config import AdjustedFinancials
 
         return AdjustedFinancials.model_validate(self._payload)
@@ -280,7 +280,7 @@ class CapturingAgentsAuditBus(CapturingAuditBus):
                     extra={k: v for k, v in event.items() if k not in {"event", "ts", "deal_id"}},
                 )
             )
-        except Exception:  # noqa: BLE001 - audit must never crash a run
+        except Exception:
             pass
 
 
@@ -361,7 +361,7 @@ class CapturingModelsAuditBus:
                     extra={k: v for k, v in event.items() if k not in {"event", "ts", "deal_id"}},
                 )
             )
-        except Exception:  # noqa: BLE001
+        except Exception:
             pass
 
 
@@ -389,9 +389,13 @@ def wirecard_run(
 
     graph_slice = registry.query(deal_id=DEAL_ID, depth=3, limit=500)
 
-    # 1b. Enrich the slice with the disclosure-derived + prior-period signals
-    #     the rules + specialists already consume. See tests/e2e/_enrichment.py
-    #     for the rationale (AGENTS_11 dataset wiring, not a new feature).
+    # 1b. The AGENTS_03 linker now performs disclosure + prior-period
+    #     enrichment itself (see fany_graph.linker.enrichment), so a
+    #     production run surfaces the PRD red flags without a test-side
+    #     helper. The legacy tests/e2e/_enrichment.py shim is kept only as a
+    #     no-op assertion that the linker already enriched the slice, so the
+    #     M9 gate stays an explicit proof that the derived extra fields are
+    #     present (regression guard for the round-2 review finding NEW-GAP-1).
     from tests.e2e._enrichment import enrich_wirecard_slice
 
     enrich_wirecard_slice(graph_slice)
@@ -432,10 +436,10 @@ def wirecard_run(
     }
 
     class _ModelResultsLoader:
-        def load_dcf(self, deal_id: str) -> dict[str, Any] | None:  # noqa: ARG002
+        def load_dcf(self, deal_id: str) -> dict[str, Any] | None:
             return models_payload["dcf"]
 
-        def load_lbo(self, deal_id: str) -> dict[str, Any] | None:  # noqa: ARG002
+        def load_lbo(self, deal_id: str) -> dict[str, Any] | None:
             return models_payload["lbo"]
 
     pack_service = OutputPackService(

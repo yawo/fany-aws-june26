@@ -6,6 +6,7 @@ from fany_audit.bus.consumer import (
     AuditBusConsumer,
     CapturingFeedbackStream,
     FeedbackStream,
+    NullAuditBusConsumer,
     NullFeedbackStream,
     RedisFeedbackStream,
     build_feedback_stream,
@@ -14,6 +15,7 @@ from fany_audit.bus.consumer import (
 __all__ = [
     "AUDIT_STREAM",
     "AuditBusConsumer",
+    "NullAuditBusConsumer",
     "CapturingFeedbackStream",
     "FEEDBACK_STREAM",
     "FeedbackStream",

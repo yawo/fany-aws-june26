@@ -62,6 +62,12 @@ class MinIOStorage:
         except S3Error:
             return False
 
+    def delete(self, key: str) -> None:
+        try:
+            self._client.remove_object(self._bucket, key)
+        except S3Error:
+            pass
+
     def presigned_get(self, key: str, expires_seconds: int = 900) -> str:
         from datetime import timedelta
 
@@ -85,6 +91,9 @@ class InMemoryStorage:
 
     def exists(self, key: str) -> bool:
         return key in self._store
+
+    def delete(self, key: str) -> None:
+        self._store.pop(key, None)
 
     def presigned_get(self, key: str, expires_seconds: int = 900) -> str:
         return f"memory://{key}?expires={expires_seconds}"

@@ -1,0 +1,82 @@
+# Fany production overrides (FULL_REVIEW_1 I2).
+#
+# The dev compose (docker-compose.yml) publishes ports on every data store +
+# internal service for local development convenience. In production the PRD's
+# "well-architected: secure" mandate + EU AI Act Art. 15 (cybersecurity) require
+# that only the portal BFF is reachable from outside the `fany.internal`
+# bridge: a misconfigured ingress that exposes `fany.internal` to the office
+# network must not let any internal client call `POST /rules/feedback` or
+# `POST /audit/events` with no auth, forging audit rows.
+#
+# This override:
+#   - keeps every service on `fany.internal` only (drops the `fany.edge`
+#     attachment except for `portal`);
+#   - un-publishes the data-store + internal-service host ports so they are
+#     not bound on the host at all (the portal reaches them over the bridge);
+#   - leaves only `portal` published on the host edge.
+#
+# Usage:
+#   docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml up -d
+name: fany
+
+services:
+  # Data stores: no host port binding in production (reachable only over the
+  # internal bridge by the fany services). The dev compose publishes these for
+  # local psql/redis inspection; prod drops them.
+  postgres:
+    ports: !reset []
+  falkordb:
+    ports: !reset []
+  minio:
+    ports: !reset []
+  redis:
+    ports: !reset []
+  presidio:
+    ports: !reset []
+  presidio-anonymizer:
+    ports: !reset []
+
+  # Internal fany services: no host port binding in production. The portal BFF
+  # is the sole browser ingress; every other service is reachable only over
+  # fany.internal.
+  ingestion:
+    ports: !reset []
+  graph:
+    ports: !reset []
+  rules:
+    ports: !reset []
+  models:
+    ports: !reset []
+  agents:
+    ports: !reset []
+  audit:
+    ports: !reset []
+  output:
+    ports: !reset []
+  branding:
+    ports: !reset []
+  dashboard:
+    ports: !reset []
+  settings:
+    ports: !reset []
+  admin:
+    ports: !reset []
+  auth:
+    ports: !reset []
+  billing:
+    ports: !reset []
+  teams:
+    ports: !reset []
+  integrations:
+    ports: !reset []
+  notifications:
+    ports: !reset []
+  smoke:
+    ports: !reset []
+
+  # Portal stays on both networks + keeps its host port so the browser can
+  # reach it. Every other service is internal-only.
+  portal:
+    networks:
+      - fany.internal
+      - fany.edge

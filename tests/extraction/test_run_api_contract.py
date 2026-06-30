@@ -68,7 +68,7 @@ def test_post_extraction_run_resumes_with_run_id(
     client = _client(registry, ifrs, embedder, judgment_fn_fixture, annual_report_payload)
     first = client.post(f"/extraction/run?deal_id_query={DEAL_ID}", json={}).json()
     nodes_after_first = registry.count()
-    edges_after_first = len(registry.store._edges)  # noqa: SLF001
+    edges_after_first = len(registry.store._edges)
     # Resume the same run_id: idempotent, no duplicate nodes/edges.
     resumed = client.post(
         f"/extraction/run?deal_id_query={DEAL_ID}&run_id={first['run_id']}", json={}
@@ -76,7 +76,7 @@ def test_post_extraction_run_resumes_with_run_id(
     assert resumed["run_id"] == first["run_id"]
     assert resumed["status"] == "completed"
     assert registry.count() == nodes_after_first
-    assert len(registry.store._edges) == edges_after_first  # noqa: SLF001
+    assert len(registry.store._edges) == edges_after_first
 
 
 def test_linker_edge_metadata_shape(

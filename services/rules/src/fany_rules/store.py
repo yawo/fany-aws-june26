@@ -315,9 +315,7 @@ class PostgresRuleStore:
                 )
                 if cur.fetchone() is None:
                     conn.rollback()
-                    raise ValueError(
-                        f"release {version} references unknown rule {key}"
-                    )
+                    raise ValueError(f"release {version} references unknown rule {key}")
             release = Release(
                 version=version,
                 rule_keys=list(rule_keys),
@@ -372,9 +370,7 @@ class PostgresRuleStore:
             # this is an UPDATE on a status column, mirroring audit_feedback
             # status transitions, not a destructive change).
             cur.execute("UPDATE rule_releases SET active = FALSE WHERE active")
-            cur.execute(
-                "UPDATE rule_releases SET active = TRUE WHERE version = %s", (version,)
-            )
+            cur.execute("UPDATE rule_releases SET active = TRUE WHERE version = %s", (version,))
             # Mark rule rows: rules in the activated release become ACTIVE,
             # prior ACTIVE rows become SUPERSEDED (DRAFT rows stay DRAFT).
             cur.execute(
@@ -428,8 +424,7 @@ class PostgresRuleStore:
             if existing is None:
                 conn.rollback()
                 raise ValueError(
-                    f"feedback references unknown rule "
-                    f"{(req.rule_id, req.rule_version)!r}"
+                    f"feedback references unknown rule " f"{(req.rule_id, req.rule_version)!r}"
                 )
             rule = Rule.model_validate_json(existing[0])
             new_version: str | None = None
@@ -517,7 +512,7 @@ class PostgresRuleStore:
         if self._engine is not None:
             try:
                 self._engine.close()
-            except Exception:  # noqa: BLE001
+            except Exception:
                 pass
 
 
@@ -525,9 +520,7 @@ def _release_row(row: tuple[Any, ...]) -> Release:
     """Materialise a ``Release`` from a postgres row (integration only)."""
     version, rule_keys_raw, active, created_ts, notes = row
     raw = json.loads(rule_keys_raw) if isinstance(rule_keys_raw, str) else rule_keys_raw
-    rule_keys: list[tuple[str, str]] = [
-        (str(k[0]), str(k[1])) for k in (raw or [])
-    ]
+    rule_keys: list[tuple[str, str]] = [(str(k[0]), str(k[1])) for k in (raw or [])]
     return Release(
         version=version,
         rule_keys=rule_keys,

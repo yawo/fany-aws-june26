@@ -17,6 +17,13 @@ Public surface:
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from fastapi import FastAPI
+
+
+from fany_output.brand_loader import BrandLoader, NullBrandLoader, build_brand_loader
 from fany_output.contracts import (
     TEMPLATE_VERSION,
     AdjustmentRow,
@@ -32,13 +39,16 @@ from fany_output.contracts import (
     signal_for,
 )
 from fany_output.pack_service import NullPackStore, OutputPackService, PackStore
-from fany_output.render import PackRenderer
+from fany_output.render import BrandConfig, PackRenderer
 
 __all__ = [
     "AdjustmentRow",
+    "BrandConfig",
+    "BrandLoader",
     "CoverageMap",
     "DealSignal",
     "EBITDABridge",
+    "NullBrandLoader",
     "NullPackStore",
     "OutputBundle",
     "OutputContext",
@@ -48,6 +58,7 @@ __all__ = [
     "RedFlagRow",
     "SensitivitySimulatorSpec",
     "TEMPLATE_VERSION",
+    "build_brand_loader",
     "create_app",
     "materiality_rank",
     "qoe_rating",
@@ -55,7 +66,7 @@ __all__ = [
 ]
 
 
-def create_app():  # type: ignore[no-untyped-def]
+def create_app() -> FastAPI:
     """Construct the output FastAPI app (lazy import to keep package import cheap)."""
     from fany_output.api import create_app as _create_app
 

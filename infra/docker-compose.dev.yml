@@ -48,3 +48,107 @@ services:
     environment:
       FANY_LOG_LEVEL: DEBUG
     command: ["uv", "run", "uvicorn", "fany_graph.api.app:app", "--host", "0.0.0.0", "--port", "8082", "--reload"]
+
+  teams:
+    volumes:
+      - ../packages:/app/packages:ro
+      - ../services/teams:/app/services/teams:ro
+    environment:
+      FANY_LOG_LEVEL: DEBUG
+    command: ["uv", "run", "uvicorn", "fany_teams.api.app:app", "--host", "0.0.0.0", "--port", "8095", "--reload"]
+
+  integrations:
+    volumes:
+      - ../packages:/app/packages:ro
+      - ../services/integrations:/app/services/integrations:ro
+    environment:
+      FANY_LOG_LEVEL: DEBUG
+    command: ["uv", "run", "uvicorn", "fany_integrations.api.app:app", "--host", "0.0.0.0", "--port", "8096", "--reload"]
+
+  agents:
+    volumes:
+      - ../packages:/app/packages:ro
+      - ../services/agents:/app/services/agents:ro
+    environment:
+      FANY_LOG_LEVEL: DEBUG
+    command: ["uv", "run", "uvicorn", "fany_agents.api.app:app", "--host", "0.0.0.0", "--port", "8085", "--reload"]
+
+  models:
+    volumes:
+      - ../packages:/app/packages:ro
+      - ../services/models:/app/services/models:ro
+    environment:
+      FANY_LOG_LEVEL: DEBUG
+    command: ["uv", "run", "uvicorn", "fany_models.api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8086", "--reload"]
+
+  audit:
+    volumes:
+      - ../packages:/app/packages:ro
+      - ../services/audit:/app/services/audit:ro
+    environment:
+      FANY_LOG_LEVEL: DEBUG
+    command: ["uv", "run", "uvicorn", "fany_audit.api.app:app", "--host", "0.0.0.0", "--port", "8087", "--reload"]
+
+  output:
+    volumes:
+      - ../packages:/app/packages:ro
+      - ../services/output:/app/services/output:ro
+    environment:
+      FANY_LOG_LEVEL: DEBUG
+    command: ["uv", "run", "uvicorn", "fany_output.api.app:app", "--host", "0.0.0.0", "--port", "8088", "--reload"]
+
+  dashboard:
+    volumes:
+      - ../packages:/app/packages:ro
+      - ../services/dashboard:/app/services/dashboard:ro
+    environment:
+      FANY_LOG_LEVEL: DEBUG
+    command: ["uv", "run", "uvicorn", "fany_dashboard.api.app:app", "--host", "0.0.0.0", "--port", "8090", "--reload"]
+
+  settings:
+    volumes:
+      - ../packages:/app/packages:ro
+      - ../services/settings:/app/services/settings:ro
+    environment:
+      FANY_LOG_LEVEL: DEBUG
+    command: ["uv", "run", "uvicorn", "fany_settings.api.app:app", "--host", "0.0.0.0", "--port", "8091", "--reload"]
+
+  admin:
+    volumes:
+      - ../packages:/app/packages:ro
+      - ../services/admin:/app/services/admin:ro
+    environment:
+      FANY_LOG_LEVEL: DEBUG
+    command: ["uv", "run", "uvicorn", "fany_admin.api.app:app", "--host", "0.0.0.0", "--port", "8092", "--reload"]
+
+  auth:
+    volumes:
+      - ../packages:/app/packages:ro
+      - ../services/auth:/app/services/auth:ro
+    environment:
+      FANY_LOG_LEVEL: DEBUG
+    command: ["uv", "run", "uvicorn", "fany_auth.api.app:app", "--host", "0.0.0.0", "--port", "8093", "--reload"]
+
+  billing:
+    volumes:
+      - ../packages:/app/packages:ro
+      - ../services/billing:/app/services/billing:ro
+    environment:
+      FANY_LOG_LEVEL: DEBUG
+    command: ["uv", "run", "uvicorn", "fany_billing.api.app:app", "--host", "0.0.0.0", "--port", "8094", "--reload"]
+
+  branding:
+    volumes:
+      - ../packages:/app/packages:ro
+      - ../services/branding:/app/services/branding:ro
+    environment:
+      FANY_LOG_LEVEL: DEBUG
+    command: ["uv", "run", "uvicorn", "fany_branding.api.app:app", "--host", "0.0.0.0", "--port", "8097", "--reload"]
+
+  notifications:
+    volumes:
+      - ../packages:/app/packages:ro
+      - ../services/notifications:/app/services/notifications:ro
+    environment:
+      FANY_LOG_LEVEL: DEBUG
+    command: ["uv", "run", "uvicorn", "fany_notifications.api.app:app", "--host", "0.0.0.0", "--port", "8098", "--reload"]

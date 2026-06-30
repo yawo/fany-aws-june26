@@ -65,7 +65,7 @@ def llm_judgment(
         return "", _hash(category, prompt, "", via="none")
     try:
         response = judgment_fn(category, [{"role": "user", "content": prompt}])
-    except Exception as exc:  # noqa: BLE001 - LLM failures degrade, never crash
+    except Exception as exc:
         log.warning("LLM %s judgment failed: %s", category, exc)
         return "", _hash(category, prompt, f"error:{exc}", via="error")
     return str(response), _hash(category, prompt, str(response), via="llm")
@@ -219,7 +219,7 @@ class BaseSpecialist:
                 rule_flags=rule_flags,
                 context=context or {},
             )
-        except Exception as exc:  # noqa: BLE001 - a specialist must not crash the run
+        except Exception as exc:
             log.warning("specialist %s failed: %s", self.name, exc)
             return AgentResult(
                 agent_name=self.name,

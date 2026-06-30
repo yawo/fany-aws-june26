@@ -2,7 +2,7 @@ id: cfi.expense.add_back.r_and_d
 version: "1.0.0"
 name: R&D capitalisation vs expense flag
 ifrs_ref: IAS 38
-cfi_ref: CFI-EBITDA-1.5
+cfi_ref: CFI-EBITDA-1.15
 condition:
   op: and
   args:

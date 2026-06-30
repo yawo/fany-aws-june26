@@ -74,7 +74,7 @@ def classify(
             kind, confidence = llm_fallback(text)
             if confidence >= CONFIDENCE_THRESHOLD:
                 return Classification(kind, float(confidence), "llm")
-        except Exception:  # noqa: BLE001 - LLM fallback must never crash upload
+        except Exception:
             pass
     if best_score > 0.0:
         return Classification(best_kind, best_score, "rule")

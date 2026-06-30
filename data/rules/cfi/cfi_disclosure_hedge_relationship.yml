@@ -1,0 +1,21 @@
+id: cfi.disclosure_hedge_relationship
+version: "1.0.0"
+name: Hedge accounting complexity
+ifrs_ref: IFRS 9
+cfi_ref: CFI-DISC-1.8
+condition:
+  op: and
+  args:
+    - op: line_item.matches_canonical
+      canonical: [HedgingReserve, CashFlowHedgeReserve]
+    - op: ratio_gt
+      numerator: { op: line_item.value }
+      denominator: { op: relative.value, canonical: TotalEquity }
+      threshold: 0.05
+action:
+  type: flag
+  category: derivative_risk
+  materiality: medium
+  confidence_weight: 0.75
+  recommended_verification: "Assess hedge effectiveness; review hedge documentation and risk management objective (IFRS 9)."
+source: cfi-base

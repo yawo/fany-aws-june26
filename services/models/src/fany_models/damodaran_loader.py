@@ -64,16 +64,33 @@ def default_datasets_root() -> Path:
 
     ``damodaran_loader.py`` lives at
     ``<repo>/services/models/src/fany_models/damodaran_loader.py``, so
-    ``parents[6]`` is the repo root. Overridable via ``FANY_DAMODARAN_DATA_ROOT``.
+    ``parents[4]`` is the repo root. Overridable via ``FANY_DAMODARAN_DATA_ROOT``.
     """
     env_root = os.environ.get("FANY_DAMODARAN_DATA_ROOT", "")
     if env_root:
         return Path(env_root)
-    return Path(__file__).resolve().parents[6] / "data" / "datasets" / "damodaran"
+    return Path(__file__).resolve().parents[4] / "data" / "datasets" / "damodaran"
 
 
 def _sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def _looks_binary(data: bytes) -> bool:
+    """Heuristic: Damodaran .xls URLs return OLE containers, not CSV.
+
+    Detects the OLE2 magic (``\xd0\xcf\x11\xe0``) or a high NUL-byte ratio
+    so the loader falls back to the CSV fixture instead of poisoning the
+    snapshot with garbage rows.
+    """
+    if data[:4] == b"\xd0\xcf\x11\xe0":
+        return True
+    if not data:
+        return False
+    # A real CSV has ~0 NUL bytes; a binary container is full of them.
+    sample = data[:1024]
+    nul = sample.count(0)
+    return nul / len(sample) > 0.05
 
 
 def _decode_csv(data: bytes) -> list[dict[str, str]]:
@@ -83,7 +100,7 @@ def _decode_csv(data: bytes) -> list[dict[str, str]]:
     # plain-CSV fixture rows here. If the decode looks binary, fall back.
     if "\x00" in text:
         text = data.decode("latin-1", errors="replace")
-    reader = csv.DictReader(io.StringIO(text))
+    reader = csv.DictReader(io.StringIO(text, newline=""))
     return list(reader)
 
 
@@ -120,7 +137,7 @@ class DamodaranSnapshot:
 def _fetch(url: str, *, timeout: float) -> bytes:
     """Fetch bytes from ``url`` (no API key for Damodaran public sheets)."""
     req = urllib.request.Request(url, headers={"User-Agent": "fany-models/0.1"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - public http
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
         data: bytes = resp.read()
         return data
 
@@ -297,6 +314,28 @@ class DamodaranLoader:
                     log.warning("damodaran %s: using fixture fallback", name)
             if data is None:
                 raise RuntimeError(f"damodaran fetch {name} failed and no fixture available")
+            # FULL_REVIEW_1 F1: the Damodaran .xls URLs return binary OLE
+            # containers, not CSV. A "successful" fetch that decodes to a
+            # binary blob (NUL bytes / OLE magic) would poison the snapshot with
+            # garbage rows. Detect that and fall back to the CSV fixture so the
+            # committed snapshot is always plain CSV (the loader only ingests
+            # CSV; a real .xls->CSV conversion is a future enhancement).
+            if _looks_binary(data):
+                log.warning(
+                    "damodaran %s: fetched bytes look binary (OLE .xls, not CSV); "
+                    "using fixture fallback",
+                    name,
+                )
+                if self.fixture_fallback:
+                    fixture_path = self.fixture_root / FIXTURE_FILES[name]
+                    if fixture_path.exists():
+                        data = fixture_path.read_bytes()
+                        used_fixtures = True
+                else:
+                    raise RuntimeError(
+                        f"damodaran fetch {name} returned binary .xls, not CSV "
+                        "(enable fixture_fallback or point the URL at a CSV source)"
+                    )
             fetched[name] = data
         return fetched, used_fixtures
 

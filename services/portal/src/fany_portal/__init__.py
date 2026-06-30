@@ -27,24 +27,38 @@ from fany_portal.auth import (
     verify_token,
 )
 from fany_portal.clients import (
+    AdminClient,
     AgentsClient,
     AuditClient,
+    BillingClient,
+    DashboardClient,
     GraphClient,
     IngestionClient,
+    IntegrationsClient,
     ModelsClient,
+    NotificationsClient,
     OutputClient,
+    SettingsClient,
+    TeamsClient,
 )
 from fany_portal.settings import PortalSettings
 
 __all__ = [
+    "AdminClient",
     "AgentsClient",
     "AuditClient",
+    "BillingClient",
+    "DashboardClient",
     "GraphClient",
     "IngestionClient",
+    "IntegrationsClient",
     "ModelsClient",
+    "NotificationsClient",
     "OutputClient",
     "PortalSettings",
     "Principal",
+    "SettingsClient",
+    "TeamsClient",
     "TokenError",
     "create_app",
     "issue_token",

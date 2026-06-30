@@ -140,7 +140,7 @@ def extract_disclosures(
     return disclosures
 
 
-def _provenance(  # noqa: N802 - thin wrapper for bbox coercion
+def _provenance(
     document_ulid: str, page: int, bbox: Any
 ) -> Provenance:
     """Build a Provenance, coercing bbox lists into tuples."""
