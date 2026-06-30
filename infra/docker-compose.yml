@@ -86,8 +86,8 @@ services:
     # arq worker with built-in cron scheduler; runs cron-scheduled jobs
     # against the redis-backed arq queue. Validates cron config at boot.
     build:
-      context: .
-      dockerfile: Dockerfile.arq
+      context: ..
+      dockerfile: infra/Dockerfile.arq
     container_name: fany-arq-scheduler
     restart: unless-stopped
     depends_on:
@@ -607,6 +607,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       OTEL_SERVICE_NAME: portal
       PORTAL_PORT: 8089
+      FANY_ENV: ${FANY_ENV:-dev}
     depends_on:
       - ingestion
       - graph
@@ -755,8 +756,12 @@ services:
       SSO_ENCRYPTION_KEY: ${SSO_ENCRYPTION_KEY:-fany-sso-dev-key-32-bytes-xxxxxxxx}
       SAML_SP_ENTITY_ID: ${SAML_SP_ENTITY_ID:-https://fany.example/sp}
       OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-http://localhost:8089/auth/sso/callback}
+      AUTH_REDIS_URL: redis://redis:6379/0
+      FANY_ENV: ${FANY_ENV:-dev}
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     ports:
       - "${AUTH_PORT:-8093}:8093"

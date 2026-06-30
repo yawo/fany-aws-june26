@@ -71,21 +71,26 @@ class BillingSettings:
             if database_url is not None
             else (os.environ.get("BILLING_DATABASE_URL", ""))
         )
-        #: Base URL the portal listens on; used to build Stripe success/cancel
-        #: defaults when the caller omits them.
         self.portal_base_url = (
             portal_base_url
             if portal_base_url is not None
             else os.environ.get("PORTAL_BASE_URL", "http://localhost:8089")
         )
-        #: Base URL of the standalone notifications service (PLAN_ADDITION_1 §15).
-        #: When set, the billing NotificationSink fans billing events into
-        #: ``POST /notifications/emit``. Empty -> the Null sink (hermetic).
         self.notifications_base_url = (
             notifications_base_url
             if notifications_base_url is not None
             else os.environ.get("NOTIFICATIONS_BASE_URL", "")
         )
+
+    def validate_production(self) -> None:
+        """Refuse to boot with default secrets in production."""
+        env = os.environ.get("FANY_ENV", "dev")
+        if env == "dev":
+            return
+        if self.stripe_secret_key == STRIPE_MOCK_KEY:
+            raise RuntimeError("STRIPE_SECRET_KEY must be set in production")
+        if self.billing_encryption_key == DEFAULT_BILLING_ENCRYPTION_KEY:
+            raise RuntimeError("BILLING_ENCRYPTION_KEY must be set in production")
 
     @property
     def use_mock_stripe(self) -> bool:

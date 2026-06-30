@@ -13,6 +13,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from fany_auth.middleware.auth_middleware import CurrentUser, get_current_user
+from fany_auth.middleware.rate_limit import rate_limit
 from fany_auth.models.session import (
     LoginRequest,
     RefreshRequest,
@@ -25,7 +26,7 @@ from fany_auth.services.auth_service import AuthError, MfaRequiredError
 def build_router(service: AuthService) -> APIRouter:
     router = APIRouter(prefix="/auth", tags=["auth-session"])
 
-    @router.post("/login")
+    @router.post("/login", dependencies=[Depends(rate_limit)])
     async def login(
         body: LoginRequest,
         request: Request,
@@ -47,7 +48,7 @@ def build_router(service: AuthService) -> APIRouter:
             raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
         return _pair_to_dict(pair)
 
-    @router.post("/refresh", response_model=RefreshResponse)
+    @router.post("/refresh", response_model=RefreshResponse, dependencies=[Depends(rate_limit)])
     async def refresh(body: RefreshRequest) -> dict[str, Any]:
         try:
             pair = service.refresh(body.refresh_token)

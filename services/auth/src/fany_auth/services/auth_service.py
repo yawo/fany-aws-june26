@@ -11,7 +11,7 @@ import hashlib
 import logging
 import secrets
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from fany_auth.models.mfa import MfaSetup, MfaVerifyResponse, UserMfa
 from fany_auth.models.session import TokenPair, UserPublic
@@ -36,6 +36,14 @@ from fany_auth.settings import AuthSettings
 from fany_auth.storage import AuthStore
 
 log = logging.getLogger("fany_auth.service")
+_audit = logging.getLogger("fany_auth.audit")
+
+
+def _audit_event(event: str, *, user_id: str = "", ip: str = "", **extra: Any) -> None:
+    """Structured audit log for auth events (SOC2/ISO 27001 trail)."""
+    import json
+
+    _audit.info(json.dumps({"event": event, "user_id": user_id, "ip": ip, **extra}))
 
 
 class AuthError(Exception):
@@ -143,8 +151,10 @@ class AuthService:
     ) -> TokenPair:
         user = self._store.get_user_by_email(email)
         if user is None or not user.password_hash:
+            _audit_event("login_failed", ip=ip_address or "", reason="unknown_user")
             raise AuthError("invalid credentials", status=401)
         if not self._passwords.verify(user.password_hash, password):
+            _audit_event("login_failed", user_id=user.id, ip=ip_address or "", reason="bad_password")
             raise AuthError("invalid credentials", status=401)
         if user.status == "inactive":
             raise AuthError("account is inactive", status=403)
@@ -154,6 +164,7 @@ class AuthService:
         mfa = self._mfa_store.get_mfa(user.id) if self._mfa_store is not None else None
         if mfa is not None and mfa.mfa_enabled:
             raise MfaRequiredError(user_id=user.id)
+        _audit_event("login_success", user_id=user.id, ip=ip_address or "")
         self._store.update_user(
             user.id,
             UserUpdate(last_login_at=datetime.now(UTC).isoformat()),
@@ -283,6 +294,8 @@ class AuthService:
             raise AuthError("invalid or expired reset token", status=400)
         new_hash = self._passwords.hash(new_password)
         self._store.set_password_hash(user_id, new_hash)
+        self._sessions.revoke_all_for_user(user_id)
+        _audit_event("password_reset", user_id=user_id)
 
     def change_password(self, *, user_id: str, current_password: str, new_password: str) -> None:
         user = self._store.get_user(user_id)
@@ -293,6 +306,8 @@ class AuthService:
         ):
             raise AuthError("current password is incorrect", status=400)
         self._store.set_password_hash(user_id, self._passwords.hash(new_password))
+        self._sessions.revoke_all_for_user(user_id)
+        _audit_event("password_changed", user_id=user_id)
 
     # ----------------------------------------------------------- MFA (AGENTS_16 §2.7)
 
@@ -344,6 +359,7 @@ class AuthService:
             self._mfa_store.upsert_mfa(
                 mfa.model_copy(update={"mfa_enabled": True, "verified_at": _now_iso()})
             )
+            _audit_event("mfa_enabled", user_id=user_id)
         elif not ok:
             # Backup-code fallback (one-shot; does not enable MFA).
             if not self._mfa_store.consume_backup_code(user_id, code):
@@ -369,9 +385,11 @@ class AuthService:
             secret = self._decrypt_mfa_secret(mfa.mfa_secret_encrypted)
             if self._totp.verify(secret=secret, code=code):
                 self._mfa_store.delete_mfa(user_id)
+                _audit_event("mfa_disabled", user_id=user_id)
                 return True
         if self._mfa_store.consume_backup_code(user_id, code):
             self._mfa_store.delete_mfa(user_id)
+            _audit_event("mfa_disabled", user_id=user_id)
             return True
         raise AuthError("invalid MFA code", status=401)
 

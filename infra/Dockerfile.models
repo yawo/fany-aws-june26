@@ -27,4 +27,4 @@ RUN uv sync --package fany-models
 ENV MODELS_PORT=8086 \
     FANY_DAMODARAN_DATA_ROOT=/app/data/datasets/damodaran
 
-CMD ["uv", "run", "uvicorn", "fany_models.api.app:app", "--host", "0.0.0.0", "--port", "8086"]
+CMD ["uv", "run", "uvicorn", "fany_models.api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8086"]

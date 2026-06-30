@@ -7,8 +7,13 @@ including the RBAC seam (401 without a token, 403 for missing permission).
 
 from __future__ import annotations
 
+import os
+
+os.environ.setdefault("FANY_ENV", "dev")
+
 import secrets
 
+import fany_auth.middleware.rate_limit as _rl
 import pytest
 from fany_auth import (
     AuthSettings,
@@ -26,6 +31,8 @@ from fany_auth.storage.repository import (
     SEED_ANALYST_PASSWORD,
 )
 from fastapi.testclient import TestClient
+
+_rl._ENABLED = False
 
 JWT_SECRET = "test-auth-jwt-secret-min-32-chars-xx"
 

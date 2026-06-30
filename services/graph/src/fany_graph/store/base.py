@@ -364,6 +364,10 @@ class FalkorDBGraphStore:
         where: list[str] = []
         params: dict[str, Any] = {"limit": limit, "offset": offset}
         if node_label:
+            from fany_graph.schema import NODE_LABELS
+
+            if node_label not in NODE_LABELS:
+                raise ValueError(f"invalid node_label: {node_label!r}")
             match = f"MATCH (n:`{node_label}`)"
         if deal_id:
             where.append("n.deal_id = $deal_id")

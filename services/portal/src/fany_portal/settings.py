@@ -93,4 +93,11 @@ class PortalSettings:
             self.portal_dist_dir = portal_dist_dir
 
 
+    def validate_production(self) -> None:
+        """Refuse to boot with default auth key in production."""
+        env = os.environ.get("FANY_ENV", "production")
+        if env != "dev" and self.auth_key == "fany-portal-dev-auth-key":
+            raise RuntimeError("FANY_PORTAL_AUTH_KEY must be set in production")
+
+
 __all__ = ["PortalSettings"]

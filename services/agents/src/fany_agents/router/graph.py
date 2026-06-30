@@ -61,6 +61,7 @@ CANONICAL_TO_SPECIALIST: dict[str, str] = {
     "Goodwill": "balance_sheet",
     "IntangibleAssets": "balance_sheet",
     "PropertyPlantEquipment": "balance_sheet",
+    "PropertyPlantAndEquipment": "balance_sheet",
 }
 
 

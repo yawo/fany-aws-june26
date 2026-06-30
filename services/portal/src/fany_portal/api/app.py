@@ -140,6 +140,11 @@ def create_app(
     base = build_health_app("portal", ready_fn=lambda: True)
     app = base
     app.state.settings = settings or PortalSettings()
+
+    @app.on_event("startup")
+    def _validate_secrets() -> None:
+        app.state.settings.validate_production()
+
     app.state.ingestion = ingestion
     app.state.graph = graph
     app.state.agents = agents
@@ -284,7 +289,22 @@ def create_app(
     # ------------------------------------------------------------- auth
 
     @app.post("/bff/auth/token", response_model=TokenResponse)
-    async def issue_bearer(body: TokenRequest) -> dict[str, Any]:
+    async def issue_bearer(body: TokenRequest, request: Request) -> dict[str, Any]:
+        # SEC-3: validate credentials via the auth service in non-dev environments.
+        import os
+
+        if os.environ.get("FANY_ENV", "dev") != "dev":
+            import httpx as _httpx
+
+            auth_url = _settings().auth_base_url.rstrip("/") + "/auth/validate-session"
+            async with _httpx.AsyncClient(timeout=5.0) as client:
+                resp = await client.post(
+                    auth_url,
+                    json={"user_id": body.user_id, "client_id": body.client_id},
+                    headers={"Authorization": request.headers.get("Authorization", "")},
+                )
+            if resp.status_code != 200:
+                raise HTTPException(status_code=401, detail="authentication required")
         principal = Principal(
             user_id=body.user_id,
             client_id=body.client_id,
@@ -318,7 +338,11 @@ def create_app(
             raise HTTPException(400, "file is required")
         filename = getattr(upload, "filename", None) or "upload"
         content_type = getattr(upload, "content_type", None) or "application/octet-stream"
-        data = await upload.read()
+        # SEC-6: 50 MB upload cap to prevent memory exhaustion.
+        _MAX_UPLOAD = 50 * 1024 * 1024
+        data = await upload.read(_MAX_UPLOAD + 1)
+        if len(data) > _MAX_UPLOAD:
+            raise HTTPException(413, "file exceeds 50 MB limit")
         if deal_id:
             _deal_scoped(principal, deal_id)
         return _ingestion().upload(

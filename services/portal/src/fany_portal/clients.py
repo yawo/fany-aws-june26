@@ -27,6 +27,10 @@ def _client(base_url: str, *, transport: httpx.BaseTransport | None = None) -> h
     return httpx.Client(base_url=base_url.rstrip("/"), transport=transport, timeout=30.0)
 
 
+def _async_client(base_url: str, *, transport: httpx.AsyncBaseTransport | None = None) -> httpx.AsyncClient:
+    return httpx.AsyncClient(base_url=base_url.rstrip("/"), transport=transport, timeout=30.0)
+
+
 class IngestionClient:
     """AGENTS_01 surface used by the portal (upload, checklist, coverage)."""
 

@@ -911,6 +911,7 @@ dependencies = [
     { name = "pydantic", extra = ["email"] },
     { name = "pyjwt" },
     { name = "pyotp" },
+    { name = "redis" },
     { name = "uvicorn" },
 ]
 
@@ -926,6 +927,7 @@ requires-dist = [
     { name = "pydantic", extras = ["email"], specifier = ">=2.9,<3" },
     { name = "pyjwt", specifier = ">=2.8,<3" },
     { name = "pyotp", specifier = ">=2.9,<3" },
+    { name = "redis", specifier = ">=5,<7" },
     { name = "uvicorn", specifier = ">=0.30,<1" },
 ]
 

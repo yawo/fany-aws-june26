@@ -149,18 +149,17 @@ def _debt_schedule(
         interest = opening * rate
         fcf = fcfs[y - 1]
         mandatory = min(opening, amort * debt0)
-        # Cash sweep applies excess FCF after interest + mandatory amort.
         available = max(0.0, fcf - interest - mandatory)
-        sweep = min(opening - mandatory, available * sweep)
-        sweep = max(0.0, sweep)
-        closing = max(0.0, opening - mandatory - sweep)
+        sweep_amount = min(opening - mandatory, available * sweep)
+        sweep_amount = max(0.0, sweep_amount)
+        closing = max(0.0, opening - mandatory - sweep_amount)
         schedule.append(
             DebtYear(
                 year=y,
                 opening_balance=opening,
                 interest=interest,
                 mandatory_amort=mandatory,
-                cash_sweep=sweep,
+                cash_sweep=sweep_amount,
                 closing_balance=closing,
             )
         )
@@ -389,7 +388,7 @@ class LBOModel:
                 residual = max(0.0, fcf - yr.interest - yr.mandatory_amort - yr.cash_sweep)
                 equity_cfs.append(residual + exit_equity)
         irr = _irr(equity_cfs)
-        moic = (exit_equity + sum(c for c in equity_cfs[1:-1])) / equity0 if equity0 else 0.0
+        moic = sum(c for c in equity_cfs[1:]) / equity0 if equity0 else 0.0
         return LBOScenarioResult(
             scenario=name,
             entry_ev=su.uses.get("purchase_of_equity", 0.0),

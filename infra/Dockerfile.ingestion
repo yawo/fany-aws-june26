@@ -17,7 +17,7 @@ COPY pyproject.toml uv.lock* ./
 COPY packages ./packages
 COPY services/ingestion ./services/ingestion
 
-RUN uv sync --all-extras --all-packages
+RUN uv sync --package fany-ingestion
 
 COPY infra/ ./infra/
 

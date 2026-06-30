@@ -14,6 +14,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException
 
 from fany_auth.middleware.auth_middleware import CurrentUser, get_current_user
+from fany_auth.middleware.rate_limit import rate_limit
 from fany_auth.models.mfa import (
     MfaBackupRequest,
     MfaBackupResponse,
@@ -39,7 +40,7 @@ def build_router(service: AuthService) -> APIRouter:
             raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
         return setup.model_dump(mode="json")
 
-    @router.post("/mfa/verify", response_model=MfaVerifyResponse)
+    @router.post("/mfa/verify", response_model=MfaVerifyResponse, dependencies=[Depends(rate_limit)])
     async def verify_mfa(
         body: MfaVerifyRequest,
         user: Annotated[CurrentUser, Depends(get_current_user)],
@@ -72,7 +73,7 @@ def build_router(service: AuthService) -> APIRouter:
             raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
         return {"backup_codes": codes}
 
-    @router.post("/login/mfa")
+    @router.post("/login/mfa", dependencies=[Depends(rate_limit)])
     async def login_with_mfa(body: MfaLoginRequest) -> dict[str, Any]:
         try:
             pair = service.login_with_mfa(

@@ -191,7 +191,7 @@ class PgvectorVectorStore:
         params: list[Any] = []
         if deal_id is not None:
             params.append(deal_id)
-        params.extend([vec, limit])
+        params.extend([vec, vec, limit])
         with conn.cursor() as cur:
             cur.execute(
                 f"""SELECT ulid, deal_id, node_ulid, model_version,

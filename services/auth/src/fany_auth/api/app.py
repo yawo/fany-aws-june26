@@ -136,6 +136,10 @@ def create_app(
     saml = SamlService(sp_entity_id=s.saml_sp_entity_id)
     oidc = OidcService()
 
+    @app.on_event("startup")
+    def _validate_secrets() -> None:
+        s.validate_production()
+
     service = AuthService(
         store=_store(),
         sessions=_sessions(),

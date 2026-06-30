@@ -379,7 +379,8 @@ class PostgresRuleStore:
                 "  AND (rule_id, rule_version) NOT IN ("
                 "    SELECT (k->>0)::text, (k->>1)::text FROM rule_releases r, "
                 "    jsonb_array_elements(r.rule_keys) AS k "
-                "    WHERE r.version = %s)"
+                "    WHERE r.version = %s)",
+                (version,),
             )
             cur.execute(
                 """UPDATE rules SET status = 'active'
@@ -387,7 +388,8 @@ class PostgresRuleStore:
                        SELECT (k->>0)::text, (k->>1)::text
                        FROM rule_releases r,
                             jsonb_array_elements(r.rule_keys) AS k
-                       WHERE r.version = %s)"""
+                       WHERE r.version = %s)""",
+                (version,),
             )
             cur.execute(
                 "SELECT version, rule_keys, active, created_ts, notes "

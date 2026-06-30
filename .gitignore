@@ -29,3 +29,4 @@ portal/vite.config.d.ts
 # Damodaran dataset snapshots (fetched, versioned, not committed).
 # Fixtures are committed; fetched vYYYYMMDD snapshots are not.
 data/datasets/damodaran/v*/
+.lean-ctx

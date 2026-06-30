@@ -13,6 +13,7 @@ dependencies = [
     "pyotp>=2.9,<3",
     "bcrypt>=4,<6",
     "cryptography>=43,<46",
+    "redis>=5,<7",
     "fany-config",
     "fany-obs",
 ]

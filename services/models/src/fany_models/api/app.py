@@ -72,6 +72,23 @@ class _RunCache:
     def get(self, run_id: str) -> Any:
         return self._mem.get(run_id)
 
+    def get_typed(self, run_id: str) -> tuple[str | None, Any]:
+        """Return (model_type, data) — works for both dataclass and rehydrated dict."""
+        val = self._mem.get(run_id)
+        if val is None:
+            return (None, None)
+        if isinstance(val, DCFResult):
+            return ("dcf", val)
+        if isinstance(val, LBOResult):
+            return ("lbo", val)
+        # Rehydrated from JSON — detect by shape.
+        if isinstance(val, dict):
+            if "wacc" in val:
+                return ("dcf", val)
+            if "scenarios" in val:
+                return ("lbo", val)
+        return (None, val)
+
     def put(self, run_id: str, result: Any) -> None:
         import json
 
@@ -174,12 +191,17 @@ def create_app(runner: ModelsRunner | None = None) -> FastAPI:
 
     @app.get("/models/{run_id}/excel")
     async def excel(run_id: str) -> Response:
-        cached = app.state.run_cache.get(run_id)
+        model_type, cached = app.state.run_cache.get_typed(run_id)
         if cached is None:
             raise HTTPException(status_code=404, detail=f"no model run {run_id}")
-        if isinstance(cached, DCFResult):
+        if isinstance(cached, dict):
+            if model_type == "dcf":
+                cached = DCFResult.model_validate(cached)
+            elif model_type == "lbo":
+                cached = LBOResult.model_validate(cached)
+        if model_type == "dcf":
             content = export_dcf(cached)
-        elif isinstance(cached, LBOResult):
+        elif model_type == "lbo":
             content = export_lbo(cached)
         else:
             raise HTTPException(status_code=400, detail="unsupported model run")
@@ -194,9 +216,12 @@ def create_app(runner: ModelsRunner | None = None) -> FastAPI:
         dcf_result = None
         lbo_result = None
         for v in app.state.run_cache.values():
-            if isinstance(v, DCFResult) and getattr(v, "deal_id", None) == deal_id:
+            v_deal = v.get("deal_id") if isinstance(v, dict) else getattr(v, "deal_id", None)
+            if v_deal != deal_id:
+                continue
+            if isinstance(v, DCFResult) or (isinstance(v, dict) and "wacc" in v):
                 dcf_result = v
-            elif isinstance(v, LBOResult) and getattr(v, "deal_id", None) == deal_id:
+            elif isinstance(v, LBOResult) or (isinstance(v, dict) and "scenarios" in v):
                 lbo_result = v
         if dcf_result is None or lbo_result is None:
             raise HTTPException(

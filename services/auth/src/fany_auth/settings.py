@@ -108,6 +108,19 @@ class AuthSettings:
         )
 
 
+    def validate_production(self) -> None:
+        """Refuse to boot with default secrets when not in dev."""
+        env = os.environ.get("FANY_ENV", "production")
+        if env == "dev":
+            return
+        if self.jwt_secret == "fany-auth-dev-secret-key-min-32-chars-xx":
+            raise RuntimeError("AUTH_JWT_SECRET must be set in production")
+        if self.mfa_encryption_key == DEFAULT_MFA_ENCRYPTION_KEY:
+            raise RuntimeError("MFA_ENCRYPTION_KEY must be set in production")
+        if self.sso_encryption_key == DEFAULT_SSO_ENCRYPTION_KEY:
+            raise RuntimeError("SSO_ENCRYPTION_KEY must be set in production")
+
+
 __all__ = [
     "AuthSettings",
     "DEFAULT_MFA_ENCRYPTION_KEY",

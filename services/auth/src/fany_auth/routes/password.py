@@ -7,11 +7,13 @@
 
 from __future__ import annotations
 
+import os
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
 
 from fany_auth.middleware.auth_middleware import CurrentUser, get_current_user
+from fany_auth.middleware.rate_limit import rate_limit
 from fany_auth.models.password import (
     ChangePasswordRequest,
     ForgotPasswordRequest,
@@ -24,15 +26,15 @@ from fany_auth.services.auth_service import AuthError
 def build_router(service: AuthService) -> APIRouter:
     router = APIRouter(prefix="/auth", tags=["auth-password"])
 
-    @router.post("/forgot-password")
+    @router.post("/forgot-password", dependencies=[Depends(rate_limit)])
     async def forgot_password(body: ForgotPasswordRequest) -> dict[str, Any]:
-        # Constant response shape (no account enumeration); the token is
-        # delivered out-of-band in production (email), and surfaced only in
-        # the dev/test response envelope so hermetic tests can drive the flow.
         token = service.forgot_password(str(body.email))
-        return {"reset_sent": True, "_dev_reset_token": token}
+        resp: dict[str, Any] = {"reset_sent": True}
+        if os.environ.get("FANY_ENV", "production") == "dev":
+            resp["_dev_reset_token"] = token
+        return resp
 
-    @router.post("/reset-password")
+    @router.post("/reset-password", dependencies=[Depends(rate_limit)])
     async def reset_password(body: ResetPasswordRequest) -> dict[str, bool]:
         try:
             service.reset_password(body.token, body.new_password)

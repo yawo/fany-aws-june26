@@ -300,9 +300,11 @@ class SessionService:
         )
 
     def validate(self, refresh_token: str) -> SessionRecord | None:
-        """Return the live session for a refresh token, or ``None`` if revoked/missing."""
+        """Return the live session for a refresh token, or ``None`` if revoked/missing/expired."""
         rec = self._store.get_by_hash(_hash_token(refresh_token))
         if rec is None or rec.revoked:
+            return None
+        if datetime.fromisoformat(rec.expires_at) < datetime.now(UTC):
             return None
         return rec
 

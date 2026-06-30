@@ -159,20 +159,23 @@ class GoogleOAuthService:
         return userinfo
 
     def _userinfo_from_id_token(self, id_token: str) -> GoogleUserInfo:
-        # Unverified decode to extract the standard claims; verification
-        # happens in ``_verify_claims`` against our client id + issuer.
-        import jwt
-
+        # Verify via Google's tokeninfo endpoint (cryptographic sig check).
+        client = self._client()
         try:
-            payload = jwt.decode(id_token, options={"verify_signature": False})
-        except jwt.InvalidTokenError as exc:
-            raise GoogleOAuthError(f"malformed id_token: {exc}") from exc
-        return GoogleUserInfo(
-            sub=str(payload.get("sub", "")),
-            email=str(payload.get("email", "")),
-            name=payload.get("name"),
-            picture=payload.get("picture"),
-        )
+            resp = client.get(GOOGLE_TOKENINFO_URL, params={"id_token": id_token})
+            if resp.status_code != 200:
+                raise GoogleOAuthError(f"id_token verify failed: {resp.status_code} {resp.text}")
+            payload = resp.json()
+            userinfo = GoogleUserInfo(
+                sub=str(payload.get("sub", "")),
+                email=str(payload.get("email", "")),
+                name=payload.get("name"),
+                picture=payload.get("picture"),
+            )
+            self._verify_claims(userinfo, payload=payload)
+            return userinfo
+        finally:
+            client.close()
 
     def _verify_claims(
         self, userinfo: GoogleUserInfo, *, payload: dict[str, Any] | None = None
