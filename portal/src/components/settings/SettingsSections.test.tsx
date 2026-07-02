@@ -74,4 +74,28 @@ describe("SettingsSections", () => {
       expect(updateNotifications).toHaveBeenCalled();
     });
   });
+
+  it("moves between settings tabs with the arrow keys (roving tabindex)", async () => {
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <SettingsSections />
+        <Toasts />
+      </ToastProvider>,
+    );
+    await screen.findByRole("tabpanel");
+
+    const notifications = screen.getByRole("tab", { name: "Notifications" });
+    const analysis = screen.getByRole("tab", { name: "Analysis" });
+    expect(notifications).toHaveAttribute("tabIndex", "0");
+    expect(analysis).toHaveAttribute("tabIndex", "-1");
+
+    notifications.focus();
+    await user.keyboard("{ArrowRight}");
+
+    expect(analysis).toHaveAttribute("aria-selected", "true");
+    expect(analysis).toHaveAttribute("tabIndex", "0");
+    expect(analysis).toHaveFocus();
+    expect(notifications).toHaveAttribute("tabIndex", "-1");
+  });
 });

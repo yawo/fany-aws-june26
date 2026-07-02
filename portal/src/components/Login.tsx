@@ -37,7 +37,7 @@ export function Login({ onLoggedIn }: Props) {
           <ThemeToggle />
         </div>
 
-        <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
+        <form onSubmit={submit} className="fany-stack" style={{ gap: "1rem" }}>
           <div>
             <label className="fany-label">Email</label>
             <input required type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="fany-input" />
@@ -60,10 +60,6 @@ export function Login({ onLoggedIn }: Props) {
           <a href="/auth/google" className="fany-btn fany-btn--secondary" style={{ width: "100%", justifyContent: "center", textDecoration: "none" }}>
             Sign in with Google
           </a>
-
-          <p style={{ fontSize: "0.7rem", color: "var(--text-tertiary)", textAlign: "center", margin: 0 }}>
-            v1 uses a signed bearer token · OIDC is the production path
-          </p>
         </form>
       </div>
     </main>

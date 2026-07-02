@@ -451,6 +451,16 @@ export interface DashboardUsage {
   degraded: string[];
 }
 
+// The portal's "current deal" context (DealSwitcher, deal-context bar, deal-scoped
+// nav) — a trimmed-down view built from PipelineCard/RecentAnalysis rows, not its
+// own BFF resource.
+export interface ActiveDeal {
+  deal_id: string;
+  company: string;
+  status: string;
+  ebitda_delta_pct?: number | null;
+}
+
 export function dashboardSummary(): Promise<DashboardSummary> {
   return request("/bff/dashboard/summary");
 }

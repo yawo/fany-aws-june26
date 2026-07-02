@@ -77,13 +77,13 @@ export function Workspace({ dealId, clientId }: Props) {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+    <div className="fany-stack fany-stack--loose">
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(18rem, 1fr))", gap: "1rem" }}>
         <div className="fany-card">
           <h2 className="fany-section-title" style={{ marginBottom: "0.75rem" }}>Upload</h2>
           <Upload dealId={dealId} clientId={clientId} onUploaded={refreshDocs} />
         </div>
-        <div className="fany-card" style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+        <div className="fany-card fany-stack">
           <h2 className="fany-section-title">Run Analysis</h2>
           <button
             onClick={() => void startDealRun()}
@@ -127,7 +127,7 @@ export function Workspace({ dealId, clientId }: Props) {
         )}
       </div>
 
-      <div className="fany-card" style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+      <div className="fany-card fany-stack">
         <h2 className="fany-section-title">Output Pack</h2>
         <button
           onClick={() => void buildOutputPack()}
@@ -138,15 +138,15 @@ export function Workspace({ dealId, clientId }: Props) {
           {busy === "pack" ? "Building…" : "Build pack"}
         </button>
         {pack && (
-          <div style={{ display: "flex", flexDirection: "column", gap: "0.35rem", fontSize: "0.82rem" }}>
-            <a href={pack.one_page_pdf_url} target="_blank" rel="noreferrer" style={{ color: "var(--text-accent)" }}>
+          <div className="fany-stack fany-stack--tight" style={{ fontSize: "0.82rem" }}>
+            <a href={pack.one_page_pdf_url} target="_blank" rel="noreferrer" className="fany-link">
               One-page PDF ↗
             </a>
-            <a href={pack.analysis_pack_pdf_url} target="_blank" rel="noreferrer" style={{ color: "var(--text-accent)" }}>
+            <a href={pack.analysis_pack_pdf_url} target="_blank" rel="noreferrer" className="fany-link">
               Analysis pack PDF ↗
             </a>
             {pack.excel_url && (
-              <a href={pack.excel_url} style={{ color: "var(--text-accent)" }}>Excel model export ↗</a>
+              <a href={pack.excel_url} className="fany-link">Excel model export ↗</a>
             )}
             <span style={{ fontSize: "0.72rem", color: "var(--text-tertiary)" }}>
               template {pack.template_version} · generated {pack.generated_at}

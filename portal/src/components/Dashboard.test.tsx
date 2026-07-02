@@ -1,6 +1,6 @@
 // Dashboard component (AGENTS_12): renders pipeline + recent + usage from the
 // mocked BFF; quick actions are wired.
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Dashboard } from "./Dashboard";
 import { ToastProvider } from "../hooks/useToast";
@@ -80,13 +80,14 @@ import {
   dashboardRecent,
   dashboardSummary,
   dashboardUsage,
+  type ActiveDeal,
 } from "../lib/bff";
 
-function setup(onNewDeal?: () => void, onUpload?: () => void) {
+function setup(onNewDeal?: () => void, onUpload?: () => void, onSelectDeal?: (deal: ActiveDeal) => void) {
   return render(
     <ToastProvider>
       <Toasts />
-      <Dashboard onNewDeal={onNewDeal} onUpload={onUpload} />
+      <Dashboard onNewDeal={onNewDeal} onUpload={onUpload} onSelectDeal={onSelectDeal} />
     </ToastProvider>,
   );
 }
@@ -128,5 +129,33 @@ describe("Dashboard", () => {
     const btn = await screen.findByText("New deal");
     btn.click();
     expect(onNewDeal).toHaveBeenCalled();
+  });
+
+  it("opens a deal (no ULID typing) by clicking a pipeline card", async () => {
+    const onSelectDeal = vi.fn();
+    setup(undefined, undefined, onSelectDeal);
+    const col = await screen.findByLabelText("Pipeline in_progress");
+    const card = within(col).getByText("Acme GmbH").closest("button");
+    expect(card).toBeTruthy();
+    fireEvent.click(card!);
+    expect(onSelectDeal).toHaveBeenCalledWith({
+      deal_id: "01J0DEAL000000000000000001",
+      company: "Acme GmbH",
+      status: "in_progress",
+      ebitda_delta_pct: 0.1,
+    });
+  });
+
+  it("opens a deal by clicking a recent-analysis row", async () => {
+    const onSelectDeal = vi.fn();
+    setup(undefined, undefined, onSelectDeal);
+    const row = (await screen.findByText("One-page")).closest('[role="button"]');
+    expect(row).toBeTruthy();
+    fireEvent.click(row!);
+    expect(onSelectDeal).toHaveBeenCalledWith({
+      deal_id: "01J0DEAL000000000000000001",
+      company: "Acme GmbH",
+      status: "completed",
+    });
   });
 });

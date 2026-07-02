@@ -5,6 +5,7 @@ import {
   dashboardRecent,
   dashboardSummary,
   dashboardUsage,
+  type ActiveDeal,
   type DashboardPipeline,
   type DashboardRecent,
   type DashboardSummary,
@@ -13,19 +14,15 @@ import {
 import { useToast } from "../hooks/useToast";
 import { TeamSelector } from "./teams/TeamSelector";
 import { Tooltip } from "./Tooltip";
+import { pct } from "../lib/format";
 
 interface Props {
   onNewDeal?: () => void;
   onUpload?: () => void;
+  onSelectDeal?: (deal: ActiveDeal) => void;
 }
 
 const PIPELINE_ORDER = ["pending", "in_progress", "completed"] as const;
-
-function pct(n: number | null): string {
-  if (n === null || Number.isNaN(n)) return "—";
-  const sign = n > 0 ? "+" : "";
-  return `${sign}${(n * 100).toFixed(1)}%`;
-}
 
 function DegradedBadge({ names }: { names: string[] }) {
   if (!names.length) return null;
@@ -36,7 +33,7 @@ function DegradedBadge({ names }: { names: string[] }) {
   );
 }
 
-export function Dashboard({ onNewDeal, onUpload }: Props) {
+export function Dashboard({ onNewDeal, onUpload, onSelectDeal }: Props) {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [pipeline, setPipeline] = useState<DashboardPipeline | null>(null);
   const [recent, setRecent] = useState<DashboardRecent | null>(null);
@@ -91,9 +88,9 @@ export function Dashboard({ onNewDeal, onUpload }: Props) {
   }
 
   return (
-    <section aria-label="Dashboard" style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+    <section aria-label="Dashboard" className="fany-stack fany-stack--loose">
       {/* Stats row */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(10rem, 1fr))", gap: "0.75rem" }}>
+      <div className="fany-stats-grid">
         <div className="fany-stat fade-in">
           <div className="fany-stat__label">Total Deals</div>
           <div className="fany-stat__value">{summary.deals_total}</div>
@@ -125,10 +122,10 @@ export function Dashboard({ onNewDeal, onUpload }: Props) {
 
       {/* Pipeline */}
       <div>
-        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "0.75rem" }}>
+        <div className="fany-section-head">
           <h2 className="fany-section-title">
             Deal Pipeline
-            <Tooltip text="Kanban-style view of your active deals grouped by status." />
+            <Tooltip text="Kanban-style view of your active deals grouped by status. Click a deal to open its workspace." />
             <DegradedBadge names={pipeline.degraded} />
           </h2>
           <div style={{ width: "14rem" }}>
@@ -147,13 +144,17 @@ export function Dashboard({ onNewDeal, onUpload }: Props) {
                   <p style={{ fontSize: "0.75rem", color: "var(--text-tertiary)", margin: 0 }}>No deals</p>
                 )}
                 {col.deals.map((d) => (
-                  <div key={d.deal_id} className="fany-pipeline-card">
+                  <button
+                    key={d.deal_id}
+                    className="fany-pipeline-card"
+                    onClick={() => onSelectDeal?.({ deal_id: d.deal_id, company: d.company, status: col.status, ebitda_delta_pct: d.ebitda_delta_pct })}
+                  >
                     <div style={{ fontWeight: 600, fontSize: "0.82rem", marginBottom: "0.25rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.company}</div>
                     <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.72rem", color: "var(--text-tertiary)" }}>
                       <span>EBITDA Δ {pct(d.ebitda_delta_pct)}</span>
                       {d.latest_signal && <span className="fany-badge fany-badge--neutral">{d.latest_signal}</span>}
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
             );
@@ -165,7 +166,7 @@ export function Dashboard({ onNewDeal, onUpload }: Props) {
       <div>
         <h2 className="fany-section-title" style={{ marginBottom: "0.75rem" }}>
           Recent Analyses
-          <Tooltip text="Last 10 completed analyses with confidence scores." />
+          <Tooltip text="Last 10 completed analyses with confidence scores. Click a row to reopen its deal." />
           <DegradedBadge names={recent.degraded} />
         </h2>
         <div className="fany-list">
@@ -173,7 +174,20 @@ export function Dashboard({ onNewDeal, onUpload }: Props) {
             <div className="fany-list__item" style={{ color: "var(--text-tertiary)", fontSize: "0.82rem" }}>No analyses yet</div>
           )}
           {recent.analyses.map((a) => (
-            <div key={a.run_id} className="fany-list__item">
+            <div
+              key={a.run_id}
+              className="fany-list__item"
+              role="button"
+              tabIndex={0}
+              style={{ cursor: "pointer" }}
+              onClick={() => onSelectDeal?.({ deal_id: a.deal_id, company: a.company, status: "completed" })}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelectDeal?.({ deal_id: a.deal_id, company: a.company, status: "completed" });
+                }
+              }}
+            >
               <div>
                 <div style={{ fontWeight: 600, fontSize: "0.85rem" }}>{a.company}</div>
                 <div style={{ fontSize: "0.72rem", color: "var(--text-tertiary)" }}>
@@ -184,7 +198,14 @@ export function Dashboard({ onNewDeal, onUpload }: Props) {
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
                 {a.signal && <span className="fany-badge fany-badge--info">{a.signal}</span>}
                 {a.one_page_pdf_url && (
-                  <a className="fany-btn fany-btn--ghost fany-btn--sm" href={a.one_page_pdf_url} target="_blank" rel="noreferrer" style={{ textDecoration: "none" }}>
+                  <a
+                    className="fany-btn fany-btn--ghost fany-btn--sm"
+                    href={a.one_page_pdf_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ textDecoration: "none" }}
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     One-page
                   </a>
                 )}

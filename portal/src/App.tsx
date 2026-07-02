@@ -1,5 +1,6 @@
-import { Component, useEffect, useState, type ErrorInfo, type ReactNode } from "react";
-import { clearAccessToken, getAccessToken, whoami } from "./lib/bff";
+import { Component, useEffect, useState, type ErrorInfo, type KeyboardEvent, type ReactNode } from "react";
+import { clearAccessToken, getAccessToken, whoami, type ActiveDeal } from "./lib/bff";
+import { pct } from "./lib/format";
 import { ToastProvider, useToast } from "./hooks/useToast";
 import { Toasts } from "./components/Toasts";
 import { Login } from "./components/Login";
@@ -14,9 +15,8 @@ import { Settings } from "./components/Settings";
 import { Admin } from "./components/Admin";
 import { Teams } from "./components/Teams";
 import { Notifications } from "./components/Notifications";
-import { TeamSelector } from "./components/teams/TeamSelector";
+import { DealSwitcher } from "./components/DealSwitcher";
 import { ThemeToggle } from "./components/ThemeToggle";
-import { Tooltip } from "./components/Tooltip";
 
 type Tab =
   | "dashboard"
@@ -45,11 +45,17 @@ const TABS: { id: Tab; label: string; tip: string }[] = [
   { id: "admin", label: "Admin", tip: "Organization management and system controls" },
 ];
 
+const TAB_GROUPS: { label: string; tabs: Tab[]; requiresDeal?: boolean }[] = [
+  { label: "Overview", tabs: ["dashboard"] },
+  { label: "Deal", tabs: ["workspace", "checklist", "graph", "simulator", "flags", "audit"], requiresDeal: true },
+  { label: "Org", tabs: ["teams", "notifications", "settings", "admin"] },
+];
+
 function Shell() {
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [user, setUser] = useState<{ user_id: string; client_id: string; role: string } | null>(null);
-  const [dealId, setDealId] = useState("");
-  const [teamFilter, setTeamFilter] = useState<string | null>(null);
+  const [activeDeal, setActiveDeal] = useState<ActiveDeal | null>(null);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
   const [tab, setTab] = useState<Tab>("dashboard");
   const { push } = useToast();
 
@@ -88,7 +94,31 @@ function Shell() {
     return <Login onLoggedIn={loadUser} />;
 
   // P3-3: the Admin tab is admin-only (the server also 403s the data calls).
-  const visibleTabs = TABS.filter((t) => t.id !== "admin" || user.role === "admin");
+  const visibleTabs = TABS.filter((t) => t.id !== "admin" || user.role === "admin").map((t) => ({
+    ...t,
+    disabled: !activeDeal && TAB_GROUPS.some((g) => g.requiresDeal && g.tabs.includes(t.id)),
+  }));
+  const enabledTabIds = visibleTabs.filter((t) => !t.disabled).map((t) => t.id);
+
+  const selectDeal = (deal: ActiveDeal) => {
+    setActiveDeal(deal);
+    setTab("workspace");
+  };
+
+  const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, currentId: Tab) => {
+    const idx = enabledTabIds.indexOf(currentId);
+    if (idx === -1) return;
+    let nextIdx: number | null = null;
+    if (e.key === "ArrowRight") nextIdx = (idx + 1) % enabledTabIds.length;
+    else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + enabledTabIds.length) % enabledTabIds.length;
+    else if (e.key === "Home") nextIdx = 0;
+    else if (e.key === "End") nextIdx = enabledTabIds.length - 1;
+    if (nextIdx === null) return;
+    e.preventDefault();
+    const nextId = enabledTabIds[nextIdx];
+    setTab(nextId);
+    document.getElementById(`tab-${nextId}`)?.focus();
+  };
 
   const signOut = () => {
     clearAccessToken();
@@ -99,9 +129,11 @@ function Shell() {
 
   return (
     <div style={{ minHeight: "100vh", background: "var(--bg-app)", transition: "background var(--transition-slow)" }}>
+      <a href="#main" className="fany-skip-link">Skip to main content</a>
       <header className="fany-header">
         <div className="fany-header__inner">
           <span className="fany-header__brand">Fany</span>
+          <DealSwitcher activeDeal={activeDeal} onSelect={selectDeal} open={switcherOpen} onOpenChange={setSwitcherOpen} />
           <div className="fany-header__actions">
             <span className="fany-header__user">{user.user_id}</span>
             <ThemeToggle />
@@ -111,73 +143,104 @@ function Shell() {
       </header>
 
       <main id="main" aria-label="Deal workspace" style={{ maxWidth: "76rem", margin: "0 auto", padding: "1.5rem" }}>
-        <div className="fade-in" style={{ display: "flex", flexWrap: "wrap", gap: "1rem", alignItems: "end", marginBottom: "1.5rem" }}>
-          <div style={{ flex: "1 1 20rem" }}>
-            <label className="fany-label">
-              Deal ULID
-              <Tooltip text="Enter the unique deal identifier (ULID format) to load its workspace." />
-            </label>
-            <input
-              value={dealId}
-              onChange={(e) => setDealId(e.target.value)}
-              placeholder="01J0DEAL000000000000000001"
-              className="fany-input fany-input--mono"
-            />
-          </div>
-          <div style={{ width: "16rem" }}>
-            <label className="fany-label">
-              Team filter
-              <Tooltip text="Narrow the pipeline view to a specific team's deals." />
-            </label>
-            <TeamSelector selectedTeamId={teamFilter} onChange={setTeamFilter} label="Filter by team" />
-          </div>
-        </div>
-
-        <nav role="tablist" aria-label="Workspace sections" className="fany-tabs fade-in stagger-1" style={{ marginBottom: "1.5rem" }}>
-          {visibleTabs.map((t) => (
-            <button
-              key={t.id}
-              role="tab"
-              aria-selected={tab === t.id}
-              onClick={() => setTab(t.id)}
-              className="fany-tab"
-              title={t.tip}
-            >
-              {t.label}
+        {activeDeal && (
+          <div className="fany-deal-context fade-in">
+            <span className="fany-deal-context__label">Active deal</span>
+            <span className="fany-deal-context__company">{activeDeal.company}</span>
+            <span className="fany-badge fany-badge--info">{activeDeal.status}</span>
+            <span style={{ color: "var(--text-tertiary)", fontSize: "0.78rem" }}>
+              EBITDA Δ {pct(activeDeal.ebitda_delta_pct)}
+            </span>
+            <span className="fany-deal-context__spacer" />
+            <button className="fany-btn fany-btn--ghost fany-btn--sm" onClick={() => setSwitcherOpen(true)}>
+              Switch deal
             </button>
-          ))}
-        </nav>
+          </div>
+        )}
+
+        <div
+          role="tablist"
+          aria-label="Workspace sections"
+          className="fany-tabs-groups fade-in stagger-1"
+          style={{ marginBottom: "1.5rem" }}
+        >
+          {TAB_GROUPS.map((group) => {
+            const groupTabs = visibleTabs.filter((t) => group.tabs.includes(t.id));
+            if (groupTabs.length === 0) return null;
+            const groupDisabled = group.requiresDeal && !activeDeal;
+            return (
+              <div key={group.label} className="fany-tabs-group">
+                <span className="fany-tabs-group__label" aria-hidden="true">
+                  {group.label}
+                  {groupDisabled && (
+                    <span className="fany-tabs-group__hint">
+                      <span aria-hidden="true"> · </span>
+                      <span id={`${group.label}-tabs-reason`}>Select a deal first</span>
+                    </span>
+                  )}
+                </span>
+                <div className="fany-tabs">
+                  {groupTabs.map((t) => (
+                    <button
+                      key={t.id}
+                      id={`tab-${t.id}`}
+                      role="tab"
+                      aria-selected={tab === t.id}
+                      aria-controls={`panel-${t.id}`}
+                      aria-disabled={t.disabled || undefined}
+                      aria-describedby={t.disabled ? `${group.label}-tabs-reason` : undefined}
+                      disabled={t.disabled}
+                      tabIndex={tab === t.id ? 0 : -1}
+                      onClick={() => setTab(t.id)}
+                      onKeyDown={(e) => handleTabKeyDown(e, t.id)}
+                      className="fany-tab"
+                      title={t.disabled ? "Select a deal first" : t.tip}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
 
         <div className="fade-in stagger-2">
           {tab === "dashboard" ? (
-            <section role="tabpanel" aria-label="Dashboard">
+            <section role="tabpanel" id="panel-dashboard" aria-labelledby="tab-dashboard" aria-label="Dashboard">
               <Dashboard
-                onNewDeal={() => { setTab("workspace"); setDealId(""); }}
-                onUpload={() => { setTab("workspace"); }}
+                onNewDeal={() => setSwitcherOpen(true)}
+                onUpload={() => (activeDeal ? setTab("workspace") : setSwitcherOpen(true))}
+                onSelectDeal={selectDeal}
               />
             </section>
           ) : tab === "settings" ? (
-            <section role="tabpanel" aria-label="Settings"><Settings /></section>
+            <section role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" aria-label="Settings"><Settings /></section>
           ) : tab === "admin" ? (
-            <section role="tabpanel" aria-label="Admin"><Admin /></section>
+            <section role="tabpanel" id="panel-admin" aria-labelledby="tab-admin" aria-label="Admin"><Admin /></section>
           ) : tab === "teams" ? (
-            <section role="tabpanel" aria-label="Teams"><Teams /></section>
+            <section role="tabpanel" id="panel-teams" aria-labelledby="tab-teams" aria-label="Teams"><Teams /></section>
           ) : tab === "notifications" ? (
-            <section role="tabpanel" aria-label="Notifications"><Notifications /></section>
-          ) : dealId ? (
-            <section role="tabpanel" aria-label={tab}>
-              {tab === "workspace" && <Workspace dealId={dealId} clientId={user.client_id} />}
-              {tab === "checklist" && <Checklist dealId={dealId} />}
-              {tab === "graph" && <GraphExplorer dealId={dealId} />}
-              {tab === "simulator" && <Simulator dealId={dealId} />}
-              {tab === "flags" && <RedFlags dealId={dealId} analystId={user.user_id} />}
-              {tab === "audit" && <AuditTrail dealId={dealId} />}
+            <section role="tabpanel" id="panel-notifications" aria-labelledby="tab-notifications" aria-label="Notifications"><Notifications /></section>
+          ) : activeDeal ? (
+            <section role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} aria-label={tab}>
+              {tab === "workspace" && <Workspace dealId={activeDeal.deal_id} clientId={user.client_id} />}
+              {tab === "checklist" && <Checklist dealId={activeDeal.deal_id} />}
+              {tab === "graph" && <GraphExplorer dealId={activeDeal.deal_id} />}
+              {tab === "simulator" && <Simulator dealId={activeDeal.deal_id} />}
+              {tab === "flags" && <RedFlags dealId={activeDeal.deal_id} analystId={user.user_id} />}
+              {tab === "audit" && <AuditTrail dealId={activeDeal.deal_id} />}
             </section>
           ) : (
-            <div className="fany-card" style={{ textAlign: "center", padding: "3rem 2rem" }}>
-              <p style={{ color: "var(--text-tertiary)", fontSize: "0.9rem" }}>
-                Enter a deal ULID above to open a workspace.
-              </p>
+            <div className="fany-empty fade-in">
+              <svg className="fany-empty__icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <rect x="3" y="7" width="18" height="13" rx="2" />
+                <path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+              </svg>
+              <p className="fany-empty__text">Select a deal to get started.</p>
+              <button className="fany-btn fany-btn--primary" onClick={() => setSwitcherOpen(true)}>
+                Choose a deal
+              </button>
             </div>
           )}
         </div>

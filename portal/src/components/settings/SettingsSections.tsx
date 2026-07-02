@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import {
   BffError,
   applyTheme,
@@ -84,6 +84,21 @@ export function SettingsSections() {
     catch (err) { push("error", err instanceof Error ? err.message : "Save failed"); }
   };
 
+  const navIds = NAV.map((n) => n.id);
+  const handleNavKeyDown = (e: KeyboardEvent<HTMLButtonElement>, currentId: Section) => {
+    const idx = navIds.indexOf(currentId);
+    let nextIdx: number | null = null;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") nextIdx = (idx + 1) % navIds.length;
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") nextIdx = (idx - 1 + navIds.length) % navIds.length;
+    else if (e.key === "Home") nextIdx = 0;
+    else if (e.key === "End") nextIdx = navIds.length - 1;
+    if (nextIdx === null) return;
+    e.preventDefault();
+    const nextId = navIds[nextIdx];
+    setSection(nextId);
+    document.getElementById(`settings-tab-${nextId}`)?.focus();
+  };
+
   if (error) {
     return (
       <section aria-label="Settings">
@@ -111,16 +126,20 @@ export function SettingsSections() {
         {NAV.map((n) => (
           <button
             key={n.id}
+            id={`settings-tab-${n.id}`}
             role="tab"
             aria-selected={section === n.id}
+            aria-controls={`settings-panel-${n.id}`}
+            tabIndex={section === n.id ? 0 : -1}
             onClick={() => setSection(n.id)}
+            onKeyDown={(e) => handleNavKeyDown(e, n.id)}
             className="fany-settings-nav__item"
           >
             {n.label}
           </button>
         ))}
       </nav>
-      <div role="tabpanel" aria-label={section}>
+      <div role="tabpanel" id={`settings-panel-${section}`} aria-labelledby={`settings-tab-${section}`} aria-label={section}>
         {section === "notifications" && <NotificationsSection value={prefs.notifications} onSave={saveNotifications} />}
         {section === "analysis" && <AnalysisDefaultsSection value={prefs.analysis_defaults} onSave={saveAnalysis} />}
         {section === "exports" && <ExportFormatsSection value={prefs.export_formats} onSave={saveExports} />}
