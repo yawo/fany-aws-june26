@@ -36,6 +36,12 @@ class Principal:
     client_id: str
     #: Deals this principal may open (empty = all deals for the client).
     deal_ids: frozenset[str] = frozenset()
+    #: Organisation the principal belongs to (from the verified AGENTS_15 JWT
+    #: on the real-login path; falls back to ``user_id`` on the dev-token path).
+    org_id: str = ""
+    #: RBAC role from the verified JWT ("analyst" | "admin"); dev tokens default
+    #: to "analyst" so a self-minted token can never reach admin routes.
+    role: str = "analyst"
 
     def can_access_deal(self, deal_id: str) -> bool:
         if not self.deal_ids:
@@ -63,6 +69,8 @@ def issue_token(principal: Principal, *, key: str | None = None, now: float | No
         "sub": principal.user_id,
         "client": principal.client_id,
         "deals": sorted(principal.deal_ids),
+        "org": principal.org_id,
+        "role": principal.role,
         "iat": issued_at,
         "exp": issued_at + TOKEN_TTL_SECONDS,
     }
@@ -103,6 +111,8 @@ def verify_token(token: str, *, key: str | None = None, now: float | None = None
         user_id=str(payload.get("sub", "")),
         client_id=str(payload.get("client", "")),
         deal_ids=frozenset(str(d) for d in deals),
+        org_id=str(payload.get("org", "")),
+        role=str(payload.get("role", "analyst")),
     )
 
 

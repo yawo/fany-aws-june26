@@ -134,7 +134,7 @@ class GoogleOAuthService:
                 name=payload.get("name"),
                 picture=payload.get("picture"),
             )
-            self._verify_claims(userinfo, payload=payload)
+            self._verify_claims(userinfo, payload=payload, require_claims=True)
             return userinfo
         finally:
             client.close()
@@ -172,30 +172,38 @@ class GoogleOAuthService:
                 name=payload.get("name"),
                 picture=payload.get("picture"),
             )
-            self._verify_claims(userinfo, payload=payload)
+            self._verify_claims(userinfo, payload=payload, require_claims=True)
             return userinfo
         finally:
             client.close()
 
     def _verify_claims(
-        self, userinfo: GoogleUserInfo, *, payload: dict[str, Any] | None = None
+        self,
+        userinfo: GoogleUserInfo,
+        *,
+        payload: dict[str, Any] | None = None,
+        require_claims: bool = False,
     ) -> None:
         if not userinfo.sub or not userinfo.email:
             raise GoogleOAuthError("Google response missing sub/email")
-        # Audience check (§3.2): aud must equal our client id. The tokeninfo
-        # endpoint already enforces this; the userinfo path (access token) does
-        # not, so when a payload is supplied we re-check iss + aud against our
-        # client id. When no payload is available (userinfo-only path) the
-        # check is the documented production upgrade (JWKS verify).
-        if payload is not None:
-            iss = str(payload.get("iss", ""))
-            aud = str(payload.get("aud", ""))
-            if iss and iss not in VALID_ISSUERS:
-                raise GoogleOAuthError(f"invalid issuer: {iss!r}")
-            if not self.client_id:
-                raise GoogleOAuthError("GOOGLE_CLIENT_ID must be configured for OAuth")
-            if aud and aud != self.client_id:
-                raise GoogleOAuthError("invalid audience")
+        # Audience/issuer check (§3.2): aud must equal our client id and iss
+        # must be a Google issuer. The tokeninfo endpoint (id-token paths) always
+        # returns both, so those callers pass ``require_claims=True`` and we
+        # fail closed when either is absent (P2-6). The access-token userinfo
+        # endpoint never echoes iss/aud, so that path can only best-effort check
+        # what is present (JWKS verification is the documented upgrade).
+        if payload is None:
+            return
+        iss = str(payload.get("iss", ""))
+        aud = str(payload.get("aud", ""))
+        if not self.client_id:
+            raise GoogleOAuthError("GOOGLE_CLIENT_ID must be configured for OAuth")
+        if require_claims and (not iss or not aud):
+            raise GoogleOAuthError("id token missing iss/aud claims")
+        if iss and iss not in VALID_ISSUERS:
+            raise GoogleOAuthError(f"invalid issuer: {iss!r}")
+        if aud and aud != self.client_id:
+            raise GoogleOAuthError("invalid audience")
 
 
 __all__ = [

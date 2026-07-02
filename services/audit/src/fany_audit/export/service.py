@@ -18,12 +18,19 @@ import hashlib
 import hmac
 import json
 import logging
+import os
 from datetime import UTC, datetime
 from typing import Any
 
 from fany_audit.store import AuditStore
 
 log = logging.getLogger("fany_audit.export")
+
+#: EU AI Act Art. 12 record-keeping (PLAN_ADDITION_1 §8.3): audit trails are
+#: retained for 7 years. The store is append-only (no early-delete path); this
+#: constant is the declared policy, stamped on every export so a downstream
+#: auditor can see the retention obligation. Ops tooling must honour it.
+AUDIT_RETENTION_YEARS: int = int(os.environ.get("AUDIT_RETENTION_YEARS", "7"))
 
 
 def _now() -> str:
@@ -61,6 +68,7 @@ class AuditExporter:
         payload = {
             **signed_body,
             "exported_at": _now(),
+            "retention_years": AUDIT_RETENTION_YEARS,
             "signature": signature,
             "signed_by": "fany-audit",
         }
@@ -91,4 +99,4 @@ class AuditExporter:
         return hmac.compare_digest(expected, str(signature))
 
 
-__all__ = ["AuditExporter"]
+__all__ = ["AUDIT_RETENTION_YEARS", "AuditExporter"]

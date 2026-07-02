@@ -86,6 +86,18 @@ class WebhookService:
         if account is None:
             log.warning("invoice.paid for org %s with no billing account", org_id)
             return
+        # P1-3: Stripe delivers `invoice.paid` at-least-once and retries until a
+        # 2xx, so the same event can arrive twice. Dedup on the Stripe invoice id
+        # *before* allocating credits — otherwise a retry double-allocates the
+        # tier's included deals. (The billing_history UNIQUE constraint can't
+        # save us: allocation happens before the insert.)
+        invoice_id = str(invoice.get("id", ""))
+        if invoice_id and any(
+            inv.stripe_invoice_id == invoice_id
+            for inv in self._invoices.list_invoices(billing_account_id=account.id)
+        ):
+            log.info("invoice.paid %s already processed for org %s; skipping", invoice_id, org_id)
+            return
         # Resolve the tier from the line item's price id (AGENTS_16 §2.6).
         lines = invoice.get("lines", {}).get("data", [])
         price_id = lines[0]["price"]["id"] if lines and lines[0].get("price") else None

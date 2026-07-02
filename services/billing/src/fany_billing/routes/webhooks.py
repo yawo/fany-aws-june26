@@ -10,8 +10,8 @@ payload (AGENTS_16 success criterion: "Stripe signatures always verified").
 
 from __future__ import annotations
 
+import json
 import logging
-from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
@@ -38,18 +38,12 @@ def build_router(stripe: StripeClient, webhooks: WebhookService) -> APIRouter:
             raise HTTPException(status_code=400, detail="invalid payload") from exc
         result = webhooks.handle(event)
         return Response(
-            content=__import__("json").dumps(result),
+            content=json.dumps(result),
             media_type="application/json",
             status_code=200,
         )
 
     return router
-
-
-def _dumps(obj: dict[str, Any]) -> str:
-    import json
-
-    return json.dumps(obj)
 
 
 __all__ = ["build_router"]

@@ -7,9 +7,14 @@ upserts them into the rule store (idempotent — re-running upserts the same
 drafts).
 
 The PRD Layer 4 target is ~500 letters for a practitioner-grade library;
-this seed corpus is a small exercisable sample (5 letters) so the ingestion
-runs in CI without a network fetch. Grow this corpus toward 500 as a tracked
-content burn-down (same shape as the CFI rule-library expansion, E1).
+this seed corpus is a small exercisable sample (5 synthetic letters) so the
+ingestion runs in CI without a network fetch.
+
+> **Data debt (tracked, month-N task — FABLE_REVIEW_1 P3-5).** The *pipeline*
+> is complete (`scripts/ingest_sec_corpus.py` + `fany_rules.sec_ingest`); the
+> *corpus* is demo-sized. Growing it toward ~500 real EDGAR comment letters is
+> a content burn-down, not an engineering gap — same shape as the CFI
+> rule-library expansion (E1). Do not treat the 5-letter sample as finished.
 
 ## Adding a letter
 

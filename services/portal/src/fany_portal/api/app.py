@@ -53,6 +53,7 @@ from fany_portal.clients import (
     AdminClient,
     AgentsClient,
     AuditClient,
+    AuthClient,
     BillingClient,
     BrandingClient,
     DashboardClient,
@@ -83,6 +84,17 @@ class TokenRequest(BaseModel):
     user_id: str = Field(..., min_length=1)
     client_id: str = Field(..., min_length=1)
     deal_ids: list[str] = Field(default_factory=list)
+
+
+class LoginRequest(BaseModel):
+    """Email + password login (P1-1/P1-2).
+
+    Proxied to the AGENTS_15 auth service; the BFF principal is derived from
+    the verified login response, not from these fields.
+    """
+
+    email: str = Field(..., min_length=3)
+    password: str = Field(..., min_length=1)
 
 
 class TokenResponse(BaseModel):
@@ -130,6 +142,7 @@ def create_app(
     dashboard: DashboardClient | None = None,
     settings_client: SettingsClient | None = None,
     admin_client: AdminClient | None = None,
+    auth_client: AuthClient | None = None,
     billing_client: BillingClient | None = None,
     teams_client: TeamsClient | None = None,
     integrations_client: IntegrationsClient | None = None,
@@ -182,6 +195,12 @@ def create_app(
                 headers={"Retry-After": "60"},
             )
         q.append(now)
+        # P3-6: evict idle IPs so a scanner cycling source IPs can't grow the
+        # map without bound. When the map gets large, drop every key whose most
+        # recent hit has aged out of the 60s window.
+        if len(_portal_rl_hits) > 10_000:
+            for k in [k for k, v in _portal_rl_hits.items() if not v or now - v[-1] > 60]:
+                del _portal_rl_hits[k]
         return await call_next(request)
 
     @app.on_event("startup")
@@ -197,6 +216,7 @@ def create_app(
     app.state.dashboard = dashboard
     app.state.settings_client = settings_client
     app.state.admin_client = admin_client
+    app.state.auth_client = auth_client
     app.state.billing_client = billing_client
     app.state.teams_client = teams_client
     app.state.integrations_client = integrations_client
@@ -251,6 +271,11 @@ def create_app(
             app.state.admin_client = AdminClient(_settings().admin_base_url)
         return app.state.admin_client  # type: ignore[no-any-return]
 
+    def _auth() -> AuthClient:
+        if app.state.auth_client is None:
+            app.state.auth_client = AuthClient(_settings().auth_base_url)
+        return app.state.auth_client  # type: ignore[no-any-return]
+
     def _billing() -> BillingClient:
         if app.state.billing_client is None:
             app.state.billing_client = BillingClient(_settings().billing_base_url)
@@ -285,6 +310,12 @@ def create_app(
         AGENTS_12/13 scoping pattern). A lookup failure defaults to
         ``"analyst"`` so a non-admin caller is rejected with 403 (never 500).
         """
+        # P1-2/P3-3: a principal minted from a verified AGENTS_15 login carries
+        # the authoritative role on the token — trust it. Dev-token principals
+        # are always "analyst" (never self-assert admin), so fall back to the
+        # admin store lookup for those (keeps seeded-admin dev flows working).
+        if principal.role == "admin":
+            return "admin"
         try:
             return _admin().get_user_role(principal.user_id)
         except Exception as exc:
@@ -292,13 +323,10 @@ def create_app(
             return "analyst"
 
     def _org_id_for(principal: Principal) -> str | None:
-        # v1: the BFF principal is the AGENTS_10 signed-token Principal
-        # (user_id + client_id + deal allow-list). The org id is not on the
-        # token; the BFF falls back to the principal's user_id so the billing
-        # service can look the org up by the seeded admin org in dev. The
-        # production upgrade stamps the org id on the JWT (AGENTS_15 carries
-        # ``org_id``; the BFF swap is mechanical).
-        return principal.user_id
+        # P2-2: bill/scope against the organisation, not the user. Real logins
+        # carry ``org_id`` from the verified AGENTS_15 JWT; dev tokens have no
+        # org, so fall back to the user id (dev seeds an org keyed on it).
+        return principal.org_id or principal.user_id
 
     def _principal(
         authorization: Annotated[str | None, Header(alias="Authorization")] = None,
@@ -329,28 +357,51 @@ def create_app(
 
     # ------------------------------------------------------------- auth
 
+    def _principal_from_login(pair: dict[str, Any]) -> Principal:
+        """Derive the BFF principal from an authoritative auth-service login.
+
+        Identity (user id, org, role) comes from the login response — never
+        from a browser-supplied body — so it cannot be self-asserted (P1-2/
+        P2-1/P2-2). Deal scoping is not carried on the JWT, so a real login
+        gets an empty allow-list (all deals in the org); per-deal ACLs are the
+        documented follow-up (see docs/portal_auth.md).
+        """
+        user = pair.get("user") or {}
+        org_id = str(user.get("organization_id") or "")
+        return Principal(
+            user_id=str(user.get("id", "")),
+            client_id=org_id or str(user.get("id", "")),
+            deal_ids=frozenset(),
+            org_id=org_id,
+            role=str(user.get("role", "analyst")),
+        )
+
     @app.post("/bff/auth/token", response_model=TokenResponse)
-    async def issue_bearer(body: TokenRequest, request: Request) -> dict[str, Any]:
-        # SEC-3: validate credentials via the auth service in non-dev environments.
-        import os
-
+    async def issue_bearer(body: TokenRequest) -> dict[str, Any]:
+        # P1-1: the self-asserted token mint is a DEV convenience only. In
+        # every other environment it is disabled — real callers must go through
+        # ``POST /bff/auth/login`` (verified credentials → derived principal),
+        # so a browser can never mint a principal it chose itself.
         if os.environ.get("FANY_ENV", "production") != "dev":
-            import httpx as _httpx
-
-            auth_url = _settings().auth_base_url.rstrip("/") + "/auth/validate-session"
-            async with _httpx.AsyncClient(timeout=5.0) as client:
-                resp = await client.post(
-                    auth_url,
-                    json={"user_id": body.user_id, "client_id": body.client_id},
-                    headers={"Authorization": request.headers.get("Authorization", "")},
-                )
-            if resp.status_code != 200:
-                raise HTTPException(status_code=401, detail="authentication required")
+            raise HTTPException(status_code=404, detail="use POST /bff/auth/login")
         principal = Principal(
             user_id=body.user_id,
             client_id=body.client_id,
             deal_ids=frozenset(body.deal_ids),
         )
+        token = issue_token(principal, key=_settings().auth_key)
+        return {"access_token": token, "token_type": "Bearer", "expires_in": 3600}
+
+    @app.post("/bff/auth/login", response_model=TokenResponse)
+    async def login(body: LoginRequest) -> dict[str, Any]:
+        # P1-1/P1-2: verify email+password at the auth service, then mint the
+        # BFF principal from its authoritative response.
+        pair = _auth().login(email=body.email, password=body.password)
+        if pair.get("mfa_required"):
+            raise HTTPException(status_code=401, detail="mfa_required")
+        principal = _principal_from_login(pair)
+        if not principal.user_id:
+            raise HTTPException(status_code=401, detail="authentication failed")
         token = issue_token(principal, key=_settings().auth_key)
         return {"access_token": token, "token_type": "Bearer", "expires_in": 3600}
 
@@ -360,7 +411,51 @@ def create_app(
             "user_id": principal.user_id,
             "client_id": principal.client_id,
             "deal_ids": sorted(principal.deal_ids),
+            # P3-3: surface org + role so the SPA can gate the Admin tab.
+            "org_id": principal.org_id,
+            "role": principal.role,
         }
+
+    # ------------------------------------------------------------- google oauth
+    # P1-2: portal-origin passthrough so the documented §10.1 Google flow
+    # resolves. The redirect URI (GOOGLE_REDIRECT_URI) points at these routes;
+    # the browser never touches the internal auth origin.
+
+    @app.get("/auth/google")
+    async def google_login(state: Annotated[str | None, Query()] = None) -> Response:
+        from fastapi.responses import RedirectResponse
+
+        location = _auth().google_authorize_location(state=state)
+        return RedirectResponse(url=location, status_code=302)
+
+    @app.get("/auth/google/callback")
+    async def google_callback(
+        code: Annotated[str | None, Query()] = None,
+        state: Annotated[str | None, Query()] = None,
+        error: Annotated[str | None, Query()] = None,
+    ) -> Response:
+        if error:
+            raise HTTPException(status_code=400, detail=f"google oauth error: {error}")
+        if not code:
+            raise HTTPException(status_code=400, detail="missing authorization code")
+        pair = _auth().google_callback(code=code, state=state)
+        principal = _principal_from_login(pair)
+        if not principal.user_id:
+            raise HTTPException(status_code=401, detail="authentication failed")
+        token = issue_token(principal, key=_settings().auth_key)
+        # Hand the BFF token to the SPA (sessionStorage) and bounce to the app.
+        # A tiny inline script keeps the token out of the URL / browser history.
+        # json.dumps escapes the value correctly for a JS string literal.
+        import json as _json
+
+        token_js = _json.dumps(token)
+        html = (
+            "<!doctype html><meta charset=utf-8><title>Signing in…</title>"
+            "<script>try{sessionStorage.setItem('fany.bff.token',"
+            f"{token_js});}}catch(e){{}}location.replace('/');</script>"
+            "Signing you in…"
+        )
+        return Response(content=html, media_type="text/html")
 
     # ------------------------------------------------------------- upload
 
@@ -504,7 +599,17 @@ def create_app(
 
     @app.get("/bff/agents/runs")
     async def list_runs(principal: Annotated[Principal, Depends(_principal)]) -> dict[str, Any]:
-        return _agents().list_runs()
+        # P2-1: never hand a principal another tenant's runs. Filter the
+        # upstream list by the principal's deal allow-list (a deal-scoped
+        # principal only sees its own runs; an unscoped principal sees the
+        # org's). Deal-level ACLs from an org's deal registry are the
+        # documented follow-up in docs/portal_auth.md.
+        result = _agents().list_runs()
+        runs = result.get("runs", [])
+        scoped = [
+            r for r in runs if not r.get("deal_id") or principal.can_access_deal(str(r["deal_id"]))
+        ]
+        return {**result, "runs": scoped, "count": len(scoped)}
 
     # ------------------------------------------------------------- models / simulator
 

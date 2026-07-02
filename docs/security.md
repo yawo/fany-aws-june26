@@ -66,6 +66,36 @@ For v2, add service-to-service mTLS or a shared JWT (the auth service already
 issues JWTs; reuse the `decode_access_token` seam) and drop the network
 boundary as the sole control.
 
+## Multi-tenant isolation (v1)
+
+Tenant isolation in v1 is enforced at the **application layer**, not by Postgres
+row-level security (RLS). Every tenant-scoped table carries `organization_id`,
+and every query the services run is scoped by it; the BFF derives the
+`org_id` + `role` server-side from the verified AGENTS_15 login (never from a
+browser-supplied field — see `docs/portal_auth.md`) and forwards them as
+`X-User-Org` / `X-User-Role` so each upstream enforces scoping. The portal's
+`/bff/agents/runs` is filtered by the principal's deal allow-list so a deal-
+scoped principal never sees another tenant's runs.
+
+**Signed-off deviation (P2-3 / PLAN_ADDITION_1 §8.4):** database RLS policies
+are *not* implemented in v1. App-level scoping is the sole control. This is
+acceptable for v1 because (a) no service exposes raw SQL to a tenant, (b) the
+only browser ingress is the BFF, which authenticates and scopes every call, and
+(c) inter-service calls stay on `fany.internal`. The production upgrade is to
+add `CREATE POLICY ... USING (organization_id = current_setting('fany.org_id'))`
+on each tenant table and set the GUC per connection from the forwarded org id —
+defence in depth behind the app-level checks. Track under EU AI Act Art. 15.
+
+## Audit retention (EU AI Act Art. 12 record-keeping)
+
+Audit trails (AGENTS_08) are retained for **7 years** (`AUDIT_RETENTION_YEARS`,
+default `7`; PLAN_ADDITION_1 §8.3). The audit store is **append-only** — there
+is no early-delete API path in the service — and every signed export stamps
+`retention_years` in its envelope so a downstream auditor can see the
+obligation. Any ops/DB cleanup tooling MUST honour this horizon: rows younger
+than `AUDIT_RETENTION_YEARS` must never be purged. See
+`docs/compliance/eu_ai_act.md`.
+
 ## Anonymisation
 
 Microsoft Presidio runs at ingestion (AGENTS_01) and before any external LLM

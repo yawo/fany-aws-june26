@@ -42,18 +42,30 @@ describe("bff token storage", () => {
 });
 
 describe("login", () => {
-  it("exchanges credentials for a token and stores it", async () => {
+  it("exchanges email + password for a token and stores it", async () => {
     globalThis.fetch = fetchJson({ access_token: TOKEN });
-    const out = await login("analyst-1", "client-7", ["d1"]);
+    const out = await login("a@b.co", "correct-horse");
     expect(out).toBe(TOKEN);
     expect(getAccessToken()).toBe(TOKEN);
   });
 
+  it("posts credentials to /bff/auth/login", async () => {
+    const f = fetchJson({ access_token: TOKEN });
+    globalThis.fetch = f;
+    await login("a@b.co", "correct-horse");
+    const call = (f as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(call[0]).toBe("/bff/auth/login");
+    expect(JSON.parse((call[1] as RequestInit).body as string)).toEqual({
+      email: "a@b.co",
+      password: "correct-horse",
+    });
+  });
+
   it("throws BffError on non-200", async () => {
-    globalThis.fetch = fetchJson({ detail: "bad creds" }, 400);
-    await expect(login("u", "c")).rejects.toMatchObject({
+    globalThis.fetch = fetchJson({ detail: "bad creds" }, 401);
+    await expect(login("u@b.co", "wrong")).rejects.toMatchObject({
       name: "BffError",
-      status: 400,
+      status: 401,
     });
   });
 });

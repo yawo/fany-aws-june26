@@ -1,9 +1,9 @@
 """deer-flow in-process orchestration shim (AGENTS_05).
 
 PRD mandates deer-flow (https://github.com/bytedance/deer-flow) as the agent
-harness, with specialist agents modelled in LangGraph. AGENTS_00 owns the
-standing ``deer-flow`` container image; AGENTS_05 owns the in-process
-orchestration contract.
+harness, with specialist agents modelled in LangGraph. AGENTS_05 owns the
+in-process orchestration contract; there is no standing ``deer-flow`` container
+(see the deviation note below and ADR-0001).
 
 deer-flow's public orchestration loop is: ``plan -> dispatch -> collect ->
 finalise`` with a state backend. We vendor the *contract* of that loop here as
@@ -26,9 +26,10 @@ vendors the *contract* of deer-flow's loop (the four-stage
 plan/dispatch/collect/finalise flow with a persisted state backend) rather than
 the package itself, so there is one graph dialect (LangGraph) across the harness
 + router and subagents stay in-process python objects. This is a signed-off
-deviation recorded in `docs/adr/0001-deer-flow-in-process-shim.md`; the
-``deer-flow`` compose container is kept as the runtime image placeholder for a
-future migration to the real package.
+deviation recorded in `docs/adr/0001-deer-flow-in-process-shim.md`. There is no
+``deer-flow`` service in `infra/docker-compose.yml`: the shim runs inside the
+agents process, so no separate container exists. A future migration to the real
+package would add one.
 """
 
 from __future__ import annotations

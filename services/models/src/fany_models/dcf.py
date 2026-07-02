@@ -78,7 +78,10 @@ def _free_cash_flow_base(af: AdjustedFinancials) -> dict[str, float]:
         revenue = _line_value(af, {"Revenue", "RevenueFromContracts", "SalesRevenue"})
     da = _line_value(af, {"DepreciationAndAmortisation", "DepreciationCashFlowAdjustment"})
     capex = _line_value(af, {"CapitalExpenditure"})
-    if capex == 0.0:
+    # P3-1: remember whether capex was reported *before* applying the default,
+    # so the assumption log labels a defaulted capex as derived (not reported).
+    capex_defaulted = capex == 0.0
+    if capex_defaulted:
         capex = 0.06 * revenue if revenue else 0.0
     tax_rate = 0.25  # EU mid-market blended rate; assumption records it.
     # Net debt = total debt - cash. Derived from balance sheet line items.
@@ -94,6 +97,7 @@ def _free_cash_flow_base(af: AdjustedFinancials) -> dict[str, float]:
         "tax_rate": tax_rate,
         "delta_wc": 0.02 * revenue if revenue else 0.0,
         "net_debt": net_debt,
+        "capex_defaulted": 1.0 if capex_defaulted else 0.0,
     }
 
 
@@ -531,12 +535,8 @@ class DCFModel:
             base["capex"],
             rationale="Capex reported in cash flows; defaulted to 6% of revenue when absent.",
             source=f"adjusted_financials:{log.run_id}",
-            derived=not bool(_line_value_reported_capex(base)),
+            derived=bool(base.get("capex_defaulted", 0.0)),
         )
-
-
-def _line_value_reported_capex(base: dict[str, float]) -> bool:
-    return base.get("capex", 0.0) > 0.0
 
 
 __all__ = [

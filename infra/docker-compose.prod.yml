@@ -205,6 +205,10 @@ services:
     ports: !reset []
     restart: unless-stopped
     env_file: .env
+    # P2-5: pin to production so secret-validation + SAML hardening run (the dev
+    # compose defaults FANY_ENV to `dev`).
+    environment:
+      FANY_ENV: production
     deploy:
       resources:
         limits:
@@ -290,6 +294,11 @@ services:
   portal:
     restart: unless-stopped
     env_file: .env
+    # P2-5: the dev compose defaults FANY_ENV to `dev`, which disables the BFF
+    # credential check and webhook SSRF guard. Force production posture here so
+    # the shipped prod artifact is closed by default.
+    environment:
+      FANY_ENV: production
     deploy:
       resources:
         limits:

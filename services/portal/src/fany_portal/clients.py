@@ -242,6 +242,7 @@ class OutputClient:
 
 __all__ = [
     "AgentsClient",
+    "AuthClient",
     "AuditClient",
     "DashboardClient",
     "SettingsClient",
@@ -1536,6 +1537,57 @@ class NotificationsClient:
             json=body,
             headers=self._headers(principal_id, role, org_id),
         )
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
+    def close(self) -> None:
+        self._client.close()
+
+
+class AuthClient:
+    """AGENTS_15 surface the BFF proxies for real login (P1-1/P1-2).
+
+    The browser posts credentials to ``/bff/auth/*``; the BFF forwards them to
+    the auth service and derives the BFF principal from the *authoritative*
+    login response (never from self-asserted body fields). The auth service is
+    never exposed to the browser.
+    """
+
+    def __init__(self, base_url: str, *, transport: httpx.BaseTransport | None = None) -> None:
+        self.base_url = base_url.rstrip("/")
+        self._client = _client(base_url, transport=transport)
+
+    def login(self, *, email: str, password: str) -> dict[str, Any]:
+        resp = self._client.post("/auth/login", json={"email": email, "password": password})
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
+    def refresh(self, *, refresh_token: str) -> dict[str, Any]:
+        resp = self._client.post("/auth/refresh", json={"refresh_token": refresh_token})
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
+    def google_authorize_location(self, *, state: str | None = None) -> str:
+        """Return the Google consent URL the browser should be redirected to.
+
+        The auth service owns the redirect (it knows the client id + redirect
+        uri); the BFF just relays its 302 ``Location`` so the browser never
+        touches the internal auth origin.
+        """
+        params = {"state": state} if state else None
+        resp = self._client.get("/auth/google", params=params)
+        # The auth service answers 302 → Google (follow_redirects is off).
+        loc = resp.headers.get("location")
+        if not loc:
+            resp.raise_for_status()
+            raise httpx.HTTPError("auth service did not return a Google redirect")
+        return loc
+
+    def google_callback(self, *, code: str, state: str | None = None) -> dict[str, Any]:
+        params: dict[str, Any] = {"code": code}
+        if state:
+            params["state"] = state
+        resp = self._client.get("/auth/google/callback", params=params)
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())
 

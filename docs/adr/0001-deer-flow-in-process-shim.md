@@ -25,10 +25,9 @@ in-process orchestration driver. Its docstring says "We vendor the *contract*
 of that loop here as a thin in-process driver" — i.e. it vendors the contract,
 not the code. There is no vendored copy of `bytedance/deer-flow` under
 `services/agents/` (no `vendor/`, no pinned git submodule, no `deer_flow`
-package import). The `deer-flow` compose container
-(`infra/docker-compose.yml`) is `image: python:3.12-slim` with
-`command: ["sleep", "infinity"]` — a standing image placeholder, not the
-deer-flow runtime.
+package import). There is no `deer-flow` service in
+`infra/docker-compose.yml` at all: the shim runs inside the agents process, so
+no separate container (placeholder or otherwise) is needed.
 
 The M9 E2E gate (`make e2e` / `tests/e2e/test_wirecard.py`) passes against the
 in-process shim.
@@ -84,9 +83,8 @@ via the same checkpointer pattern deer-flow documents.
 - **Negative**
   - The letter of "vendor its python entrypoint" is not met; the contract is
     vendored instead. This ADR is the signed-off record of that deviation.
-  - The `deer-flow` compose container is a placeholder (`sleep infinity`); it
-    does nothing today. It is kept so a future migration to the real package
-    has its runtime image available without a compose rewrite.
+  - There is no standing `deer-flow` container; a future migration to the real
+    package would add one to compose.
 - **Neutral**
   - The shim is the documented migration point: if bytedance/deer-flow
     publishes an embeddable python package with a compatible state model,
@@ -99,10 +97,10 @@ via the same checkpointer pattern deer-flow documents.
    dependency do not match Fany's headless multi-specialist pipeline; vendoring
    it would create the "competing orchestrator" the mandate forbids and pull
    streamlit into production.
-2. **Remove the `deer-flow` standing container from compose.** Rejected for
-   now: it is the documented runtime image for a future migration, and it
-   costs nothing (`sleep infinity`). It is annotated as a placeholder in the
-   compose file.
+2. **Add a standing `deer-flow` container to compose as a runtime placeholder.**
+   Rejected: a `sleep infinity` container that nothing calls is dead weight and
+   misleads readers into thinking a real harness runs there. The shim is
+   in-process; compose stays honest with no deer-flow service.
 
 ## Re-evaluation triggers
 

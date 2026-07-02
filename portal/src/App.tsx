@@ -47,25 +47,29 @@ const TABS: { id: Tab; label: string; tip: string }[] = [
 
 function Shell() {
   const [authed, setAuthed] = useState<boolean | null>(null);
-  const [user, setUser] = useState<{ user_id: string; client_id: string } | null>(null);
+  const [user, setUser] = useState<{ user_id: string; client_id: string; role: string } | null>(null);
   const [dealId, setDealId] = useState("");
   const [teamFilter, setTeamFilter] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("dashboard");
   const { push } = useToast();
+
+  const loadUser = () => {
+    whoami()
+      .then((p) => {
+        setUser({ user_id: p.user_id, client_id: p.client_id, role: p.role });
+        setAuthed(true);
+      })
+      .catch(() => {
+        setAuthed(false);
+      });
+  };
 
   useEffect(() => {
     if (!getAccessToken()) {
       setAuthed(false);
       return;
     }
-    whoami()
-      .then((p) => {
-        setUser({ user_id: p.user_id, client_id: p.client_id });
-        setAuthed(true);
-      })
-      .catch(() => {
-        setAuthed(false);
-      });
+    loadUser();
   }, []);
 
   if (authed === null)
@@ -81,7 +85,10 @@ function Shell() {
     );
 
   if (!authed || !user)
-    return <Login onLoggedIn={(u, c) => { setUser({ user_id: u, client_id: c }); setAuthed(true); }} />;
+    return <Login onLoggedIn={loadUser} />;
+
+  // P3-3: the Admin tab is admin-only (the server also 403s the data calls).
+  const visibleTabs = TABS.filter((t) => t.id !== "admin" || user.role === "admin");
 
   const signOut = () => {
     clearAccessToken();
@@ -127,7 +134,7 @@ function Shell() {
         </div>
 
         <nav role="tablist" aria-label="Workspace sections" className="fany-tabs fade-in stagger-1" style={{ marginBottom: "1.5rem" }}>
-          {TABS.map((t) => (
+          {visibleTabs.map((t) => (
             <button
               key={t.id}
               role="tab"

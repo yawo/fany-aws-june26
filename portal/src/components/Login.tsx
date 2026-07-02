@@ -3,13 +3,12 @@ import { login } from "../lib/bff";
 import { ThemeToggle } from "./ThemeToggle";
 
 interface Props {
-  onLoggedIn: (userId: string, clientId: string) => void;
+  onLoggedIn: () => void;
 }
 
 export function Login({ onLoggedIn }: Props) {
-  const [userId, setUserId] = useState("");
-  const [clientId, setClientId] = useState("");
-  const [dealIds, setDealIds] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -18,9 +17,8 @@ export function Login({ onLoggedIn }: Props) {
     setLoading(true);
     setError(null);
     try {
-      const deals = dealIds.split(",").map((s) => s.trim()).filter(Boolean);
-      await login(userId, clientId, deals);
-      onLoggedIn(userId, clientId);
+      await login(email, password);
+      onLoggedIn();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {
@@ -41,16 +39,12 @@ export function Login({ onLoggedIn }: Props) {
 
         <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
           <div>
-            <label className="fany-label">User ID</label>
-            <input required value={userId} onChange={(e) => setUserId(e.target.value)} className="fany-input" />
+            <label className="fany-label">Email</label>
+            <input required type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className="fany-input" />
           </div>
           <div>
-            <label className="fany-label">Client ID</label>
-            <input required value={clientId} onChange={(e) => setClientId(e.target.value)} className="fany-input" />
-          </div>
-          <div>
-            <label className="fany-label">Deal IDs (comma-separated, optional)</label>
-            <input value={dealIds} onChange={(e) => setDealIds(e.target.value)} className="fany-input fany-input--mono" />
+            <label className="fany-label">Password</label>
+            <input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="fany-input" />
           </div>
 
           {error && (

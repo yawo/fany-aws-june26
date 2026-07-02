@@ -57,7 +57,7 @@ async function request<T>(
     } catch {
       /* non-JSON error body */
     }
-    if (resp.status === 401 && path !== "/bff/auth/token") {
+    if (resp.status === 401 && path !== "/bff/auth/token" && path !== "/bff/auth/login") {
       clearAccessToken();
       window.location.reload();
     }
@@ -197,20 +197,15 @@ export interface OutputBundle {
 // ---- API surface -----------------------------------------------------------
 
 export async function login(
-  userId: string,
-  clientId: string,
-  dealIds: string[] = [],
+  email: string,
+  password: string,
 ): Promise<string> {
   const resp = await request<{ access_token: string }>(
-    "/bff/auth/token",
+    "/bff/auth/login",
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        user_id: userId,
-        client_id: clientId,
-        deal_ids: dealIds,
-      }),
+      body: JSON.stringify({ email, password }),
     },
   );
   setAccessToken(resp.access_token);
@@ -221,6 +216,8 @@ export function whoami(): Promise<{
   user_id: string;
   client_id: string;
   deal_ids: string[];
+  org_id: string;
+  role: string;
 }> {
   return request("/bff/auth/whoami");
 }

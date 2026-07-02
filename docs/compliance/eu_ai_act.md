@@ -47,6 +47,11 @@ Each row cites the agent that owns the artifact + the path a lawyer can open.
   the same trail yields the same signature. Verified by
   `tests/e2e/test_wirecard.py::test_audit_export_json_is_valid_and_signed` and
   `tests/e2e/test_audit_completeness.py::test_audit_export_round_trips_with_signature`.
+- **7-year retention.** Audit records are retained for 7 years
+  (`AUDIT_RETENTION_YEARS`, default `7`; PLAN_ADDITION_1 §8.3). The store has no
+  early-delete path, and each export stamps `retention_years` in its envelope so
+  the obligation travels with the evidence. Ops/DB cleanup tooling must not purge
+  rows younger than the horizon (policy recorded in `docs/security.md`).
 
 ## 2. Confidence levels on every adjustment (Art. 9)
 

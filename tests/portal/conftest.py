@@ -7,6 +7,12 @@ JSON. No live ingestion/graph/agents/models/audit/output containers needed.
 from __future__ import annotations
 
 import json
+import os
+
+# The BFF dev-token mint (POST /bff/auth/token) is dev-only (P1-1); pin the
+# env so the portal suite is self-contained rather than relying on another
+# package's conftest to set it first.
+os.environ.setdefault("FANY_ENV", "dev")
 
 import httpx
 import pytest
@@ -14,6 +20,7 @@ from fany_portal import PortalSettings, create_app
 from fany_portal.clients import (
     AgentsClient,
     AuditClient,
+    AuthClient,
     DashboardClient,
     GraphClient,
     IngestionClient,
@@ -354,6 +361,47 @@ def _handler(request: httpx.Request) -> httpx.Response:
                 "degraded": [],
             },
         )
+    # --- auth (AGENTS_15) ---
+    if url == "/auth/login" and request.method == "POST":
+        body = json.loads(request.content.decode("utf-8") or "{}")
+        if body.get("password") != "correct-horse":
+            return httpx.Response(401, json={"detail": "invalid credentials"})
+        return httpx.Response(
+            200,
+            json={
+                "access_token": "auth-jwt",
+                "refresh_token": "auth-refresh",
+                "token_type": "bearer",
+                "expires_in": 900,
+                "user": {
+                    "id": "user-42",
+                    "email": body.get("email", "a@b.co"),
+                    "role": "admin" if body.get("email") == "admin@b.co" else "analyst",
+                    "organization_id": "org-9",
+                },
+            },
+        )
+    if url == "/auth/google" and request.method == "GET":
+        return httpx.Response(
+            302, headers={"location": "https://accounts.google.com/o/oauth2/v2/auth?x=1"}
+        )
+    if url == "/auth/google/callback" and request.method == "GET":
+        return httpx.Response(
+            200,
+            json={
+                "access_token": "auth-jwt",
+                "refresh_token": "auth-refresh",
+                "token_type": "bearer",
+                "expires_in": 900,
+                "is_new_user": True,
+                "user": {
+                    "id": "user-google",
+                    "email": "g@b.co",
+                    "role": "analyst",
+                    "organization_id": "org-9",
+                },
+            },
+        )
     return httpx.Response(404, json={"error": f"unmocked {request.method} {url}"})
 
 
@@ -407,6 +455,11 @@ def dashboard(transport: httpx.MockTransport) -> DashboardClient:
 
 
 @pytest.fixture
+def auth(transport: httpx.MockTransport) -> AuthClient:
+    return AuthClient("http://auth", transport=transport)
+
+
+@pytest.fixture
 def bff(
     ingestion: IngestionClient,
     graph: GraphClient,
@@ -415,6 +468,7 @@ def bff(
     audit: AuditClient,
     output: OutputClient,
     dashboard: DashboardClient,
+    auth: AuthClient,
 ) -> TestClient:
     app = create_app(
         ingestion=ingestion,
@@ -424,6 +478,7 @@ def bff(
         audit=audit,
         output=output,
         dashboard=dashboard,
+        auth_client=auth,
     )
     return TestClient(app)
 

@@ -65,6 +65,51 @@ def test_invoice_paid_allocates_credits(client) -> None:
     assert inv["invoice_pdf_url"] == "https://example.com/in_1.pdf"
 
 
+def test_invoice_paid_is_idempotent_on_retry(client, store) -> None:
+    # P1-3: Stripe delivers `invoice.paid` at-least-once. The same event
+    # delivered twice must allocate credits + record the invoice exactly once.
+    completed = webhook_event(
+        "checkout.session.completed",
+        {"id": "cs_1", "metadata": {"org_id": SEED_ORG_ID, "tier": "professional"}, "subscription": "sub_1"},
+    )
+    client.post(
+        "/billing/webhooks/stripe",
+        content=json.dumps(completed).encode(),
+        headers={"stripe-signature": WEBHOOK_SECRET},
+    )
+
+    paid = webhook_event(
+        "invoice.paid",
+        {
+            "id": "in_dup",
+            "metadata": {"org_id": SEED_ORG_ID},
+            "lines": {"data": [{"price": {"id": "price_professional"}}]},
+            "amount_paid": 200000,
+            "currency": "eur",
+            "created": "2026-01-01T00:00:00Z",
+        },
+    )
+
+    def deliver() -> None:
+        resp = client.post(
+            "/billing/webhooks/stripe",
+            content=json.dumps(paid).encode(),
+            headers={"stripe-signature": WEBHOOK_SECRET},
+        )
+        assert resp.status_code == 200
+
+    deliver()
+    _, included_after_first = store.get_credits(SEED_ORG_ID)
+    deliver()  # retry with the identical payload
+    _, included_after_retry = store.get_credits(SEED_ORG_ID)
+
+    # Credits allocated exactly once (the retry is a no-op).
+    assert included_after_retry == included_after_first
+    # And the invoice is recorded exactly once.
+    history = client.get("/billing/history", headers=analyst_headers()).json()
+    assert len([i for i in history["invoices"] if i["stripe_invoice_id"] == "in_dup"]) == 1
+
+
 def test_payment_failed_flags_past_due(client) -> None:
     completed = webhook_event(
         "checkout.session.completed",

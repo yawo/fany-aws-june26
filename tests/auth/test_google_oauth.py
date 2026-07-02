@@ -179,6 +179,44 @@ def test_google_callback_missing_code(google_client: TestClient) -> None:
     assert resp.status_code == 400
 
 
+def test_google_mobile_rejects_id_token_missing_claims() -> None:
+    # P2-6: the tokeninfo id-token path must fail closed when iss/aud are
+    # absent (a non-Google-shaped tokeninfo response could omit them).
+    import httpx
+    from fany_auth import GoogleOAuthService
+    from fany_auth.api.app import create_app as _create
+
+    settings = AuthSettings(
+        jwt_secret="test-auth-jwt-secret-min-32-chars-xx",
+        google_client_id=CLIENT_ID,
+        google_client_secret=CLIENT_SECRET,
+        google_redirect_uri=REDIRECT_URI,
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        # tokeninfo response deliberately omits iss + aud.
+        return httpx.Response(200, json={"sub": "g-1", "email": "x@example.com", "name": "X"})
+
+    google = GoogleOAuthService(
+        client_id=CLIENT_ID,
+        client_secret=CLIENT_SECRET,
+        redirect_uri=REDIRECT_URI,
+        transport=httpx.MockTransport(handler),
+    )
+    app = _create(
+        settings=settings,
+        store=InMemoryAuthStore(password_service=PasswordService()),
+        sessions=SessionService(
+            InMemorySessionStore(), refresh_token_expire_days=settings.refresh_token_expire_days
+        ),
+        google=google,
+        password_service=PasswordService(),
+    )
+    resp = TestClient(app).post("/auth/google/mobile", json={"id_token": "tok"})
+    assert resp.status_code == 400
+    assert "iss/aud" in resp.json()["detail"]
+
+
 def test_google_callback_provider_error(google_client: TestClient) -> None:
     resp = google_client.get(
         "/auth/google/callback",
