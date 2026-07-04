@@ -8,6 +8,7 @@ dependencies = [
     "uvicorn>=0.30,<1",
     "pydantic>=2.9,<3",
     "redis>=5,<6",
+    "pymupdf>=1.24,<2",
     "fany-config",
     "fany-obs",
 ]

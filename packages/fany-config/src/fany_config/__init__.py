@@ -26,6 +26,13 @@ from fany_config.adjusted_financials import (
     FlagLine,
     ReportedFinancials,
 )
+from fany_config.analysis_diff import (
+    AdjustmentChange,
+    AnalysisDiff,
+    MetricDelta,
+    diff_analyses,
+)
+from fany_config.analysis_version import AnalysisVersion, document_set_hash
 from fany_config.anonymise import (
     AnonymiseFinding,
     AnonymiseRequest,
@@ -37,13 +44,32 @@ from fany_config.audit_event import (
     AuditEvent,
     AuditEventType,
 )
+from fany_config.benchmark import (
+    BenchmarkDistribution,
+    BenchmarkKey,
+    BenchmarkSource,
+    benchmark_observations,
+    distribution,
+    percentile_rank,
+)
 from fany_config.feedback import (
     FeedbackDecision,
     FeedbackRecord,
     FeedbackRequest,
 )
+from fany_config.flag_lifecycle import (
+    FlagState,
+    FlagStatus,
+    FlagStatusUpdate,
+)
 from fany_config.ids import ULID, new_id
-from fany_config.provenance import ProvenanceNode, ProvenanceTrace
+from fany_config.provenance import (
+    Evidence,
+    EvidenceSourceRef,
+    ProvenanceNode,
+    ProvenanceTrace,
+)
+from fany_config.screening import SCREENING_DOC_CAP, DealMode, ScreeningPolicy
 from fany_config.secrets import EnvSecretProvider, SecretProvider
 from fany_config.settings import LLM_CATEGORIES, LLMCategorySettings, Settings, get_settings
 from fany_config.storage import Storage
@@ -51,28 +77,48 @@ from fany_config.storage import Storage
 __all__ = [
     "AUDIT_SCHEMA_VERSION",
     "AdjustedFinancials",
+    "AdjustmentChange",
     "AdjustmentLine",
+    "AnalysisDiff",
+    "AnalysisVersion",
     "AnonymiseFinding",
     "AnonymiseRequest",
     "AnonymiseResponse",
     "AuditEnvelope",
     "AuditEvent",
     "AuditEventType",
+    "SCREENING_DOC_CAP",
+    "BenchmarkDistribution",
+    "BenchmarkKey",
+    "BenchmarkSource",
+    "DealMode",
     "EnvSecretProvider",
     "FeedbackDecision",
     "FeedbackRecord",
     "FeedbackRequest",
     "FlagLine",
+    "FlagState",
+    "FlagStatus",
+    "FlagStatusUpdate",
     "LLM_CATEGORIES",
     "LLMCategorySettings",
+    "MetricDelta",
     "PageProvenance",
+    "Evidence",
+    "EvidenceSourceRef",
     "ProvenanceNode",
     "ProvenanceTrace",
     "ReportedFinancials",
+    "ScreeningPolicy",
     "SecretProvider",
     "Settings",
     "Storage",
     "ULID",
+    "benchmark_observations",
+    "diff_analyses",
+    "distribution",
+    "document_set_hash",
     "get_settings",
+    "percentile_rank",
     "new_id",
 ]

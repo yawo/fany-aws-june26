@@ -269,6 +269,66 @@ def _handler(request: httpx.Request) -> httpx.Response:
                 "audit_events": [],
             },
         )
+    # AGENTS_20 evidence + page render.
+    if url.startswith("/evidence/document/"):
+        # A tiny valid PNG (1x1) is enough for the BFF passthrough test.
+        import base64
+
+        png = base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42m" "NkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+        )
+        return httpx.Response(200, content=png, headers={"content-type": "image/png"})
+    if url.startswith("/evidence/"):
+        return httpx.Response(
+            200,
+            json={
+                "adjustment_id": url.split("/")[-1],
+                "deal_id": DEAL,
+                "rule_id": "cfi.lease.capitalisation",
+                "rule_version": "1.0.0",
+                "confidence": 0.9,
+                "source_refs": [
+                    {"document_id": DOC_ULID, "page": 47, "bbox": [10, 20, 30, 40],
+                     "quote": "lease commitments"}
+                ],
+            },
+        )
+    # AGENTS_22 flag lifecycle.
+    if "/flags/" in url and url.endswith("/status") and request.method == "PUT":
+        body = json.loads(request.content.decode("utf-8") or "{}")
+        return httpx.Response(
+            200,
+            json={
+                "flag_id": url.split("/")[-2],
+                "deal_id": DEAL,
+                "status": body.get("status", "assigned"),
+                "assignee": body.get("assignee"),
+                "resolution_note": body.get("resolution_note"),
+                "resolved_at": None,
+                "updated_at": "2026-01-01T00:00:00Z",
+            },
+        )
+    if url.startswith("/deals/") and url.endswith("/flags") and request.method == "GET":
+        return httpx.Response(
+            200,
+            json=[{
+                "flag_id": "01J0FLG00000000000000FL01", "deal_id": DEAL, "status": "open",
+                "assignee": None, "resolution_note": None, "resolved_at": None,
+                "updated_at": "2026-01-01T00:00:00Z",
+            }],
+        )
+    # AGENTS_21 deal Q&A.
+    if url.endswith("/qa") and request.method == "POST":
+        return httpx.Response(
+            200,
+            json={
+                "question": "x", "deal_id": DEAL, "answer": "Cited answer.",
+                "citations": [{"document_id": DOC_ULID, "page": 47, "quote": "q"}],
+                "confidence": 0.8, "found": True,
+            },
+        )
+    if url.endswith("/qa/history") and request.method == "GET":
+        return httpx.Response(200, json=[])
     if url == "/audit/export":
         return httpx.Response(
             201,

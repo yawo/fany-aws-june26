@@ -26,6 +26,19 @@ def test_adjustment_log_renders_in_pack(output_context: OutputContext, rendered)
         assert row.rule_id in text
 
 
+def test_adjustment_rows_carry_source_ref_footnote(
+    output_context: OutputContext, rendered
+) -> None:
+    """AGENTS_20: each adjustment line gets a [D..] source footnote."""
+    # The row carries the source refs from the AdjustmentLine.
+    row = next(r for r in output_context.adjustments if r.source_refs)
+    ref = row.source_refs[0]
+    text = "".join(
+        p.extract_text() or "" for p in PdfReader(io.BytesIO(rendered.analysis_pack_pdf)).pages
+    )
+    assert f"[{ref}]" in text
+
+
 def test_confidence_band_thresholds() -> None:
     from fany_output.pack_service import _confidence_band
 

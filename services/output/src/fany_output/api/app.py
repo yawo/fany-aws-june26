@@ -21,8 +21,9 @@ from __future__ import annotations
 import os
 from typing import Annotated, Any
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import Response
+from pydantic import BaseModel, Field
 
 from fany_output.brand_loader import BrandLoader, build_brand_loader
 from fany_output.contracts import (
@@ -30,6 +31,7 @@ from fany_output.contracts import (
     OutputBundle,
     SensitivitySimulatorSpec,
 )
+from fany_output.generators import delta_memo_pdf, meeting_pack_pdf, screening_pdf
 from fany_output.pack_service import (
     HttpAdjustedFinancialsLoader,
     HttpAuditExportLoader,
@@ -40,10 +42,34 @@ from fany_output.pack_service import (
     PackStore,
 )
 from fany_output.render import BrandConfig, PackRenderer
+from fany_output.sharing import ShareStore, watermark_pdf
 
 
 class PackResponse(OutputBundle):
     """Alias for the published POST /output/pack response shape."""
+
+
+class CreateShareRequest(BaseModel):
+    """Body for ``POST /deals/{deal_id}/shares`` (AGENTS_26)."""
+
+    artifact: str = Field(default="one_page", description="'one_page' | 'analysis_pack'.")
+    recipient_email: str
+    expires_in_days: int = Field(default=7, ge=1, le=90)
+    watermark: bool = True
+
+
+class DeltaMemoRequest(BaseModel):
+    """Body for ``POST /deals/{deal_id}/diff/memo`` (AGENTS_23).
+
+    Carries the two adjusted-financials snapshots to diff. Until snapshot
+    versioning is queryable, the caller supplies both; the memo is rendered from
+    the structured diff.
+    """
+
+    before: dict[str, Any]
+    after: dict[str, Any]
+    from_version: int = 1
+    to_version: int = 2
 
 
 def _build_service() -> OutputPackService:
@@ -70,6 +96,7 @@ def create_app(
     app.state.store = store
     app.state.renderer = renderer
     app.state.brand_loader = brand_loader
+    app.state.shares = ShareStore()
 
     def _service() -> OutputPackService:
         if app.state.service is not None:
@@ -196,6 +223,132 @@ def create_app(
             media_type="application/pdf",
             headers={"Content-Disposition": f'attachment; filename="fany_{deal_id}_{kind}.pdf"'},
         )
+
+    # ---------------------------------------------- share links (AGENTS_26)
+
+    def _shares() -> ShareStore:
+        return app.state.shares  # type: ignore[no-any-return]
+
+    def _artifact_bytes(deal_id: str, artifact: str) -> bytes | None:
+        store = _store()
+        base = getattr(store, "_base_url", "http://output:8088")
+        return store.get(f"{base}/output/{deal_id}/{artifact}.pdf")
+
+    @app.post("/deals/{deal_id}/shares", status_code=201)
+    async def create_share(deal_id: str, body: CreateShareRequest) -> dict[str, Any]:
+        if body.artifact not in {"one_page", "analysis_pack"}:
+            raise HTTPException(422, f"unknown artifact {body.artifact!r}")
+        link = _shares().create(
+            deal_id,
+            artifact=body.artifact,
+            recipient_email=body.recipient_email,
+            expires_in_days=body.expires_in_days,
+            watermark=body.watermark,
+        )
+        return {
+            "id": link.id,
+            "token": link.token,
+            "url": f"/shares/{link.token}",
+            "expires_at": link.expires_at,
+        }
+
+    @app.get("/deals/{deal_id}/shares")
+    async def list_shares(deal_id: str) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for link in _shares().list_for_deal(deal_id):
+            accesses = _shares().accesses(link.id)
+            out.append({
+                **link.model_dump(exclude={"token"}),
+                "access_count": len(accesses),
+                "last_access": accesses[-1].accessed_at if accesses else None,
+            })
+        return out
+
+    @app.delete("/deals/{deal_id}/shares/{share_id}", status_code=204)
+    async def revoke_share(deal_id: str, share_id: str) -> Response:
+        if not _shares().revoke(deal_id, share_id):
+            raise HTTPException(404, f"share {share_id!r} not found for deal {deal_id!r}")
+        return Response(status_code=204)
+
+    @app.get("/shares/{token}")
+    async def serve_share(token: str, request: Request) -> Response:
+        """Serve the watermarked artifact behind a share token; log the access.
+
+        Returns 404 (not 403) for expired/revoked/unknown tokens so a probe
+        cannot distinguish "never existed" from "expired" — both are dead.
+        """
+        ip = request.client.host if request.client else None
+        link = _shares().resolve(token, ip=ip)
+        if link is None:
+            raise HTTPException(404, "share link not found or expired")
+        content = _artifact_bytes(link.deal_id, link.artifact)
+        if content is None:
+            raise HTTPException(404, f"artifact {link.artifact!r} not available")
+        if link.watermark:
+            stamp = f"{link.recipient_email} · {link.deal_id} · {link.created_at[:10]}"
+            content = watermark_pdf(content, stamp)
+        return Response(
+            content=content,
+            media_type="application/pdf",
+            headers={
+                "Content-Disposition": (
+                    f'inline; filename="fany_{link.deal_id}_{link.artifact}.pdf"'
+                )
+            },
+        )
+
+    # ------------------------------------------ gate PDFs (AGENTS_22 / 23 / 24)
+
+    def _pdf_response(content: bytes, name: str) -> Response:
+        return Response(
+            content=content,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{name}.pdf"'},
+        )
+
+    @app.post("/deals/{deal_id}/meeting-pack")
+    async def meeting_pack(
+        deal_id: str,
+        language: Annotated[str, Query()] = "en",
+        materiality_threshold: Annotated[float, Query(ge=0.0)] = 0.0,
+    ) -> Response:
+        """AGENTS_22: ranked, source-referenced management questions + response boxes."""
+        try:
+            ctx = _service().build_context(deal_id)
+        except ValueError as exc:
+            raise HTTPException(502, str(exc)) from exc
+        pdf = meeting_pack_pdf(
+            ctx, materiality_threshold=materiality_threshold, language=language
+        )
+        return _pdf_response(pdf, f"fany_{deal_id}_meeting_pack")
+
+    @app.post("/deals/{deal_id}/screening-pack")
+    async def screening_pack(
+        deal_id: str, language: Annotated[str, Query()] = "en"
+    ) -> Response:
+        """AGENTS_24: 2-page screening scan with the NOT-FULL-FDD disclaimer."""
+        try:
+            ctx = _service().build_context(deal_id)
+        except ValueError as exc:
+            raise HTTPException(502, str(exc)) from exc
+        return _pdf_response(screening_pdf(ctx, language=language), f"fany_{deal_id}_screening")
+
+    @app.post("/deals/{deal_id}/diff/memo")
+    async def diff_memo(
+        deal_id: str, body: DeltaMemoRequest, language: Annotated[str, Query()] = "en"
+    ) -> Response:
+        """AGENTS_23: one-page delta memo from two adjusted-financials snapshots."""
+        from fany_config import AdjustedFinancials, diff_analyses
+
+        try:
+            before = AdjustedFinancials.model_validate(body.before)
+            after = AdjustedFinancials.model_validate(body.after)
+        except Exception as exc:
+            raise HTTPException(422, f"invalid adjusted-financials snapshot: {exc}") from exc
+        diff = diff_analyses(
+            before, after, from_version=body.from_version, to_version=body.to_version
+        )
+        return _pdf_response(delta_memo_pdf(diff, language=language), f"fany_{deal_id}_delta_memo")
 
     return app
 

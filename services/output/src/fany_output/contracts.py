@@ -175,6 +175,14 @@ class AdjustmentRow(BaseModel):
     confidence_band: str
     agent_name: str | None = None
     citation: Citation
+    source_refs: list[str] = Field(
+        default_factory=list,
+        description="Source document ULIDs — rendered as a [D..] footnote (AGENTS_20).",
+    )
+    benchmark: dict[str, Any] | None = Field(
+        default=None,
+        description="AGENTS_25 chip: {percentile, n, insufficient} vs the sector corpus.",
+    )
 
 
 class RedFlagRow(BaseModel):

@@ -179,6 +179,12 @@ module = ["reportlab", "reportlab.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
+# PyMuPDF (fitz) ships no py.typed marker; imported by the audit page renderer
+# (AGENTS_20). The renderer is exhaustively tested instead.
+module = ["fitz", "fitz.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
 # The FalkorDB python client is installed only in the graph container (its
 # redis>=7.1 pin is incompatible with the workspace's arq pin). It is imported
 # lazily by the live store backend; treat the missing stub as non-fatal.

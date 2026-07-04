@@ -17,9 +17,16 @@ from __future__ import annotations
 import os
 from typing import Annotated, Any
 
+from fany_config import (
+    BenchmarkDistribution,
+    BenchmarkKey,
+    BenchmarkSource,
+    benchmark_observations,
+)
 from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
+from fany_rules.benchmarks import BenchmarkStore, InMemoryBenchmarkStore
 from fany_rules.pack import default_data_root, load_pack
 from fany_rules.rule import (
     FeedbackRecord,
@@ -55,6 +62,30 @@ class RunRequest(BaseModel):
     graph_slice: dict[str, Any] = Field(
         ..., description="Deal graph slice as returned by AGENTS_02 GET /graph/query."
     )
+
+
+class BenchmarkRecordRequest(BaseModel):
+    """Body for ``POST /benchmarks/record`` — bucketing dims only, no names."""
+
+    adjustment_type: str
+    sector: str
+    size_band: str
+    value: float = Field(..., description="Adjustment intensity, e.g. % of EBITDA.")
+    source: str = Field(default="engagement", description="'public' | 'engagement'.")
+
+
+class BenchmarkAnalysisRequest(BaseModel):
+    """Body for ``POST /benchmarks/record-analysis`` — the write-on-completion hook.
+
+    Carries the completed run's adjustments + reported EBITDA + the deal's
+    anonymised dimensions (sector/size_band) — never a company name.
+    """
+
+    adjustments: list[dict[str, Any]]
+    reported_ebitda: float | None
+    sector: str
+    size_band: str
+    source: str = Field(default="engagement", description="'public' | 'engagement'.")
 
 
 class TrainingExportResponse(BaseModel):
@@ -177,6 +208,10 @@ def create_app(
     app.state.runner = runner
     app.state.seeded = False
     app.state.feedback_consumer = consumer
+    app.state.benchmarks = InMemoryBenchmarkStore()
+
+    def _benchmarks() -> BenchmarkStore:
+        return app.state.benchmarks  # type: ignore[no-any-return]
 
     def _ensure_seeded() -> None:
         if getattr(app.state, "seeded", False):
@@ -188,6 +223,82 @@ def create_app(
     @app.get("/")
     async def root() -> dict[str, str]:
         return {"service": "rules"}
+
+    # ------------------------------------------------------- benchmarks (AGENTS_25)
+
+    @app.post("/benchmarks/record", status_code=201)
+    async def record_benchmark(body: BenchmarkRecordRequest) -> dict[str, str]:
+        """Record one adjustment-intensity observation.
+
+        Called on every completed analysis version. The body carries only
+        bucketing dimensions (sector/size_band) — never a company name — so
+        anonymisation is structural.
+        """
+        _benchmarks().record(
+            BenchmarkKey(
+                adjustment_type=body.adjustment_type,
+                sector=body.sector,
+                size_band=body.size_band,
+            ),
+            body.value,
+            BenchmarkSource(body.source),
+        )
+        return {"status": "recorded"}
+
+    @app.post("/benchmarks/record-analysis", status_code=201)
+    async def record_analysis(body: BenchmarkAnalysisRequest) -> dict[str, Any]:
+        """Write-on-completion hook (AGENTS_25): record every adjustment's
+        intensity from a completed analysis version, anonymously."""
+        obs = benchmark_observations(
+            body.adjustments,
+            reported_ebitda=body.reported_ebitda,
+            sector=body.sector,
+            size_band=body.size_band,
+        )
+        source = BenchmarkSource(body.source)
+        for key, value in obs:
+            _benchmarks().record(key, value, source)
+        return {"status": "recorded", "count": len(obs)}
+
+    @app.get("/benchmarks/adjustment/{adjustment_type}", response_model=BenchmarkDistribution)
+    async def benchmark_distribution(
+        adjustment_type: str,
+        sector: Annotated[str, "Sector bucket"],
+        size_band: Annotated[str, "Size band bucket"],
+    ) -> BenchmarkDistribution:
+        """Distribution for a bucket; ``insufficient=True`` when n < MIN_CORPUS."""
+        return _benchmarks().get(
+            BenchmarkKey(adjustment_type=adjustment_type, sector=sector, size_band=size_band)
+        )
+
+    @app.get("/benchmarks/adjustment/{adjustment_type}/position")
+    async def benchmark_position(
+        adjustment_type: str,
+        sector: Annotated[str, "Sector bucket"],
+        size_band: Annotated[str, "Size band bucket"],
+        value: Annotated[float, "This deal's adjustment intensity"],
+    ) -> dict[str, Any]:
+        """Where this deal sits vs the corpus — the "this target: p78 (n=23)" chip.
+
+        Returns ``insufficient=True`` (no percentile) when n < MIN_CORPUS, so we
+        never fake statistical confidence to a numerate buyer.
+        """
+        from fany_config import percentile_rank
+
+        key = BenchmarkKey(adjustment_type=adjustment_type, sector=sector, size_band=size_band)
+        dist = _benchmarks().get(key)
+        values = _benchmarks().values(key)
+        return {
+            "adjustment_type": adjustment_type,
+            "value": value,
+            "n": dist.n,
+            "insufficient": dist.insufficient,
+            "percentile": None if dist.insufficient else percentile_rank(values, value),
+            "p25": dist.p25,
+            "p50": dist.p50,
+            "p75": dist.p75,
+            "source_mix": dist.source_mix,
+        }
 
     @app.get("/rules")
     async def list_rules(

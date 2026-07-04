@@ -261,12 +261,16 @@ class OutputPackService:
         coverage_loader: CoverageLoader,
         audit_loader: AuditExportLoader,
         materiality_threshold: float = DEFAULT_MATERIALITY_THRESHOLD,
+        benchmark_loader: Any | None = None,
     ) -> None:
         self._af = af_loader
         self._models = models_loader
         self._coverage = coverage_loader
         self._audit = audit_loader
         self._materiality_threshold = materiality_threshold
+        # AGENTS_25: callable(adjustment_type) -> {percentile, n, insufficient} |
+        # None. When set, each adjustment row gets a benchmark chip vs the corpus.
+        self._benchmark_loader = benchmark_loader
 
     def build_context(self, deal_id: str, *, run_id: str | None = None) -> OutputContext:
         af = self._af.load(deal_id)
@@ -404,9 +408,20 @@ class OutputPackService:
                     confidence_band=_confidence_band(adj.confidence),
                     agent_name=adj.agent_name,
                     citation=Citation(entity_ulid=adj.ulid, label="adjustment"),
+                    source_refs=list(adj.source_refs),
+                    benchmark=self._load_benchmark(adj.rule_id or adj.agent_name),
                 )
             )
         return rows
+
+    def _load_benchmark(self, adjustment_type: str | None) -> dict[str, Any] | None:
+        if self._benchmark_loader is None or not adjustment_type:
+            return None
+        try:
+            result: dict[str, Any] | None = self._benchmark_loader(adjustment_type)
+            return result
+        except Exception:
+            return None  # benchmark context is a nicety; never break the pack
 
     # --------------------------------------------------------- red flags
     def _build_red_flags(self, af: AdjustedFinancials) -> list[RedFlagRow]:

@@ -17,14 +17,24 @@ from __future__ import annotations
 import os
 from typing import Annotated, Any
 
+from fany_config import (
+    AdjustedFinancials,
+    AnalysisVersion,
+    DealMode,
+    ScreeningPolicy,
+    diff_analyses,
+    document_set_hash,
+)
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from fany_agents.harness import AgentsRunner
 from fany_agents.harness.audit import NullAuditBus
 from fany_agents.harness.runner import AgentsRunner as _Runner  # noqa: F401  (re-export)
+from fany_agents.incremental import blast_radius, filter_slice_to_specialists
 from fany_agents.signal import compute_signal
 from fany_agents.specialists import default_registry
+from fany_agents.versions import ProgressTracker, VersionStore
 
 # --------------------------------------------------------------------------- models
 
@@ -49,6 +59,24 @@ class RunRequest(BaseModel):
         default=None,
         description="Organization ID for billing (forwarded by the portal BFF from the principal's client_id).",
     )
+    mode: str = Field(
+        default="full",
+        description="'screening' (doc cap + fast tier + no models) | 'full' (AGENTS_24).",
+    )
+    sector: str | None = Field(
+        default=None, description="Deal sector — anonymised benchmark dimension (AGENTS_25)."
+    )
+    size_band: str | None = Field(
+        default=None, description="Deal size band — anonymised benchmark dimension (AGENTS_25)."
+    )
+    changed_document_types: list[str] | None = Field(
+        default=None,
+        description=(
+            "AGENTS_23 incremental re-run: document types that changed since the "
+            "last version. Only affected specialists re-run (full re-run when the "
+            "blast radius is too wide or a type is unknown)."
+        ),
+    )
 
 
 class RunResponse(BaseModel):
@@ -59,6 +87,8 @@ class RunResponse(BaseModel):
     adjusted_financials: dict[str, Any] | None
     started_at: str
     finished_at: str | None
+    mode: str = "full"
+    deal_credit_fraction: float = 1.0
 
 
 class RunDetailResponse(BaseModel):
@@ -75,15 +105,48 @@ class RunDetailResponse(BaseModel):
     transitions: list[dict[str, Any]]
 
 
+def _default_benchmark_sink() -> Any | None:
+    """Production sink: POST the completed analysis to the rules benchmark hook.
+
+    Returns ``None`` when ``RULES_BASE_URL`` is unset (dev/hermetic) so the
+    harness stays self-contained; the HTTP call fires only when configured.
+    """
+    base = os.environ.get("RULES_BASE_URL")
+    if not base:
+        return None
+
+    def _post(payload: dict[str, Any]) -> None:  # pragma: no cover - needs live rules
+        import httpx
+
+        try:
+            httpx.post(f"{base.rstrip('/')}/benchmarks/record-analysis", json=payload, timeout=5.0)
+        except Exception:
+            # Benchmark accrual is best-effort; never fail a run over it.
+            pass
+
+    return _post
+
+
 # --------------------------------------------------------------------------- app
 
 
-def create_app(runner: AgentsRunner | None = None) -> FastAPI:
+def create_app(
+    runner: AgentsRunner | None = None,
+    *,
+    benchmark_sink: Any | None = None,
+) -> FastAPI:
     from fany_obs import LLMCostTracker, build_health_app, mount_llm_metrics
 
     base = build_health_app("agents", ready_fn=lambda: True)
     app = base
     app.state.runner = runner
+    app.state.versions = VersionStore()
+    app.state.progress = ProgressTracker()
+    # AGENTS_25 write-on-completion: a callable that receives the completed
+    # analysis payload and records benchmark observations (production = an HTTP
+    # POST to the rules service; tests inject a capturing sink). ``None`` in dev
+    # keeps the harness self-contained.
+    app.state.benchmark_sink = benchmark_sink or _default_benchmark_sink()
     # FULL_REVIEW_1 D3: mount /metrics/llm on every LLM-calling service so the
     # cost moat is observable per service. In-process tracker (no DB) so the
     # endpoint is available in dev; production wires a postgres-backed tracker
@@ -122,19 +185,105 @@ def create_app(runner: AgentsRunner | None = None) -> FastAPI:
     async def root() -> dict[str, str]:
         return {"service": "agents"}
 
+    def _run_and_record(
+        deal_id: str,
+        body: RunRequest,
+        *,
+        parent_mode: DealMode | None = None,
+    ) -> Any:
+        """Run the pipeline under the mode's policy, record a version + progress."""
+        policy = ScreeningPolicy(DealMode(body.mode))
+        graph_slice = body.graph_slice
+        # AGENTS_23: incremental re-run — prune the slice to only the specialists
+        # whose inputs changed, so a drip of new documents does not re-run all
+        # five agents. A wide/unknown blast radius falls back to a full re-run.
+        if graph_slice is not None and body.changed_document_types:
+            affected = blast_radius(body.changed_document_types)
+            if affected is not None:
+                graph_slice = filter_slice_to_specialists(graph_slice, affected)
+        # AGENTS_24: screening caps the document set — the same engine, fewer docs.
+        if graph_slice is not None and policy.max_documents is not None:
+            nodes = graph_slice.get("nodes", [])
+            doc_nodes = [n for n in nodes if isinstance(n, dict) and n.get("label") == "SourceDocument"]
+            if len(doc_nodes) > policy.max_documents:
+                keep = {id(n) for n in doc_nodes[: policy.max_documents]}
+                graph_slice = {
+                    **graph_slice,
+                    "nodes": [
+                        n
+                        for n in nodes
+                        if not (isinstance(n, dict) and n.get("label") == "SourceDocument")
+                        or id(n) in keep
+                    ],
+                }
+        return _runner().start_run(
+            deal_id,
+            graph_slice=graph_slice,
+            rule_adjustments=body.rule_adjustments,
+            rule_flags=body.rule_flags,
+            organization_id=body.organization_id,
+        )
+
+    def _record_benchmarks(state: Any, body: RunRequest) -> None:
+        """AGENTS_25 write-on-completion: forward the analysis to the benchmark
+        hook (anonymised dims only). No-op unless a sink + sector/size_band."""
+        sink = app.state.benchmark_sink
+        if sink is None or not body.sector or not body.size_band:
+            return
+        af = state.adjusted_financials or {}
+        if not isinstance(af, dict):
+            return
+        reported = (af.get("reported") or {}).get("ebitda")
+        sink(
+            {
+                "adjustments": af.get("adjustments", []),
+                "reported_ebitda": reported,
+                "sector": body.sector,
+                "size_band": body.size_band,
+                "source": "engagement",
+            }
+        )
+
+    def _emit_progress_and_version(state: Any, deal_id: str) -> None:
+        # AGENTS_23: record an append-only analysis version + emit the stage
+        # events the progress tracker replays to the portal. The run is
+        # synchronous here, so we emit the ordered stages on completion; an
+        # async pipeline emits them live on the same tracker.
+        progress: ProgressTracker = app.state.progress
+        node_ulids = [
+            str(n.get("ulid"))
+            for n in (state.graph_slice.get("nodes", []) if state.graph_slice else [])
+            if isinstance(n, dict) and n.get("ulid")
+        ]
+        af = state.adjusted_financials or {}
+        flags = af.get("flags", []) if isinstance(af, dict) else []
+        for stage in ("ingested", "extracted", "linked"):
+            progress.emit(state.run_id, stage, deal_id=deal_id)
+        for i, agent in enumerate(state.dispatched, start=1):
+            progress.emit(state.run_id, "agents", agent=agent, index=i, total=len(state.dispatched))
+            if i == 1 and flags:
+                # First specialist done -> surface preliminary flags immediately.
+                progress.add_preliminary_flags(state.run_id, flags)
+        progress.emit(state.run_id, "outputs", deal_id=deal_id)
+        if state.status in ("completed", "partial"):
+            progress.emit(state.run_id, "completed", status=state.status)
+        app.state.versions.record(
+            deal_id,
+            run_id=state.run_id,
+            document_set_hash=document_set_hash(node_ulids),
+            adjusted_financials=state.adjusted_financials,
+            status=state.status,
+        )
+
     @app.post("/agents/run", response_model=RunResponse, status_code=201)
     async def start_run(
         body: RunRequest,
         deal_id: Annotated[str, "Deal ULID to run the pipeline for"],
     ) -> RunResponse:
-        runner = _runner()
-        state = runner.start_run(
-            deal_id,
-            graph_slice=body.graph_slice,
-            rule_adjustments=body.rule_adjustments,
-            rule_flags=body.rule_flags,
-            organization_id=body.organization_id,
-        )
+        state = _run_and_record(deal_id, body)
+        _emit_progress_and_version(state, deal_id)
+        _record_benchmarks(state, body)
+        policy = ScreeningPolicy(DealMode(body.mode))
         return RunResponse(
             run_id=state.run_id,
             deal_id=state.deal_id,
@@ -143,6 +292,35 @@ def create_app(runner: AgentsRunner | None = None) -> FastAPI:
             adjusted_financials=state.adjusted_financials,
             started_at=state.started_at,
             finished_at=state.finished_at,
+            mode=body.mode,
+            deal_credit_fraction=policy.deal_credit_fraction,
+        )
+
+    @app.post("/deals/{deal_id}/upgrade", response_model=RunResponse, status_code=201)
+    async def upgrade_to_full(
+        deal_id: str, body: RunRequest | None = None
+    ) -> RunResponse:
+        """AGENTS_24: promote a screening deal to a full FDD run.
+
+        The full run is an incremental re-run flavoured as a mode upgrade —
+        screening extractions carry over via the graph slice, so unchanged
+        documents are not re-extracted.
+        """
+        base = body or RunRequest()
+        full_body = base.model_copy(update={"mode": "full"})
+        state = _run_and_record(deal_id, full_body, parent_mode=DealMode.SCREENING)
+        # ... [progress + version recording identical to start_run] ...
+        _emit_progress_and_version(state, deal_id)
+        return RunResponse(
+            run_id=state.run_id,
+            deal_id=state.deal_id,
+            status=state.status,
+            confidence=state.confidence,
+            adjusted_financials=state.adjusted_financials,
+            started_at=state.started_at,
+            finished_at=state.finished_at,
+            mode="full",
+            deal_credit_fraction=1.0,
         )
 
     @app.get("/agents/runs/{run_id}", response_model=RunDetailResponse)
@@ -157,6 +335,59 @@ def create_app(runner: AgentsRunner | None = None) -> FastAPI:
     async def list_runs() -> dict[str, Any]:
         store = _run_store()
         return {"runs": [r.to_dict() for r in store.all_runs()], "count": len(store.all_runs())}
+
+    # -------------------------------------------------- living deal (AGENTS_23)
+
+    @app.get("/deals/{deal_id}/versions")
+    async def list_versions(deal_id: str) -> dict[str, Any]:
+        versions: list[AnalysisVersion] = app.state.versions.list(deal_id)
+        return {"deal_id": deal_id, "versions": [v.summary() for v in versions]}
+
+    @app.get("/deals/{deal_id}/diff")
+    async def deal_diff(
+        deal_id: str,
+        from_version: Annotated[int, "Base version"],
+        to_version: Annotated[int, "Compare version"],
+    ) -> dict[str, Any]:
+        """Structured 'what changed' between two analysis versions."""
+        v1 = app.state.versions.get(deal_id, from_version)
+        v2 = app.state.versions.get(deal_id, to_version)
+        if v1 is None or v2 is None:
+            raise HTTPException(404, "one or both versions not found")
+        if v1.adjusted_financials is None or v2.adjusted_financials is None:
+            raise HTTPException(422, "version has no adjusted-financials snapshot to diff")
+        before = AdjustedFinancials.model_validate(v1.adjusted_financials)
+        after = AdjustedFinancials.model_validate(v2.adjusted_financials)
+        diff = diff_analyses(before, after, from_version=from_version, to_version=to_version)
+        return diff.model_dump(mode="json")
+
+    @app.get("/deals/{deal_id}/runs/{run_id}/progress")
+    async def run_progress(deal_id: str, run_id: str) -> dict[str, Any]:
+        """Stage tracker + preliminary flags for a run (portal polls or streams)."""
+        tracker: ProgressTracker = app.state.progress
+        return tracker.snapshot(run_id)
+
+    @app.get("/deals/{deal_id}/runs/{run_id}/progress/stream")
+    async def run_progress_stream(deal_id: str, run_id: str) -> Any:
+        """SSE stream of the run's progress snapshots until completion."""
+        import asyncio
+        import json as _json
+
+        from fastapi.responses import StreamingResponse
+
+        progress: ProgressTracker = app.state.progress
+
+        async def _events() -> Any:
+            # Replay the current state, then poll until complete. Bounded so a
+            # never-completing run cannot hold the connection forever.
+            for _ in range(600):
+                snap = progress.snapshot(run_id)
+                yield f"data: {_json.dumps(snap)}\n\n"
+                if snap["complete"]:
+                    return
+                await asyncio.sleep(0.5)
+
+        return StreamingResponse(_events(), media_type="text/event-stream")
 
     @app.get("/agents/signal/{deal_id}")
     async def get_signal(deal_id: str) -> dict[str, Any]:

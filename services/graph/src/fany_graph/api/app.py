@@ -14,12 +14,19 @@ AGENTS_03 surface (mounted on the same graph service):
 from __future__ import annotations
 
 import os
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from fany_graph.extraction.models import LINKER_RELATIONS
+from fany_graph.qa import (
+    QAAnswer,
+    RetrievedChunk,
+    Retriever,
+    Synthesizer,
+    answer_question,
+)
 from fany_graph.registry import GraphRegistry
 from fany_graph.run import (
     DocumentRecord,
@@ -30,6 +37,12 @@ from fany_graph.run import (
 from fany_graph.schema import SCHEMA_VERSION, STATEMENT_KINDS, NodeLabel
 
 # --------------------------------------------------------------------------- models
+
+
+class QARequest(BaseModel):
+    """Body for ``POST /deals/{deal_id}/qa`` (AGENTS_21)."""
+
+    question: str = Field(..., min_length=1)
 
 
 class IFRSRequest(BaseModel):
@@ -162,12 +175,24 @@ def _build_registry() -> GraphRegistry:
     return GraphRegistry(store=store)
 
 
-def create_app(registry: GraphRegistry | None = None) -> FastAPI:
+def create_app(
+    registry: GraphRegistry | None = None,
+    *,
+    qa_retrieve: Any | None = None,
+    qa_synthesize: Any | None = None,
+) -> FastAPI:
     from fany_obs import LLMCostTracker, build_health_app, mount_llm_metrics
 
     base = build_health_app("graph", ready_fn=_dependency_ready)
     app = base
     app.state.registry = registry
+    # AGENTS_21 Deal Q&A. Retrieval/synthesis are injected so the endpoint is
+    # hermetically testable; the defaults are honest — no retriever wired means
+    # "not found in the data room" rather than a fabricated answer.
+    app.state.qa_retrieve = qa_retrieve
+    app.state.qa_synthesize = qa_synthesize
+    app.state.qa_history = {}  # deal_id -> list[QAAnswer]
+    app.state.qa_audit = []  # in-process audit envelopes (EU AI Act Art. 13)
     # FULL_REVIEW_1 D3: mount /metrics/llm so the linker's LLM judgment spend
     # is observable. In-process tracker in dev; production wires a
     # postgres-backed tracker via fany_llm.set_tracker.
@@ -184,6 +209,70 @@ def create_app(registry: GraphRegistry | None = None) -> FastAPI:
     @app.get("/")
     async def root() -> dict[str, str]:
         return {"service": "graph", "schema_version": SCHEMA_VERSION}
+
+    # ----------------------------------------------------- deal Q&A (AGENTS_21)
+
+    def _build_default_retriever() -> Any | None:
+        """Bind the real retriever to the vector store + embedder when present."""
+        vector_store = getattr(app.state, "vector_store", None)
+        if vector_store is None:
+            return None
+        from fany_graph.linker.embeddings import LocalHashEmbedder
+        from fany_graph.qa import VectorStoreRetriever
+
+        embedder = getattr(app.state, "qa_embedder", None) or LocalHashEmbedder()
+        reg = _reg()
+        return VectorStoreRetriever(embedder, vector_store, reg.store.get_node)
+
+    def _emit_qa_audit(deal_id: str, answer: QAAnswer) -> None:
+        sink = getattr(app.state, "qa_audit_sink", None)
+        envelope = {
+            "event": "deal.qa",
+            "deal_id": deal_id,
+            "question": answer.question,
+            "answer": answer.answer,
+            "citations": [c.model_dump(mode="json") for c in answer.citations],
+            "confidence": answer.confidence,
+            "found": answer.found,
+            "model": "judgment",
+        }
+        if sink is not None:
+            sink(envelope)
+        # Always keep an in-process record so the trail is queryable in dev.
+        app.state.qa_audit.append(envelope)
+
+    @app.post("/deals/{deal_id}/qa", response_model=QAAnswer)
+    async def deal_qa(deal_id: str, body: QARequest) -> QAAnswer:
+        """Answer a plain-language question over the deal's documents.
+
+        Hard rule: no citation, no claim. Retrieval is deal-scoped, so a question
+        on this deal is physically unable to surface another deal's chunks. Every
+        exchange is appended to the deal's audit-visible Q&A history.
+        """
+
+        def _default_retrieve(question: str, deal: str) -> list[RetrievedChunk]:
+            return []  # honest: unwired retrieval says "not found"
+
+        def _default_synthesize(question: str, chunks: list[RetrievedChunk]) -> str:
+            return " ".join(c.quote or "" for c in chunks if c.quote)
+
+        retrieve = cast(
+            Retriever, app.state.qa_retrieve or _build_default_retriever() or _default_retrieve
+        )
+        synthesize = cast(Synthesizer, app.state.qa_synthesize or _default_synthesize)
+        answer = answer_question(
+            body.question, deal_id, retrieve=retrieve, synthesize=synthesize
+        )
+        app.state.qa_history.setdefault(deal_id, []).append(answer)
+        # AGENTS_21: every Q&A emits an audit envelope (question, answer,
+        # citations, model, prompt version) — EU AI Act Art. 13 gold, and it
+        # accumulates into the data moat.
+        _emit_qa_audit(deal_id, answer)
+        return answer
+
+    @app.get("/deals/{deal_id}/qa/history", response_model=list[QAAnswer])
+    async def deal_qa_history(deal_id: str) -> list[QAAnswer]:
+        return app.state.qa_history.get(deal_id, [])  # type: ignore[no-any-return]
 
     @app.get("/schema")
     async def schema() -> dict[str, Any]:

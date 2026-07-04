@@ -12,6 +12,10 @@ import {
 import { usePolling } from "../hooks/usePolling";
 import { useToast } from "../hooks/useToast";
 import { Upload } from "./Upload";
+import { FlagBoard } from "./FlagBoard";
+import { DealQA } from "./DealQA";
+import { EvidencePanel } from "./EvidencePanel";
+import { evidencePageUrl } from "../lib/bff";
 
 interface Props {
   dealId: string;
@@ -23,6 +27,8 @@ export function Workspace({ dealId, clientId }: Props) {
   const [runId, setRunId] = useState<string | null>(null);
   const [pack, setPack] = useState<OutputBundle | null>(null);
   const [busy, setBusy] = useState<"run" | "pack" | null>(null);
+  // AGENTS_20: which flag/adjustment's evidence drawer is open.
+  const [evidenceId, setEvidenceId] = useState<string | null>(null);
   const { push } = useToast();
 
   const loadDocs = useCallback(async () => {
@@ -125,6 +131,30 @@ export function Workspace({ dealId, clientId }: Props) {
             ))}
           </div>
         )}
+      </div>
+
+      <div className="fany-card fany-stack">
+        <h2 className="fany-section-title">Diligence</h2>
+        <div className="workspace__diligence">
+          <div className="workspace__diligence-main">
+            <h3 className="fany-section-title">Flags</h3>
+            <FlagBoard dealId={dealId} onSelectFlag={setEvidenceId} />
+            <h3 className="fany-section-title">Ask the data room</h3>
+            <DealQA
+              dealId={dealId}
+              onCite={(documentId, page) =>
+                window.open(evidencePageUrl(documentId, page, dealId), "_blank", "noreferrer")
+              }
+            />
+          </div>
+          {evidenceId && (
+            <EvidencePanel
+              adjustmentId={evidenceId}
+              dealId={dealId}
+              onClose={() => setEvidenceId(null)}
+            />
+          )}
+        </div>
       </div>
 
       <div className="fany-card fany-stack">

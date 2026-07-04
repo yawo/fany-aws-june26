@@ -24,8 +24,14 @@ from fany_config import (
     AnonymiseRequest,
     AnonymiseResponse,
     AuditEvent,
+    AuditEventType,
+    Evidence,
+    FeedbackDecision,
     FeedbackRecord,
     FeedbackRequest,
+    FlagState,
+    FlagStatus,
+    FlagStatusUpdate,
     ProvenanceTrace,
 )
 from fastapi import FastAPI, HTTPException, Query
@@ -39,8 +45,16 @@ from fany_audit.bus import (
 )
 from fany_audit.export import AuditExporter
 from fany_audit.feedback import FeedbackPipeline
+from fany_audit.flags import FlagLifecycleStore, InMemoryFlagLifecycleStore
 from fany_audit.store import AuditStore, DuplicateAuditEventError, build_store
-from fany_audit.trace import NullGraphClient, ProvenanceWalker
+from fany_audit.trace import (
+    DocumentSource,
+    InMemoryDocumentSource,
+    NullGraphClient,
+    ProvenanceWalker,
+    render_page_png,
+    resolve_evidence,
+)
 
 # --------------------------------------------------------------------------- models
 
@@ -111,6 +125,8 @@ def create_app(
     walker: ProvenanceWalker | None = None,
     exporter: AuditExporter | None = None,
     bus_consumer: AuditBusConsumer | None = None,
+    flags: FlagLifecycleStore | None = None,
+    documents: DocumentSource | None = None,
 ) -> FastAPI:
     from fany_obs import build_health_app
 
@@ -154,6 +170,8 @@ def create_app(
     app.state.walker = walker
     app.state.exporter = exporter
     app.state.bus_consumer = bus_consumer
+    app.state.flags = flags or InMemoryFlagLifecycleStore()
+    app.state.documents = documents or InMemoryDocumentSource()
     # FULL_REVIEW_1 D3: mount /metrics/llm so the audit service's LLM-assisted
     # anonymisation + feedback path spend is observable.
     try:
@@ -269,6 +287,116 @@ def create_app(
     @app.get("/audit/trace/{entity_ulid}", response_model=ProvenanceTrace)
     async def trace_entity(entity_ulid: str) -> ProvenanceTrace:
         return _walker().trace(entity_ulid)
+
+    @app.get("/evidence/{adjustment_id}", response_model=Evidence)
+    async def get_evidence(adjustment_id: str) -> Evidence:
+        """AGENTS_20 drill-down: rule + version + confidence + source refs.
+
+        The defensible view behind any number in the bridge / adjustment log /
+        flags report. Returns an empty ``source_refs`` when the entity has no
+        provenance (honest about what is defensible).
+        """
+        return resolve_evidence(_walker(), adjustment_id)
+
+    @app.get("/evidence/document/{document_id}/page/{page}")
+    async def render_evidence_page(
+        document_id: str,
+        page: int,
+        adjustment_id: Annotated[
+            str | None, Query(description="Auto-highlight this adjustment's cited region.")
+        ] = None,
+    ) -> Response:
+        """AGENTS_20: the actual source page rendered as a PNG with the cited
+        region highlighted. Highlights come from the adjustment's evidence
+        (source_refs bbox on this page) when ``adjustment_id`` is supplied.
+        """
+        docs = cast(DocumentSource, app.state.documents)
+        pdf = docs.get_pdf(document_id)
+        if pdf is None:
+            raise HTTPException(404, f"document {document_id!r} not available")
+        highlights: list[tuple[float, float, float, float]] = []
+        if adjustment_id is not None:
+            ev = resolve_evidence(_walker(), adjustment_id)
+            highlights = [
+                ref.bbox
+                for ref in ev.source_refs
+                if ref.document_id == document_id and ref.page == page and ref.bbox is not None
+            ]
+        try:
+            png = render_page_png(pdf, page, highlights=highlights)
+        except IndexError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return Response(content=png, media_type="image/png")
+
+    # ----------------------------------------------------------- flag lifecycle
+
+    def _flags() -> FlagLifecycleStore:
+        return cast(FlagLifecycleStore, app.state.flags)
+
+    _RESOLVED_TO_FEEDBACK = {
+        FlagStatus.RESOLVED_REJECTED: FeedbackDecision.REJECTED,
+        FlagStatus.RESOLVED_CONFIRMED: FeedbackDecision.CONFIRMED,
+    }
+
+    @app.put("/deals/{deal_id}/flags/{flag_id}/status", response_model=FlagState)
+    async def set_flag_status(
+        deal_id: str, flag_id: str, body: FlagStatusUpdate
+    ) -> FlagState:
+        """AGENTS_22: move a flag through its lifecycle.
+
+        Every change writes an audit envelope. A ``rejected`` or ``confirmed``
+        resolution *is* rule feedback, so it also flows to the AGENTS_04 loop —
+        one mechanism, two products.
+        """
+        from datetime import UTC, datetime
+
+        state = _flags().set_status(
+            deal_id,
+            flag_id,
+            status=body.status,
+            assignee=body.assignee,
+            resolution_note=body.resolution_note,
+        )
+        ts = datetime.now(UTC).isoformat()
+        _store().append(
+            AuditEvent(
+                ts=ts,
+                event=AuditEventType.FLAG_STATUS_CHANGED,
+                actor=body.analyst_id,
+                deal_id=deal_id,
+                input_ref=flag_id,
+                output_ref=flag_id,
+                extra={
+                    "status": body.status.value,
+                    "assignee": state.assignee,
+                    "resolution_note": state.resolution_note,
+                },
+            )
+        )
+        decision = _RESOLVED_TO_FEEDBACK.get(body.status)
+        if decision is not None:
+            _feedback().submit(
+                FeedbackRequest(
+                    target_ulid=flag_id,
+                    decision=decision,
+                    reason=body.resolution_note or f"flag {body.status.value} via tracker",
+                    analyst_id=body.analyst_id,
+                    deal_id=deal_id,
+                    rule_id=body.rule_id,
+                    rule_version=body.rule_version,
+                )
+            )
+        return state
+
+    @app.get("/deals/{deal_id}/flags", response_model=list[FlagState])
+    async def list_flags(
+        deal_id: str,
+        status: Annotated[FlagStatus | None, Query()] = None,
+        assignee: Annotated[str | None, Query()] = None,
+    ) -> list[FlagState]:
+        return _flags().list(deal_id, status=status, assignee=assignee)
 
     @app.post("/audit/export", response_model=ExportResponse)
     async def export_audit(

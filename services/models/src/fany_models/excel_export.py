@@ -54,6 +54,7 @@ def export_lbo(result: LBOResult) -> bytes:
     wb = Workbook()
     _assumptions_sheet(wb, result.assumptions, snapshot=None, model="LBO")
     _lbo_sheet(wb, result)
+    _live_lbo_sheet(wb, result)
     _scenarios_sheet_lbo(wb, result.scenarios)
     ws = wb.create_sheet("DCF")
     ws.append(["(LBO run — see LBO sheet)"])
@@ -61,11 +62,62 @@ def export_lbo(result: LBOResult) -> bytes:
     return _to_bytes(wb)
 
 
+def _assumption_value(result: LBOResult, key_substr: str, default: float) -> float:
+    """Read a logged assumption value by key substring (entry_multiple, hold, ...)."""
+    for a in result.assumptions.assumptions:
+        if key_substr in a.key:
+            return float(a.value)
+    return default
+
+
+def _live_lbo_sheet(wb: Workbook, result: LBOResult) -> None:
+    """AGENTS_26 living Excel: a bullet-LBO model in *formulas*.
+
+    Change the entry multiple (B4) and Excel/LibreOffice recomputes entry EV →
+    entry equity → MOIC → IRR with no macros. For a single entry/exit LBO,
+    ``IRR = MOIC^(1/hold) - 1`` is exact, so the workbook is a real tool, not a
+    dead snapshot.
+    """
+    base = next((s for s in result.scenarios if "base" in s.scenario.value.lower()), None)
+    if base is None and result.scenarios:
+        base = result.scenarios[0]
+    ws = wb.create_sheet("Live LBO")
+    if base is None:
+        ws.append(["(no scenario to build a live model from)"])
+        _style_header(ws, 1)
+        return
+
+    entry_multiple = _assumption_value(result, "entry_multiple", 8.0)
+    hold = _assumption_value(result, "hold", 5.0) or 5.0
+    entry_ebitda = base.entry_ev / entry_multiple if entry_multiple else base.entry_ev
+    exit_ebitda = base.exit_ev / base.exit_multiple if base.exit_multiple else base.exit_ev
+
+    ws.append(["Live LBO model — edit the inputs; outputs recompute (no macros)"])
+    ws.append(["Input", "Value"])
+    ws.append(["Entry EBITDA", entry_ebitda])            # B3
+    ws.append(["Entry multiple (x)", entry_multiple])    # B4  <- the driving input
+    ws.append(["Net debt at entry", base.entry_ev - base.entry_equity])  # B5
+    ws.append(["Exit EBITDA", exit_ebitda])              # B6
+    ws.append(["Exit multiple (x)", base.exit_multiple]) # B7
+    ws.append(["Net debt at exit", base.exit_ev - base.exit_equity])     # B8
+    ws.append(["Hold (years)", hold])                    # B9
+    ws.append([])
+    ws.append(["Output", "Formula"])
+    ws.append(["Entry EV", "=B3*B4"])                    # B12
+    ws.append(["Entry equity", "=B12-B5"])               # B13
+    ws.append(["Exit EV", "=B6*B7"])                     # B14
+    ws.append(["Exit equity", "=B14-B8"])                # B15
+    ws.append(["MOIC", "=B15/B13"])                      # B16
+    ws.append(["IRR", "=B16^(1/B9)-1"])                  # B17
+    _style_header(ws, 2)
+
+
 def export_combined(dcf: DCFResult, lbo: LBOResult) -> bytes:
     wb = Workbook()
     _assumptions_sheet(wb, dcf.assumptions, snapshot=dcf.snapshot_version, model="DCF+LBO")
     _dcf_sheet(wb, dcf)
     _lbo_sheet(wb, lbo)
+    _live_lbo_sheet(wb, lbo)
     _scenarios_sheet(wb, dcf.scenarios)
     return _to_bytes(wb)
 

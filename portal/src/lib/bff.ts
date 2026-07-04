@@ -1877,3 +1877,92 @@ export function updateNotificationPreferences(
     body: JSON.stringify(body),
   });
 }
+
+// ---- PLAN_ADDITION_2: evidence / Q&A / flag lifecycle ----------------------
+
+export interface EvidenceSourceRef {
+  document_id: string;
+  page: number | null;
+  bbox: [number, number, number, number] | null;
+  quote: string | null;
+}
+export interface Evidence {
+  adjustment_id: string;
+  deal_id: string | null;
+  rule_id: string | null;
+  rule_version: string | null;
+  confidence: number | null;
+  source_refs: EvidenceSourceRef[];
+}
+
+/** AGENTS_20: rule + version + confidence + source refs behind a number. */
+export function getEvidence(adjustmentId: string, dealId: string): Promise<Evidence> {
+  return request(
+    `/bff/evidence/${encodeURIComponent(adjustmentId)}?deal_id=${encodeURIComponent(dealId)}`,
+  );
+}
+
+/** AGENTS_20: URL for the rendered source page PNG (used as an <img src>). */
+export function evidencePageUrl(
+  documentId: string,
+  page: number,
+  dealId: string,
+  adjustmentId?: string,
+): string {
+  const qs = new URLSearchParams({ deal_id: dealId });
+  if (adjustmentId) qs.set("adjustment_id", adjustmentId);
+  return `/bff/evidence/document/${encodeURIComponent(documentId)}/page/${page}?${qs.toString()}`;
+}
+
+export interface QaCitation {
+  document_id: string;
+  page: number | null;
+  quote: string | null;
+}
+export interface QaAnswer {
+  question: string;
+  deal_id: string;
+  answer: string;
+  citations: QaCitation[];
+  confidence: number;
+  found: boolean;
+}
+
+/** AGENTS_21: ask the data room; the answer carries citations (no citation, no claim). */
+export function askDataRoom(dealId: string, question: string): Promise<QaAnswer> {
+  return request(`/bff/deals/${encodeURIComponent(dealId)}/qa`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question }),
+  });
+}
+
+export interface FlagState {
+  flag_id: string;
+  deal_id: string;
+  status: string;
+  assignee: string | null;
+  resolution_note: string | null;
+  resolved_at: string | null;
+  updated_at: string;
+}
+
+/** AGENTS_22: the flag board (lifecycle states) for a deal. */
+export function getFlagBoard(dealId: string): Promise<{ deal_id: string; flags: FlagState[] }> {
+  return request(`/bff/deals/${encodeURIComponent(dealId)}/flag-board`);
+}
+
+export function setFlagStatus(
+  dealId: string,
+  flagId: string,
+  body: { status: string; assignee?: string; resolution_note?: string; rule_id?: string },
+): Promise<FlagState> {
+  return request(
+    `/bff/deals/${encodeURIComponent(dealId)}/flags/${encodeURIComponent(flagId)}/status`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+  );
+}

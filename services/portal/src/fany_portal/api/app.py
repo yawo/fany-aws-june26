@@ -693,6 +693,79 @@ def create_app(
         events = _audit().events(deal_id=deal_id, event_type="rule.fired", limit=200)
         return {"deal_id": deal_id, "flags": events.get("events", [])}
 
+    # ------------------------------------------------------- deal Q&A (AGENTS_21)
+
+    @app.post("/bff/deals/{deal_id}/qa")
+    async def deal_qa(
+        principal: Annotated[Principal, Depends(_principal)],
+        deal_id: str,
+        body: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Ask the data room. Deal-scoped: cannot surface another deal's chunks."""
+        _deal_scoped(principal, deal_id)
+        question = str(body.get("question", "")).strip()
+        if not question:
+            raise HTTPException(422, "question is required")
+        return _graph().deal_qa(deal_id, question)
+
+    @app.get("/bff/deals/{deal_id}/qa/history")
+    async def deal_qa_history(
+        principal: Annotated[Principal, Depends(_principal)],
+        deal_id: str,
+    ) -> dict[str, Any]:
+        _deal_scoped(principal, deal_id)
+        return {"deal_id": deal_id, "history": _graph().deal_qa_history(deal_id)}
+
+    # ------------------------------------------------------- evidence (AGENTS_20)
+
+    @app.get("/bff/evidence/{adjustment_id}")
+    async def evidence(
+        principal: Annotated[Principal, Depends(_principal)],
+        adjustment_id: str,
+        deal_id: Annotated[str, Query()],
+    ) -> dict[str, Any]:
+        """AGENTS_20 "Show Me Why": rule + version + confidence + source refs."""
+        _deal_scoped(principal, deal_id)
+        return _audit().evidence(adjustment_id)
+
+    @app.get("/bff/evidence/document/{document_id}/page/{page}")
+    async def evidence_page(
+        principal: Annotated[Principal, Depends(_principal)],
+        document_id: str,
+        page: int,
+        deal_id: Annotated[str, Query()],
+        adjustment_id: Annotated[str | None, Query()] = None,
+    ) -> Response:
+        """AGENTS_20: the source page rendered as a PNG with the cited region highlighted."""
+        _deal_scoped(principal, deal_id)
+        png = _audit().evidence_page(document_id, page, adjustment_id=adjustment_id)
+        return Response(content=png, media_type="image/png")
+
+    # ------------------------------------------------ flag lifecycle (AGENTS_22)
+
+    @app.get("/bff/deals/{deal_id}/flag-board")
+    async def flag_board(
+        principal: Annotated[Principal, Depends(_principal)],
+        deal_id: str,
+        status: Annotated[str | None, Query()] = None,
+        assignee: Annotated[str | None, Query()] = None,
+    ) -> dict[str, Any]:
+        _deal_scoped(principal, deal_id)
+        return {"deal_id": deal_id, "flags": _audit().flags_lifecycle(
+            deal_id, status=status, assignee=assignee)}
+
+    @app.put("/bff/deals/{deal_id}/flags/{flag_id}/status")
+    async def set_flag_status(
+        principal: Annotated[Principal, Depends(_principal)],
+        deal_id: str,
+        flag_id: str,
+        body: dict[str, Any],
+    ) -> dict[str, Any]:
+        _deal_scoped(principal, deal_id)
+        # The analyst is the authenticated principal — never trust a client value.
+        payload = {**body, "analyst_id": principal.user_id}
+        return _audit().set_flag_status(deal_id, flag_id, payload)
+
     @app.post("/bff/feedback", status_code=201)
     async def submit_feedback(
         principal: Annotated[Principal, Depends(_principal)],

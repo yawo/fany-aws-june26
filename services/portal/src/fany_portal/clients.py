@@ -109,6 +109,17 @@ class GraphClient:
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())
 
+    def deal_qa(self, deal_id: str, question: str) -> dict[str, Any]:
+        """AGENTS_21: ask a deal-scoped question; answer carries citations."""
+        resp = self._client.post(f"/deals/{deal_id}/qa", json={"question": question})
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
+    def deal_qa_history(self, deal_id: str) -> list[dict[str, Any]]:
+        resp = self._client.get(f"/deals/{deal_id}/qa/history")
+        resp.raise_for_status()
+        return cast(list[dict[str, Any]], resp.json())
+
     def close(self) -> None:
         self._client.close()
 
@@ -194,6 +205,37 @@ class AuditClient:
 
     def trace(self, entity_ulid: str) -> dict[str, Any]:
         resp = self._client.get(f"/audit/trace/{entity_ulid}")
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
+    def evidence(self, adjustment_id: str) -> dict[str, Any]:
+        """AGENTS_20: rule + version + confidence + source_refs for a number."""
+        resp = self._client.get(f"/evidence/{adjustment_id}")
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
+    def evidence_page(self, document_id: str, page: int, *, adjustment_id: str | None = None) -> bytes:
+        """AGENTS_20: the source page rendered as a PNG with highlights."""
+        params = {"adjustment_id": adjustment_id} if adjustment_id else None
+        resp = self._client.get(f"/evidence/document/{document_id}/page/{page}", params=params)
+        resp.raise_for_status()
+        return resp.content
+
+    def flags_lifecycle(
+        self, deal_id: str, *, status: str | None = None, assignee: str | None = None
+    ) -> list[dict[str, Any]]:
+        """AGENTS_22: the flag board — lifecycle states for a deal."""
+        params: dict[str, Any] = {}
+        if status:
+            params["status"] = status
+        if assignee:
+            params["assignee"] = assignee
+        resp = self._client.get(f"/deals/{deal_id}/flags", params=params)
+        resp.raise_for_status()
+        return cast(list[dict[str, Any]], resp.json())
+
+    def set_flag_status(self, deal_id: str, flag_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        resp = self._client.put(f"/deals/{deal_id}/flags/{flag_id}/status", json=body)
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())
 

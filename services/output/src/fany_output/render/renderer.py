@@ -204,6 +204,20 @@ def _citation_ref(c: Citation | None, n: int) -> str:
     return "" if c is None else f"<super>[{n}]</super>"
 
 
+def _benchmark_chip(bench: dict[str, Any] | None) -> str:
+    """AGENTS_25 chip text. Honest on small samples: n<5 shows 'insufficient
+    corpus', never a fabricated percentile."""
+    if not bench:
+        return ""
+    n = bench.get("n", 0)
+    if bench.get("insufficient") or n < 5:
+        return f"insufficient corpus (n={n})"
+    pctile = bench.get("percentile")
+    if pctile is None:
+        return ""
+    return f"p{round(pctile)} vs sector (n={n})"
+
+
 class PackRenderer:
     """Renders the one-page + analysis-pack PDFs from an :class:`OutputContext`."""
 
@@ -584,13 +598,22 @@ class PackRenderer:
             rule = a.rule_id or "—"
             if a.ifrs_ref:
                 rule = f"{rule} · {a.ifrs_ref}"
+            # AGENTS_20: source-ref footnote [D..] cross-referencing the data
+            # room; the interactive evidence panel resolves it to page + region.
+            if a.source_refs:
+                rule = f"{rule} [{a.source_refs[0]}]"
+            # AGENTS_25: benchmark chip vs the sector corpus (honest on small n).
+            rationale_text = self._escape(a.rationale)
+            chip = _benchmark_chip(a.benchmark)
+            if chip:
+                rationale_text = f"{rationale_text} <font color='#6b7280'>· {chip}</font>"
             data.append(
                 [
                     a.canonical_label,
                     f"{_eur(a.delta_amount)}{cite}",
                     rule,
                     f"{a.confidence_band} ({a.confidence:.0%})",
-                    Paragraph(self._escape(a.rationale), s["body"]),
+                    Paragraph(rationale_text, s["body"]),
                 ]
             )
         tbl = Table(

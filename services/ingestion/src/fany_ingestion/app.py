@@ -70,28 +70,29 @@ def _rate_limit_decorator(app: FastAPI) -> None:
     if limit_per_minute <= 0:
         return
 
+    from limits import RateLimitItemPerMinute
+
     limiter = Limiter(
         key_func=_get_client_ip,
         default_limits=[f"{limit_per_minute}/minute"],
         headers_enabled=True,
     )
     app.state.limiter = limiter
+    rate_item = RateLimitItemPerMinute(limit_per_minute)
 
     @app.middleware("http")
     async def rate_limit_middleware(request: Request, call_next):
         if request.url.path == "/documents" and request.method == "POST":
             client_ip = _get_client_ip(request)
-            try:
-                limiter.test(request, client_ip)
-            except Exception as exc:
-                if hasattr(exc, "status_code") and exc.status_code == 429:
-                    retry_after = getattr(exc, "detail", "60")
-                    return JSONResponse(
-                        status_code=429,
-                        content={"detail": "Rate limit exceeded"},
-                        headers={"Retry-After": str(retry_after)},
-                    )
-                raise
+            # slowapi 0.1.10 has no ``Limiter.test``; the underlying limits
+            # strategy is exposed as ``limiter.limiter``. ``hit`` records the
+            # request and returns False once the per-minute window is exceeded.
+            if not limiter.limiter.hit(rate_item, client_ip):
+                return JSONResponse(
+                    status_code=429,
+                    content={"detail": "Rate limit exceeded"},
+                    headers={"Retry-After": "60"},
+                )
         return await call_next(request)
 
 

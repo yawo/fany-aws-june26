@@ -1,5 +1,19 @@
-"""Provenance trace walker (AGENTS_08)."""
+"""Provenance trace walker (AGENTS_08) + evidence resolver + page render (AGENTS_20)."""
 
+from fany_audit.trace.evidence import resolve_evidence
+from fany_audit.trace.pagerender import (
+    DocumentSource,
+    InMemoryDocumentSource,
+    render_page_png,
+)
 from fany_audit.trace.walker import GraphClient, NullGraphClient, ProvenanceWalker
 
-__all__ = ["GraphClient", "NullGraphClient", "ProvenanceWalker"]
+__all__ = [
+    "DocumentSource",
+    "GraphClient",
+    "InMemoryDocumentSource",
+    "NullGraphClient",
+    "ProvenanceWalker",
+    "render_page_png",
+    "resolve_evidence",
+]
