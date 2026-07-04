@@ -309,8 +309,10 @@ def create_app(
         base = body or RunRequest()
         full_body = base.model_copy(update={"mode": "full"})
         state = _run_and_record(deal_id, full_body, parent_mode=DealMode.SCREENING)
-        # ... [progress + version recording identical to start_run] ...
         _emit_progress_and_version(state, deal_id)
+        # A screening->full upgrade is a completed full run: it must accrue to the
+        # benchmark corpus too, or converted deals silently under-feed the moat.
+        _record_benchmarks(state, full_body)
         return RunResponse(
             run_id=state.run_id,
             deal_id=state.deal_id,

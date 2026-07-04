@@ -49,6 +49,9 @@ def test_meeting_pack_french(output_context: OutputContext) -> None:
     text = _flat(meeting_pack_pdf(output_context, language="fr"))
     assert "Dossier de réunion de direction" in text
     assert "Question à poser à la direction" in text
+    # The question body scaffolding is French too, not just the labels.
+    assert "Concernant" in text
+    assert "Merci de confirmer" in text
 
 
 def test_screening_pack_has_disclaimer_and_coverage(output_context: OutputContext) -> None:

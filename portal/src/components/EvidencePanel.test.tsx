@@ -5,10 +5,14 @@ import { EvidencePanel } from "./EvidencePanel";
 
 vi.mock("../lib/bff", async () => {
   const actual = await vi.importActual<typeof import("../lib/bff")>("../lib/bff");
-  return { ...actual, getEvidence: vi.fn() };
+  return { ...actual, getEvidence: vi.fn(), fetchEvidencePagePng: vi.fn() };
 });
 
-import { getEvidence } from "../lib/bff";
+import { fetchEvidencePagePng, getEvidence } from "../lib/bff";
+
+// jsdom lacks URL.createObjectURL / revokeObjectURL.
+if (!URL.createObjectURL) URL.createObjectURL = vi.fn(() => "blob:mock");
+if (!URL.revokeObjectURL) URL.revokeObjectURL = vi.fn();
 
 describe("EvidencePanel", () => {
   it("shows the rule card and the highlighted source page", async () => {
@@ -19,19 +23,23 @@ describe("EvidencePanel", () => {
       rule_version: "1.0.0",
       confidence: 0.9,
       source_refs: [
+        // A leading page-less document ref must NOT hide the real page below.
+        { document_id: "D12", page: null, bbox: null, quote: null },
         { document_id: "D12", page: 47, bbox: [1, 2, 3, 4], quote: "lease commitments" },
       ],
     });
+    (fetchEvidencePagePng as ReturnType<typeof vi.fn>).mockResolvedValue("blob:evidence-page");
     render(<EvidencePanel adjustmentId="adj1" dealId="d1" />);
 
     await waitFor(() =>
       expect(screen.getByText("cfi.lease.capitalisation")).toBeInTheDocument(),
     );
     expect(screen.getByText("90%")).toBeInTheDocument();
-    // The rendered source page image points at the BFF render endpoint.
-    const img = screen.getByRole("img", { name: /page 47/i }) as HTMLImageElement;
-    expect(img.src).toContain("/bff/evidence/document/D12/page/47");
-    expect(img.src).toContain("adjustment_id=adj1");
+    // The source page is fetched WITH auth (not a raw <img src> that would 401)
+    // and rendered from the returned object URL.
+    expect(fetchEvidencePagePng).toHaveBeenCalledWith("D12", 47, "d1", "adj1");
+    const img = (await screen.findByRole("img", { name: /page 47/i })) as HTMLImageElement;
+    expect(img.src).toContain("blob:evidence-page");
     expect(screen.getByText(/\[D12 p\.47\]/)).toBeInTheDocument();
   });
 

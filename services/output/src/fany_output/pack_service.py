@@ -218,6 +218,37 @@ class HttpAuditExportLoader:
         return body
 
 
+class HttpBenchmarkLoader:
+    """Fetch an adjustment's benchmark position from the rules service (AGENTS_25).
+
+    Bound to a deal's anonymised ``sector``/``size_band`` (never a name), it asks
+    ``GET /benchmarks/adjustment/{type}/position?sector=&size_band=&value=`` and
+    returns ``{percentile, n, insufficient, ...}`` for the pack's benchmark chip.
+    Callable as ``loader(adjustment_type, value)``.
+    """
+
+    def __init__(
+        self,
+        sector: str,
+        size_band: str,
+        *,
+        base_url: str | None = None,
+        timeout: float = 10.0,
+    ) -> None:
+        self._base_url = base_url or os.environ.get("RULES_BASE_URL", "http://rules:8084")
+        self._sector = sector
+        self._size_band = size_band
+        self._timeout = timeout
+
+    def __call__(self, adjustment_type: str, value: float) -> dict[str, Any] | None:
+        from urllib.parse import quote, urlencode
+
+        qs = urlencode({"sector": self._sector, "size_band": self._size_band, "value": value})
+        url = f"{self._base_url}/benchmarks/adjustment/{quote(adjustment_type)}/position?{qs}"
+        result = _http_get_json(url, timeout=self._timeout)
+        return result if isinstance(result, dict) else None
+
+
 def _http_get_json(url: str, *, timeout: float) -> dict[str, Any]:
     try:
         with urllib.request.urlopen(url, timeout=timeout) as resp:
@@ -409,16 +440,30 @@ class OutputPackService:
                     agent_name=adj.agent_name,
                     citation=Citation(entity_ulid=adj.ulid, label="adjustment"),
                     source_refs=list(adj.source_refs),
-                    benchmark=self._load_benchmark(adj.rule_id or adj.agent_name),
+                    benchmark=self._load_benchmark(adj, af),
                 )
             )
         return rows
 
-    def _load_benchmark(self, adjustment_type: str | None) -> dict[str, Any] | None:
+    def _load_benchmark(
+        self, adj: AdjustmentLine, af: AdjustedFinancials
+    ) -> dict[str, Any] | None:
+        """Fetch this adjustment's benchmark chip vs the sector corpus (AGENTS_25).
+
+        Computes the adjustment's intensity (|delta| / reported EBITDA, %) — the
+        same metric the corpus is keyed on — and asks the loader where it sits.
+        """
+        adjustment_type = adj.rule_id or adj.agent_name
         if self._benchmark_loader is None or not adjustment_type:
             return None
+        reported = af.reported.ebitda if af.reported.ebitda is not None else self._sum_ebitda(
+            af.reported
+        )
+        if not reported:
+            return None
+        intensity = round(abs(adj.delta_amount) / abs(reported) * 100.0, 3)
         try:
-            result: dict[str, Any] | None = self._benchmark_loader(adjustment_type)
+            result: dict[str, Any] | None = self._benchmark_loader(adjustment_type, intensity)
             return result
         except Exception:
             return None  # benchmark context is a nicety; never break the pack
@@ -774,6 +819,7 @@ __all__ = [
     "DEFAULT_MATERIALITY_THRESHOLD",
     "HttpAdjustedFinancialsLoader",
     "HttpAuditExportLoader",
+    "HttpBenchmarkLoader",
     "HttpCoverageLoader",
     "HttpModelResultsLoader",
     "ModelResultsLoader",

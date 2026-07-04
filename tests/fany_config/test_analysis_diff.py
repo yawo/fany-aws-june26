@@ -77,6 +77,20 @@ def test_diff_captures_added_removed_changed_and_metrics() -> None:
     assert abs(ebitda.delta - (-1.3)) < 1e-9
 
 
+def test_collision_on_same_line_rule_agent_does_not_drop_adjustment() -> None:
+    # Two adjustments on the same line/rule/agent differing only in rationale
+    # (finalise allows this). Neither must silently vanish from the diff.
+    v1 = _af(14.0, [], [])
+    a = _adj("L1", -1.0, rationale="one-off restructuring")
+    b = _adj("L1", -2.0, rationale="separate legal provision")
+    v2 = _af(12.0, [a, b], [])
+    d = diff_analyses(v1, v2, from_version=1, to_version=2)
+    added_ulids = {x.line_item_ulid for x in d.adjustments_added}
+    # Both survive (both are 'added' here); count reflects both, not one.
+    assert len(d.adjustments_added) == 2
+    assert added_ulids == {"L1"}
+
+
 def test_diff_closes_resolved_flag() -> None:
     v1 = _af(14.0, [], [_flag("F1", "related_party")])
     v2 = _af(14.0, [], [])

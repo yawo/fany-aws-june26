@@ -213,7 +213,15 @@ def create_app(
     # ----------------------------------------------------- deal Q&A (AGENTS_21)
 
     def _build_default_retriever() -> Any | None:
-        """Bind the real retriever to the vector store + embedder when present."""
+        """Bind the real retriever to the vector store + embedder when present.
+
+        Memoised on ``app.state``: the embedder + retriever are stateless per
+        request, so build once and reuse rather than reconstructing a
+        ``LocalHashEmbedder`` on every ``/qa`` call.
+        """
+        cached = getattr(app.state, "_qa_default_retriever", None)
+        if cached is not None:
+            return cached
         vector_store = getattr(app.state, "vector_store", None)
         if vector_store is None:
             return None
@@ -222,7 +230,9 @@ def create_app(
 
         embedder = getattr(app.state, "qa_embedder", None) or LocalHashEmbedder()
         reg = _reg()
-        return VectorStoreRetriever(embedder, vector_store, reg.store.get_node)
+        retriever = VectorStoreRetriever(embedder, vector_store, reg.store.get_node)
+        app.state._qa_default_retriever = retriever
+        return retriever
 
     def _emit_qa_audit(deal_id: str, answer: QAAnswer) -> None:
         sink = getattr(app.state, "qa_audit_sink", None)

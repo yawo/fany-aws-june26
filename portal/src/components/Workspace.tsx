@@ -15,7 +15,7 @@ import { Upload } from "./Upload";
 import { FlagBoard } from "./FlagBoard";
 import { DealQA } from "./DealQA";
 import { EvidencePanel } from "./EvidencePanel";
-import { evidencePageUrl } from "../lib/bff";
+import { fetchEvidencePagePng } from "../lib/bff";
 
 interface Props {
   dealId: string;
@@ -142,9 +142,14 @@ export function Workspace({ dealId, clientId }: Props) {
             <h3 className="fany-section-title">Ask the data room</h3>
             <DealQA
               dealId={dealId}
-              onCite={(documentId, page) =>
-                window.open(evidencePageUrl(documentId, page, dealId), "_blank", "noreferrer")
-              }
+              onCite={(documentId, page) => {
+                // Open the source page in a new tab. A plain navigation can't
+                // carry the bearer token, so fetch the PNG with auth and open
+                // the resulting object URL instead.
+                void fetchEvidencePagePng(documentId, page, dealId)
+                  .then((url) => window.open(url, "_blank", "noreferrer"))
+                  .catch(() => push("error", "Could not load source page"));
+              }}
             />
           </div>
           {evidenceId && (

@@ -85,6 +85,25 @@ def test_completion_skips_benchmarks_without_dims(runner, registry) -> None:
     assert captured == []  # no sector/size_band -> nothing recorded
 
 
+def test_upgrade_also_records_benchmarks(runner, registry) -> None:
+    from fany_agents import create_app
+
+    registry.register(StubSpecialist("expense", confidence=0.9, adjustments=1))
+    captured: list[dict] = []
+    client = TestClient(create_app(runner=runner, benchmark_sink=captured.append))
+    client.post(
+        f"/agents/run?deal_id={DEAL}",
+        json={"graph_slice": pl_graph(), "mode": "screening", "sector": "sw", "size_band": "s"},
+    )
+    before = len(captured)
+    client.post(
+        f"/deals/{DEAL}/upgrade",
+        json={"graph_slice": pl_graph(), "sector": "sw", "size_band": "s"},
+    )
+    # The upgrade's full run also fed the corpus (not just the initial screen).
+    assert len(captured) == before + 1
+
+
 def test_screening_caps_document_set(runner, registry) -> None:
     client = _client(runner, registry)
     # A 12-document data room in screening mode must not fail; the cap (<=10) is

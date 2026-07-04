@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import {
   BffError,
-  evidencePageUrl,
+  fetchEvidencePagePng,
   getEvidence,
   type Evidence,
 } from "../lib/bff";
@@ -20,6 +20,7 @@ interface Props {
 
 export function EvidencePanel({ adjustmentId, dealId, onClose }: Props) {
   const [evidence, setEvidence] = useState<Evidence | null>(null);
+  const [pageSrc, setPageSrc] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -49,7 +50,35 @@ export function EvidencePanel({ adjustmentId, dealId, onClose }: Props) {
     };
   }, [adjustmentId, dealId]);
 
-  const primary = evidence?.source_refs?.[0];
+  // The first citation that actually locates a page (a bare document-level ref
+  // has page=null and can sort first, so don't just take source_refs[0]).
+  const primary = evidence?.source_refs?.find((r) => r.page != null);
+
+  // Fetch the source-page PNG WITH the bearer token (a plain <img src> can't
+  // send it, so the image would 401). Render the returned object URL; revoke it
+  // on change/unmount to avoid leaking blobs.
+  useEffect(() => {
+    if (!primary || primary.page == null) {
+      setPageSrc(null);
+      return;
+    }
+    let objectUrl: string | null = null;
+    let live = true;
+    fetchEvidencePagePng(primary.document_id, primary.page, dealId, adjustmentId)
+      .then((url) => {
+        if (live) {
+          objectUrl = url;
+          setPageSrc(url);
+        } else {
+          URL.revokeObjectURL(url);
+        }
+      })
+      .catch(() => live && setPageSrc(null));
+    return () => {
+      live = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [primary?.document_id, primary?.page, dealId, adjustmentId]);
 
   return (
     <aside className="evidence-panel" aria-label="Evidence">
@@ -90,15 +119,10 @@ export function EvidencePanel({ adjustmentId, dealId, onClose }: Props) {
             <blockquote className="evidence-panel__quote">“{primary.quote}”</blockquote>
           )}
 
-          {primary?.page != null && (
+          {primary?.page != null && pageSrc && (
             <figure className="evidence-panel__page">
               <img
-                src={evidencePageUrl(
-                  primary.document_id,
-                  primary.page,
-                  dealId,
-                  adjustmentId,
-                )}
+                src={pageSrc}
                 alt={`Source document ${primary.document_id}, page ${primary.page}`}
               />
               <figcaption>

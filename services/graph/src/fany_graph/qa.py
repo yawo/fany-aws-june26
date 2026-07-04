@@ -86,7 +86,10 @@ class VectorStoreRetriever:
             chunks.append(
                 RetrievedChunk(
                     document_id=str(node.get("source_document_ulid") or row.get("node_ulid", "")),
-                    deal_id=str(row.get("deal_id", deal_id)),
+                    # Carry the row's OWN deal_id — never fall back to the queried
+                    # deal, or a row missing deal_id would silently pass the
+                    # cross-deal backstop in answer_question (defence in depth).
+                    deal_id=str(row.get("deal_id") or ""),
                     page=node.get("page"),
                     quote=node.get("quote") or node.get("text"),
                     similarity=float(row.get("similarity", 0.0)),

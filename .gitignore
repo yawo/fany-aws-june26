@@ -30,3 +30,5 @@ portal/vite.config.d.ts
 # Fixtures are committed; fetched vYYYYMMDD snapshots are not.
 data/datasets/damodaran/v*/
 .lean-ctx
+# Added by code-review-graph
+.code-review-graph/

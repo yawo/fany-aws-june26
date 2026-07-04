@@ -35,6 +35,7 @@ from fany_output.generators import delta_memo_pdf, meeting_pack_pdf, screening_p
 from fany_output.pack_service import (
     HttpAdjustedFinancialsLoader,
     HttpAuditExportLoader,
+    HttpBenchmarkLoader,
     HttpCoverageLoader,
     HttpModelResultsLoader,
     NullPackStore,
@@ -73,11 +74,23 @@ class DeltaMemoRequest(BaseModel):
 
 
 def _build_service() -> OutputPackService:
+    # AGENTS_25: wire the live benchmark loader so the adjustment-log chips are
+    # populated in production (not just in tests). It needs the deal's anonymised
+    # sector/size_band; a deployment supplies them via env (per-deal plumbing of
+    # these dimensions from the deal record is the remaining integration).
+    # ponytail: env-configured for now; thread from the deal record when the
+    # output service gains a deal-metadata client.
+    benchmark_loader = None
+    sector = os.environ.get("FANY_BENCHMARK_SECTOR")
+    size_band = os.environ.get("FANY_BENCHMARK_SIZE_BAND")
+    if sector and size_band:
+        benchmark_loader = HttpBenchmarkLoader(sector, size_band)
     return OutputPackService(
         af_loader=HttpAdjustedFinancialsLoader(),
         models_loader=HttpModelResultsLoader(),
         coverage_loader=HttpCoverageLoader(),
         audit_loader=HttpAuditExportLoader(),
+        benchmark_loader=benchmark_loader,
     )
 
 
@@ -306,11 +319,19 @@ def create_app(
             headers={"Content-Disposition": f'attachment; filename="{name}.pdf"'},
         )
 
+    def _resolve_brand(organization_id: str | None) -> BrandConfig | None:
+        # White-label brand (AGENTS_19 §2.9): same resolution as the analysis
+        # pack so every generated PDF shares the org's brand, not a hardcode.
+        if not organization_id:
+            return None
+        return _brand_loader().load(organization_id)
+
     @app.post("/deals/{deal_id}/meeting-pack")
     async def meeting_pack(
         deal_id: str,
         language: Annotated[str, Query()] = "en",
         materiality_threshold: Annotated[float, Query(ge=0.0)] = 0.0,
+        organization_id: Annotated[str | None, Query()] = None,
     ) -> Response:
         """AGENTS_22: ranked, source-referenced management questions + response boxes."""
         try:
@@ -318,24 +339,31 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(502, str(exc)) from exc
         pdf = meeting_pack_pdf(
-            ctx, materiality_threshold=materiality_threshold, language=language
+            ctx, materiality_threshold=materiality_threshold, language=language,
+            brand=_resolve_brand(organization_id),
         )
         return _pdf_response(pdf, f"fany_{deal_id}_meeting_pack")
 
     @app.post("/deals/{deal_id}/screening-pack")
     async def screening_pack(
-        deal_id: str, language: Annotated[str, Query()] = "en"
+        deal_id: str,
+        language: Annotated[str, Query()] = "en",
+        organization_id: Annotated[str | None, Query()] = None,
     ) -> Response:
         """AGENTS_24: 2-page screening scan with the NOT-FULL-FDD disclaimer."""
         try:
             ctx = _service().build_context(deal_id)
         except ValueError as exc:
             raise HTTPException(502, str(exc)) from exc
-        return _pdf_response(screening_pdf(ctx, language=language), f"fany_{deal_id}_screening")
+        pdf = screening_pdf(ctx, language=language, brand=_resolve_brand(organization_id))
+        return _pdf_response(pdf, f"fany_{deal_id}_screening")
 
     @app.post("/deals/{deal_id}/diff/memo")
     async def diff_memo(
-        deal_id: str, body: DeltaMemoRequest, language: Annotated[str, Query()] = "en"
+        deal_id: str,
+        body: DeltaMemoRequest,
+        language: Annotated[str, Query()] = "en",
+        organization_id: Annotated[str | None, Query()] = None,
     ) -> Response:
         """AGENTS_23: one-page delta memo from two adjusted-financials snapshots."""
         from fany_config import AdjustedFinancials, diff_analyses
@@ -348,7 +376,8 @@ def create_app(
         diff = diff_analyses(
             before, after, from_version=body.from_version, to_version=body.to_version
         )
-        return _pdf_response(delta_memo_pdf(diff, language=language), f"fany_{deal_id}_delta_memo")
+        pdf = delta_memo_pdf(diff, language=language, brand=_resolve_brand(organization_id))
+        return _pdf_response(pdf, f"fany_{deal_id}_delta_memo")
 
     return app
 

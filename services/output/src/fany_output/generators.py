@@ -24,7 +24,7 @@ from typing import Any
 from fany_config import AnalysisDiff
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.platypus import (
     Paragraph,
@@ -34,10 +34,12 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from fany_output.contracts import OutputContext, RedFlagRow
+from fany_output.contracts import OutputContext, RedFlagRow, materiality_rank
 
-# Materiality rank so flags order high -> low regardless of source vocabulary.
-_MATERIALITY_RANK = {"critical": 0, "high": 1, "material": 1, "medium": 2, "low": 3}
+# Reuse the pack renderer's brand-aware helpers so the meeting/screening/delta
+# packs honour the same white-label brand (AGENTS_19) and €-formatting as the
+# analysis pack — no divergent hardcoded navy, no duplicated money formatter.
+from fany_output.render.renderer import BrandConfig, _eur, _styles
 
 LABELS: dict[str, dict[str, str]] = {
     "en": {
@@ -60,6 +62,8 @@ LABELS: dict[str, dict[str, str]] = {
         "top_flags": "Top red flags",
         "coverage": "Coverage — what was NOT analysed",
         "none": "None",
+        "q_regarding": "Regarding",
+        "q_confirm": "Please confirm the treatment and provide supporting documentation.",
     },
     "fr": {
         "meeting_title": "Dossier de réunion de direction",
@@ -81,33 +85,14 @@ LABELS: dict[str, dict[str, str]] = {
         "top_flags": "Principaux signaux d'alerte",
         "coverage": "Couverture — ce qui n'a PAS été analysé",
         "none": "Aucun",
+        "q_regarding": "Concernant",
+        "q_confirm": "Merci de confirmer le traitement et de fournir les justificatifs.",
     },
 }
 
 
 def _labels(language: str) -> dict[str, str]:
     return LABELS.get(language, LABELS["en"])
-
-
-def _styles() -> dict[str, ParagraphStyle]:
-    base = getSampleStyleSheet()["Normal"]
-    navy = colors.HexColor("#0B1F3A")
-    return {
-        "title": ParagraphStyle("t", parent=base, fontName="Helvetica-Bold", fontSize=17,
-                                 textColor=navy),
-        "h2": ParagraphStyle("h2", parent=base, fontName="Helvetica-Bold", fontSize=11,
-                             textColor=navy, spaceBefore=8, spaceAfter=3),
-        "body": ParagraphStyle("b", parent=base, fontSize=9.5, leading=12),
-        "small": ParagraphStyle("s", parent=base, fontSize=8, leading=10,
-                                textColor=colors.grey),
-    }
-
-
-def _eur(v: float | None) -> str:
-    if v is None:
-        return "—"
-    sign = "-" if v < 0 else ""
-    return f"{sign}€{abs(v):,.0f}"
 
 
 def _footnote(flag: RedFlagRow) -> str:
@@ -117,9 +102,11 @@ def _footnote(flag: RedFlagRow) -> str:
 
 
 def _materiality_sort(flags: list[RedFlagRow]) -> list[RedFlagRow]:
+    # Use the shared contracts.materiality_rank so the meeting/screening packs
+    # order flags identically to the analysis pack (no divergent local map).
     return sorted(
         flags,
-        key=lambda f: (_MATERIALITY_RANK.get(f.materiality.lower(), 9), -(f.impact_estimate or 0)),
+        key=lambda f: (materiality_rank(f.materiality), -(f.impact_estimate or 0)),
     )
 
 
@@ -134,19 +121,24 @@ def _build(story: list[Any], *, title: str) -> bytes:
 
 
 def _question_for(flag: RedFlagRow, lab: dict[str, str]) -> str:
-    """Templated management question derived from the flag."""
+    """Templated management question derived from the flag.
+
+    Template scaffolding is localised; the flag's ``recommended_verification`` is
+    canonical engine content and stays as produced (template-level i18n only).
+    """
     return (
-        f"Regarding {flag.category.replace('_', ' ')}: {flag.recommended_verification} "
-        f"Please confirm the treatment and provide supporting documentation."
+        f"{lab['q_regarding']} {flag.category.replace('_', ' ')}: "
+        f"{flag.recommended_verification} {lab['q_confirm']}"
     )
 
 
 def meeting_pack_pdf(
-    ctx: OutputContext, *, materiality_threshold: float = 0.0, language: str = "en"
+    ctx: OutputContext, *, materiality_threshold: float = 0.0, language: str = "en",
+    brand: BrandConfig | None = None,
 ) -> bytes:
     """AGENTS_22 management-meeting pack: ranked, sourced questions + response boxes."""
     lab = _labels(language)
-    s = _styles()
+    s = _styles(brand)
     flags = _materiality_sort(
         [f for f in ctx.red_flags if (f.impact_estimate or 0) >= materiality_threshold]
     )
@@ -178,10 +170,12 @@ def meeting_pack_pdf(
     return _build(story, title=f"{lab['meeting_title']} — {ctx.deal_id}")
 
 
-def delta_memo_pdf(diff: AnalysisDiff, *, language: str = "en") -> bytes:
+def delta_memo_pdf(
+    diff: AnalysisDiff, *, language: str = "en", brand: BrandConfig | None = None
+) -> bytes:
     """AGENTS_23 one-page delta memo from a structured :class:`AnalysisDiff`."""
     lab = _labels(language)
-    s = _styles()
+    s = _styles(brand)
     ebitda = next((m for m in diff.metric_deltas if m.name == "adjusted_ebitda"), None)
     story: list[Any] = [
         Paragraph(f"{lab['memo_title']} — {diff.deal_id}", s["title"]),
@@ -208,10 +202,12 @@ def delta_memo_pdf(diff: AnalysisDiff, *, language: str = "en") -> bytes:
     return _build(story, title=f"{lab['memo_title']} — {diff.deal_id}")
 
 
-def screening_pdf(ctx: OutputContext, *, language: str = "en") -> bytes:
+def screening_pdf(
+    ctx: OutputContext, *, language: str = "en", brand: BrandConfig | None = None
+) -> bytes:
     """AGENTS_24 2-page screening scan with the honest NOT-FULL-FDD disclaimer."""
     lab = _labels(language)
-    s = _styles()
+    s = _styles(brand)
     banner = Table([[Paragraph(f"<b>{lab['screening_banner']}</b>",
                                ParagraphStyle("w", parent=s["body"], textColor=colors.white))]],
                    colWidths=[None])

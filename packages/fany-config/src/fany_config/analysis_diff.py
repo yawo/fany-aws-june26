@@ -60,6 +60,27 @@ def _adj_key(a: AdjustmentLine) -> tuple[str | None, str, str | None]:
     return (a.agent_name, a.line_item_ulid, a.rule_id)
 
 
+def _key_map(adjustments: list[AdjustmentLine]) -> dict[tuple[object, ...], AdjustmentLine]:
+    """Index adjustments by identity, disambiguating collisions so none is lost.
+
+    A single version can legitimately hold two adjustments on the same
+    (agent, line, rule) that differ only in rationale (finalise dedupes on
+    rationale too). A plain ``{_adj_key(a): a}`` would silently drop one; here
+    a collision gets an index suffix, so both survive (they read as add/remove
+    rather than vanishing) while unique keys still pair cleanly across versions.
+    """
+    out: dict[tuple[object, ...], AdjustmentLine] = {}
+    for a in adjustments:
+        base = _adj_key(a)
+        key: tuple[object, ...] = base
+        i = 1
+        while key in out:
+            key = (*base, i)
+            i += 1
+        out[key] = a
+    return out
+
+
 def _metric_delta(name: str, before: float | None, after: float | None) -> MetricDelta:
     delta = after - before if before is not None and after is not None else None
     return MetricDelta(name=name, from_value=before, to_value=after, delta=delta)
@@ -73,8 +94,8 @@ def diff_analyses(
     to_version: int,
 ) -> AnalysisDiff:
     """Compute the structured delta between two analysis snapshots."""
-    before_adj = {_adj_key(a): a for a in before.adjustments}
-    after_adj = {_adj_key(a): a for a in after.adjustments}
+    before_adj = _key_map(before.adjustments)
+    after_adj = _key_map(after.adjustments)
 
     added = [a for k, a in after_adj.items() if k not in before_adj]
     removed = [a for k, a in before_adj.items() if k not in after_adj]

@@ -62,10 +62,15 @@ def export_lbo(result: LBOResult) -> bytes:
     return _to_bytes(wb)
 
 
-def _assumption_value(result: LBOResult, key_substr: str, default: float) -> float:
-    """Read a logged assumption value by key substring (entry_multiple, hold, ...)."""
+def _assumption_value(result: LBOResult, key_leaf: str, default: float) -> float:
+    """Read a logged assumption value by its exact dotted-key leaf.
+
+    Matches the final segment exactly (``lbo.hold_period`` -> ``hold_period``)
+    rather than a substring, so ``hold`` can't accidentally bind to an unrelated
+    key like ``holdco_debt`` and corrupt the live-LBO IRR formula.
+    """
     for a in result.assumptions.assumptions:
-        if key_substr in a.key:
+        if a.key.rsplit(".", 1)[-1] == key_leaf:
             return float(a.value)
     return default
 
@@ -88,7 +93,7 @@ def _live_lbo_sheet(wb: Workbook, result: LBOResult) -> None:
         return
 
     entry_multiple = _assumption_value(result, "entry_multiple", 8.0)
-    hold = _assumption_value(result, "hold", 5.0) or 5.0
+    hold = _assumption_value(result, "hold_period", 5.0) or 5.0
     entry_ebitda = base.entry_ev / entry_multiple if entry_multiple else base.entry_ev
     exit_ebitda = base.exit_ev / base.exit_multiple if base.exit_multiple else base.exit_ev
 

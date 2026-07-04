@@ -15,6 +15,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from fany_agents.router.graph import CANONICAL_TO_SPECIALIST, RouterGraph
+
 #: Document type -> specialists whose inputs it feeds.
 DOC_TYPE_TO_SPECIALISTS: dict[str, set[str]] = {
     "income_statement": {"expense", "revenue"},
@@ -27,16 +29,22 @@ DOC_TYPE_TO_SPECIALISTS: dict[str, set[str]] = {
     "contract": {"revenue", "management"},
 }
 
-#: Statement kind -> specialists (mirrors the router's routing so the pruned
-#: slice keeps only line items the affected specialists actually consume).
-STATEMENT_TO_SPECIALISTS: dict[str, set[str]] = {
-    "bs": {"balance_sheet", "working_capital"},
-    "pl": {"expense", "revenue"},
-    "cf": {"working_capital"},
-}
-
 #: If more than this many document types change, just re-run everything.
 FULL_RERUN_THRESHOLD = 3
+
+
+def _specialists_for_node(node: dict[str, Any]) -> set[str]:
+    """All specialists the router would route this LineItem to.
+
+    Reuses the router's *authoritative* routing (statement-kind AND canonical
+    IFRS name) rather than a shadow copy, so the incremental pruner can never
+    drop a line item a full run would have fed to an affected specialist.
+    """
+    routed = set(RouterGraph._specialists_for_statement(str(node.get("statement_kind") or "")))
+    canonical = str(node.get("canonical_ifrs") or "")
+    if canonical in CANONICAL_TO_SPECIALIST:
+        routed.add(CANONICAL_TO_SPECIALIST[canonical])
+    return routed
 
 
 def blast_radius(
@@ -80,9 +88,7 @@ def filter_slice_to_specialists(
                 kept.append(node)
             continue
         if label == "LineItem":
-            statement = str(node.get("statement_kind") or "")
-            routed = STATEMENT_TO_SPECIALISTS.get(statement, set())
-            if routed & specialists:
+            if _specialists_for_node(node) & specialists:
                 kept.append(node)
             continue
         kept.append(node)  # documents, companies, etc. pass through
@@ -92,7 +98,6 @@ def filter_slice_to_specialists(
 __all__ = [
     "DOC_TYPE_TO_SPECIALISTS",
     "FULL_RERUN_THRESHOLD",
-    "STATEMENT_TO_SPECIALISTS",
     "blast_radius",
     "filter_slice_to_specialists",
 ]

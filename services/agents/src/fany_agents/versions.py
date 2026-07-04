@@ -105,14 +105,19 @@ class ProgressTracker:
             prelim = list(self._prelim.get(run_id, []))
         done = {e["stage"] for e in events}
         current = next((s for s in reversed(self.STAGES) if s in done), None)
+        complete = "completed" in done
+        # Honest labelling: these flags are only PRELIMINARY while the run is
+        # still going. Once it completes they are the real, final flags — don't
+        # keep a scary "PRELIMINARY" badge on finished output.
+        status = "FINAL" if complete else "PRELIMINARY"
         return {
             "run_id": run_id,
             "stages": events,
             "current_stage": current,
             "stages_total": len(self.STAGES),
             "stages_done": len(done & set(self.STAGES)),
-            "preliminary_flags": [{**f, "status": "PRELIMINARY"} for f in prelim],
-            "complete": "completed" in done,
+            "preliminary_flags": [{**f, "status": status} for f in prelim],
+            "complete": complete,
         }
 
 

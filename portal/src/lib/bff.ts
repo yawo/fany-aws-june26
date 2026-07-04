@@ -1902,7 +1902,10 @@ export function getEvidence(adjustmentId: string, dealId: string): Promise<Evide
   );
 }
 
-/** AGENTS_20: URL for the rendered source page PNG (used as an <img src>). */
+/** AGENTS_20: URL for the rendered source page PNG. NOTE: this endpoint
+ * requires the BFF bearer token, which a browser `<img src>` cannot send (the
+ * token is in sessionStorage, not a cookie). Use `fetchEvidencePagePng` to
+ * display it inline; this raw URL is only for a `window.open`-style fallback. */
 export function evidencePageUrl(
   documentId: string,
   page: number,
@@ -1912,6 +1915,28 @@ export function evidencePageUrl(
   const qs = new URLSearchParams({ deal_id: dealId });
   if (adjustmentId) qs.set("adjustment_id", adjustmentId);
   return `/bff/evidence/document/${encodeURIComponent(documentId)}/page/${page}?${qs.toString()}`;
+}
+
+/** AGENTS_20: fetch the rendered source page PNG WITH auth, as an object URL
+ * suitable for `<img src>`. The caller must `URL.revokeObjectURL` it on unmount. */
+export async function fetchEvidencePagePng(
+  documentId: string,
+  page: number,
+  dealId: string,
+  adjustmentId?: string,
+): Promise<string> {
+  const token = getAccessToken();
+  const headers = new Headers();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const resp = await fetch(evidencePageUrl(documentId, page, dealId, adjustmentId), { headers });
+  if (!resp.ok) {
+    if (resp.status === 401) {
+      clearAccessToken();
+      window.location.reload();
+    }
+    throw new BffError(`evidence page ${resp.status}`, resp.status);
+  }
+  return URL.createObjectURL(await resp.blob());
 }
 
 export interface QaCitation {

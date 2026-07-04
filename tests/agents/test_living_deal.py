@@ -49,9 +49,10 @@ def test_progress_shows_stages_and_preliminary_flags(runner, registry) -> None:
     stages = {e["stage"] for e in prog["stages"]}
     assert {"ingested", "extracted", "linked", "outputs", "completed"} <= stages
     assert prog["complete"] is True
-    # Preliminary flags surfaced from the first specialist, watermarked.
+    # Flags are surfaced from the first specialist. On a COMPLETE run they are
+    # the final flags, so they must NOT wear a scary "PRELIMINARY" badge.
     assert prog["preliminary_flags"]
-    assert all(f["status"] == "PRELIMINARY" for f in prog["preliminary_flags"])
+    assert all(f["status"] == "FINAL" for f in prog["preliminary_flags"])
 
 
 def test_progress_sse_stream(runner, registry) -> None:

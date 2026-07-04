@@ -42,6 +42,22 @@ def test_filter_slice_keeps_only_affected_line_items() -> None:
     assert kinds == {"pl"}  # bs line items dropped
 
 
+def test_filter_keeps_canonically_routed_item_without_statement_kind() -> None:
+    # A line item with NO statement_kind but canonical_ifrs='Revenue' still
+    # routes to 'revenue' in the router, so the pruner must keep it (regression:
+    # the old shadow map only checked statement_kind and dropped it).
+    g = {
+        "nodes": [
+            {"ulid": "L1", "label": "LineItem", "canonical_ifrs": "Revenue"},  # no statement_kind
+            {"ulid": "L2", "label": "LineItem", "canonical_ifrs": "Goodwill", "statement_kind": ""},
+        ],
+        "edges": [],
+    }
+    kept = {n["ulid"] for n in filter_slice_to_specialists(g, {"revenue"})["nodes"]}
+    assert "L1" in kept  # canonically routed to revenue -> kept
+    assert "L2" not in kept  # Goodwill routes to balance_sheet -> dropped
+
+
 # ---- integration: fewer agents dispatched --------------------------------
 
 
