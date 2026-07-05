@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 
+from fany_config import AdjustmentLine
 from fany_models.excel_export import export_combined, export_dcf, export_lbo
 from openpyxl import load_workbook
 
@@ -12,6 +13,13 @@ def _run(dcf_model, lbo_model, adjusted_financials):
     return dcf_model.run(adjusted_financials, run_id="r1"), lbo_model.run(
         adjusted_financials, run_id="r2"
     )
+
+
+def _resolve(wb, cell_value):
+    """Resolve a live-model input: a number, or an ``=Assumptions!C<n>`` ref."""
+    if isinstance(cell_value, str) and cell_value.startswith("=Assumptions!"):
+        return wb["Assumptions"][cell_value.split("!", 1)[1]].value
+    return cell_value
 
 
 def test_dcf_export_has_four_sheets(dcf_model, lbo_model, adjusted_financials) -> None:
@@ -80,8 +88,64 @@ def test_living_excel_recomputes_from_entry_multiple(
     base = next(
         (s for s in lbo.scenarios if "base" in s.scenario.value.lower()), lbo.scenarios[0]
     )
-    entry_ev = ws["B3"].value * ws["B4"].value  # =B3*B4
-    exit_ev = ws["B6"].value * ws["B7"].value  # =B6*B7
+    entry_mult = _resolve(wb, ws["B4"].value)
+    exit_mult = _resolve(wb, ws["B7"].value)
+    entry_ev = ws["B3"].value * entry_mult  # =B3*B4
+    exit_ev = ws["B6"].value * exit_mult  # =B6*B7
     assert abs(entry_ev - base.entry_ev) < 1e-3
     assert abs((exit_ev - ws["B8"].value) - base.exit_equity) < 1e-3
-    assert ws["B4"].value > 0  # a real, editable entry multiple
+    assert entry_mult > 0  # a real, editable entry multiple
+
+
+def test_live_lbo_inputs_reference_the_assumptions_sheet(
+    dcf_model, lbo_model, adjusted_financials
+) -> None:
+    """AGENTS_26: editing a logged assumption drives the model (no dead literals).
+
+    The entry/exit multiple and hold cells point at the Assumptions sheet, so
+    changing an assumption there recomputes IRR/MOIC — the "assumptions sheet
+    drives the model" property the plan asked for.
+    """
+    _, lbo = _run(dcf_model, lbo_model, adjusted_financials)
+    wb = load_workbook(io.BytesIO(export_lbo(lbo)))
+    ws = wb["Live LBO"]
+    for cell in ("B4", "B7", "B9"):  # entry multiple, exit multiple, hold
+        assert str(ws[cell].value).startswith("=Assumptions!"), f"{cell} not linked"
+        assert isinstance(_resolve(wb, ws[cell].value), int | float)
+
+
+def test_adjustment_log_sheet_carries_source_refs(
+    dcf_model, lbo_model, adjusted_financials
+) -> None:
+    """AGENTS_26: a chaseable adjustment-log sheet with a source-ref column."""
+    _, lbo = _run(dcf_model, lbo_model, adjusted_financials)
+    adjustments = [
+        AdjustmentLine(
+            deal_id="d1",
+            line_item_ulid="li-ebitda",
+            delta_amount=3_200_000.0,
+            rationale="Related-party rent add-back",
+            confidence=0.9,
+            ifrs_ref="IAS 24",
+            rule_id="rp-rent",
+            rule_version="2",
+            source_refs=["doc:D12#p47", "doc:D12#p48"],
+        )
+    ]
+    wb = load_workbook(io.BytesIO(export_lbo(lbo, adjustments)))
+    assert "Adjustments" in wb.sheetnames
+    text = "\n".join(
+        str(c.value) for row in wb["Adjustments"].iter_rows() for c in row if c.value is not None
+    )
+    assert "Source refs" in text
+    assert "doc:D12#p47" in text
+    assert "Related-party rent add-back" in text
+    assert "IAS 24" in text
+
+
+def test_export_without_adjustments_has_no_adjustment_sheet(
+    dcf_model, lbo_model, adjusted_financials
+) -> None:
+    _, lbo = _run(dcf_model, lbo_model, adjusted_financials)
+    wb = load_workbook(io.BytesIO(export_lbo(lbo)))
+    assert "Adjustments" not in wb.sheetnames

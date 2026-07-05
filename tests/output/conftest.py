@@ -14,6 +14,7 @@ import pytest
 from fany_config import AdjustedFinancials, AdjustmentLine, FlagLine, ReportedFinancials
 from fany_output.contracts import (
     OutputContext,
+    SourceRef,
 )
 from fany_output.pack_service import (
     NullPackStore,
@@ -235,6 +236,21 @@ class StubAuditLoader:
         }
 
 
+class StubEvidenceLoader:
+    def __init__(self, adjusted_financials: AdjustedFinancials) -> None:
+        adjustment = adjusted_financials.adjustments[0]
+        first_flag = adjusted_financials.flags[0]
+        second_flag = adjusted_financials.flags[1]
+        self._refs = {
+            adjustment.ulid: [SourceRef(document_id=adjustment.source_refs[0], page=47)],
+            first_flag.ulid: [SourceRef(document_id=first_flag.source_refs[0], page=12)],
+            second_flag.ulid: [SourceRef(document_id=second_flag.source_refs[0], page=31)],
+        }
+
+    def load(self, entity_id: str) -> list[SourceRef]:
+        return list(self._refs.get(entity_id, []))
+
+
 @pytest.fixture
 def af_loader(adjusted_financials: AdjustedFinancials) -> StubAFLoader:
     return StubAFLoader(adjusted_financials)
@@ -258,6 +274,7 @@ def audit_loader() -> StubAuditLoader:
 @pytest.fixture
 def pack_service(
     af_loader: StubAFLoader,
+    adjusted_financials: AdjustedFinancials,
     models_loader: StubModelLoader,
     coverage_loader: StubCoverageLoader,
     audit_loader: StubAuditLoader,
@@ -267,6 +284,7 @@ def pack_service(
         models_loader=models_loader,
         coverage_loader=coverage_loader,
         audit_loader=audit_loader,
+        evidence_loader=StubEvidenceLoader(adjusted_financials),
     )
 
 

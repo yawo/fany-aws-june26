@@ -2,12 +2,27 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from fany_agents import create_app
+from fany_agents.protocol import AgentResult
 from fastapi.testclient import TestClient
 
 from tests.agents.conftest import StubSpecialist, pl_graph
 
 DEAL = "01J0DEAL000000000000000001"
+
+
+class _TierCapturingSpecialist:
+    """Records the ``llm_category`` its context carried (AGENTS_24)."""
+
+    def __init__(self, name: str, sink: dict[str, Any]) -> None:
+        self.name = name
+        self._sink = sink
+
+    def run(self, *, deal_id, graph_slice, rule_adjustments, rule_flags, context=None):
+        self._sink["llm_category"] = (context or {}).get("llm_category")
+        return AgentResult(agent_name=self.name, confidence=0.9, rationale="ok")
 
 
 def _client(runner, registry):
@@ -104,6 +119,28 @@ def test_upgrade_also_records_benchmarks(runner, registry) -> None:
     )
     # The upgrade's full run also fed the corpus (not just the initial screen).
     assert len(captured) == before + 1
+
+
+def test_screening_run_dispatches_specialists_in_fast_extract_tier(runner, registry) -> None:
+    """AGENTS_24: the policy's fast_extract tier reaches the specialist context."""
+    sink: dict[str, Any] = {}
+    registry.register(_TierCapturingSpecialist("expense", sink))
+    client = TestClient(create_app(runner=runner))
+    r = client.post(
+        f"/agents/run?deal_id={DEAL}",
+        json={"graph_slice": pl_graph(), "mode": "screening"},
+    )
+    assert r.status_code == 201
+    assert sink["llm_category"] == "fast_extract"
+
+
+def test_full_run_dispatches_specialists_in_judgment_tier(runner, registry) -> None:
+    sink: dict[str, Any] = {}
+    registry.register(_TierCapturingSpecialist("expense", sink))
+    client = TestClient(create_app(runner=runner))
+    r = client.post(f"/agents/run?deal_id={DEAL}", json={"graph_slice": pl_graph()})
+    assert r.status_code == 201
+    assert sink["llm_category"] == "judgment"
 
 
 def test_screening_caps_document_set(runner, registry) -> None:

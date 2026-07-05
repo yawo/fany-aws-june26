@@ -231,6 +231,7 @@ def create_app(
             rule_flags=body.rule_flags,
             organization_id=body.organization_id,
             deal_credit_fraction=credit_fraction,
+            llm_category=policy.llm_category,
         )
 
     def _record_benchmarks(state: Any, body: RunRequest) -> None:

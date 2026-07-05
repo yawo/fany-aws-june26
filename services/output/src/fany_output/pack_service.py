@@ -44,6 +44,7 @@ from fany_output.contracts import (
     RedFlagRow,
     SensitivityKnob,
     SensitivitySimulatorSpec,
+    SourceRef,
     ValuationRange,
     materiality_rank,
     qoe_rating,
@@ -125,6 +126,11 @@ class CoverageLoader(Protocol):
 @runtime_checkable
 class AuditExportLoader(Protocol):
     def load(self, deal_id: str) -> dict[str, Any]: ...
+
+
+@runtime_checkable
+class EvidenceLoader(Protocol):
+    def load(self, entity_id: str) -> list[SourceRef]: ...
 
 
 class HttpAdjustedFinancialsLoader:
@@ -218,6 +224,38 @@ class HttpAuditExportLoader:
         return body
 
 
+class HttpEvidenceLoader:
+    """Fetch page-aware source refs from AGENTS_20 ``GET /evidence/{id}``."""
+
+    def __init__(self, base_url: str | None = None, *, timeout: float = 10.0) -> None:
+        self._base_url = base_url or os.environ.get("AUDIT_BASE_URL", "http://audit:8087")
+        self._timeout = timeout
+
+    def load(self, entity_id: str) -> list[SourceRef]:
+        from urllib.parse import quote
+
+        data = _http_get_json(f"{self._base_url}/evidence/{quote(entity_id)}", timeout=self._timeout)
+        refs = data.get("source_refs")
+        if not isinstance(refs, list):
+            return []
+        parsed: list[SourceRef] = []
+        for ref in refs:
+            if not isinstance(ref, dict):
+                continue
+            document_id = ref.get("document_id")
+            if not isinstance(document_id, str) or not document_id:
+                continue
+            page = ref.get("page")
+            parsed.append(
+                SourceRef(
+                    document_id=document_id,
+                    page=page if isinstance(page, int) else None,
+                    quote=ref.get("quote") if isinstance(ref.get("quote"), str) else None,
+                )
+            )
+        return parsed
+
+
 class HttpBenchmarkLoader:
     """Fetch an adjustment's benchmark position from the rules service (AGENTS_25).
 
@@ -293,6 +331,7 @@ class OutputPackService:
         audit_loader: AuditExportLoader,
         materiality_threshold: float = DEFAULT_MATERIALITY_THRESHOLD,
         benchmark_loader: Any | None = None,
+        evidence_loader: EvidenceLoader | None = None,
     ) -> None:
         self._af = af_loader
         self._models = models_loader
@@ -302,6 +341,7 @@ class OutputPackService:
         # AGENTS_25: callable(adjustment_type) -> {percentile, n, insufficient} |
         # None. When set, each adjustment row gets a benchmark chip vs the corpus.
         self._benchmark_loader = benchmark_loader
+        self._evidence = evidence_loader
 
     def build_context(
         self,
@@ -450,11 +490,32 @@ class OutputPackService:
                     confidence_band=_confidence_band(adj.confidence),
                     agent_name=adj.agent_name,
                     citation=Citation(entity_ulid=adj.ulid, label="adjustment"),
-                    source_refs=list(adj.source_refs),
+                    source_refs=self._source_refs_for(adj.ulid, adj.source_refs),
                     benchmark=self._load_benchmark(adj, af, benchmark_loader=benchmark_loader),
                 )
             )
         return rows
+
+    def _source_refs_for(self, entity_id: str, fallback: list[str]) -> list[SourceRef | str]:
+        """Prefer page-aware evidence refs, falling back to producer source refs."""
+        if self._evidence is not None:
+            try:
+                refs = self._evidence.load(entity_id)
+            except Exception as exc:
+                log.warning("failed to load evidence refs for %s: %s", entity_id, exc)
+            else:
+                if refs:
+                    page_refs: list[SourceRef | str] = list(refs)
+                    return page_refs
+            source_refs: list[SourceRef | str] = []
+            for ref in fallback:
+                try:
+                    source_refs.extend(self._evidence.load(ref))
+                except Exception as exc:
+                    log.warning("failed to load evidence refs for source %s: %s", ref, exc)
+            if source_refs:
+                return source_refs
+        return list(fallback)
 
     def _load_benchmark(
         self, adj: AdjustmentLine, af: AdjustedFinancials, *, benchmark_loader: Any | None = None
@@ -496,6 +557,7 @@ class OutputPackService:
                 rule_id=fl.rule_id,
                 agent_name=fl.agent_name,
                 citation=Citation(entity_ulid=fl.ulid, label="flag"),
+                source_refs=self._source_refs_for(fl.ulid, fl.source_refs),
             )
             for fl in af.flags
         ]
@@ -831,10 +893,12 @@ __all__ = [
     "AuditExportLoader",
     "CoverageLoader",
     "DEFAULT_MATERIALITY_THRESHOLD",
+    "EvidenceLoader",
     "HttpAdjustedFinancialsLoader",
     "HttpAuditExportLoader",
     "HttpBenchmarkLoader",
     "HttpCoverageLoader",
+    "HttpEvidenceLoader",
     "HttpModelResultsLoader",
     "ModelResultsLoader",
     "NullPackStore",

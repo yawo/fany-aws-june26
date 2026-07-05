@@ -15,6 +15,7 @@ from __future__ import annotations
 import io
 from typing import Any
 
+from fany_config import AdjustmentLine
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
@@ -37,8 +38,12 @@ def _style_header(ws: Any, ncols: int) -> None:
         ws.column_dimensions[get_column_letter(col)].width = 22
 
 
-def export_dcf(result: DCFResult) -> bytes:
-    """Render a DCF result to a 4-sheet workbook (Assumptions/DCF/LBO/Scenarios)."""
+def export_dcf(result: DCFResult, adjustments: list[AdjustmentLine] | None = None) -> bytes:
+    """Render a DCF result to a 4-sheet workbook (Assumptions/DCF/LBO/Scenarios).
+
+    When ``adjustments`` is supplied, an "Adjustments" sheet lists each EBITDA
+    add-back with its source refs so the printed model is chaseable.
+    """
     wb = Workbook()
     _assumptions_sheet(wb, result.assumptions, snapshot=result.snapshot_version, model="DCF")
     _dcf_sheet(wb, result)
@@ -47,18 +52,20 @@ def export_dcf(result: DCFResult) -> bytes:
     ws = wb.create_sheet("LBO")
     ws.append(["(DCF run — see DCF sheet)"])
     _style_header(ws, 1)
+    _adjustment_log_sheet(wb, adjustments)
     return _to_bytes(wb)
 
 
-def export_lbo(result: LBOResult) -> bytes:
+def export_lbo(result: LBOResult, adjustments: list[AdjustmentLine] | None = None) -> bytes:
     wb = Workbook()
-    _assumptions_sheet(wb, result.assumptions, snapshot=None, model="LBO")
+    assumptions_index = _assumptions_sheet(wb, result.assumptions, snapshot=None, model="LBO")
     _lbo_sheet(wb, result)
-    _live_lbo_sheet(wb, result)
+    _live_lbo_sheet(wb, result, assumptions_index)
     _scenarios_sheet_lbo(wb, result.scenarios)
     ws = wb.create_sheet("DCF")
     ws.append(["(LBO run — see LBO sheet)"])
     _style_header(ws, 1)
+    _adjustment_log_sheet(wb, adjustments)
     return _to_bytes(wb)
 
 
@@ -75,13 +82,18 @@ def _assumption_value(result: LBOResult, key_leaf: str, default: float) -> float
     return default
 
 
-def _live_lbo_sheet(wb: Workbook, result: LBOResult) -> None:
+def _live_lbo_sheet(
+    wb: Workbook, result: LBOResult, assumptions_index: dict[str, int]
+) -> None:
     """AGENTS_26 living Excel: a bullet-LBO model in *formulas*.
 
     Change the entry multiple (B4) and Excel/LibreOffice recomputes entry EV →
     entry equity → MOIC → IRR with no macros. For a single entry/exit LBO,
     ``IRR = MOIC^(1/hold) - 1`` is exact, so the workbook is a real tool, not a
-    dead snapshot.
+    dead snapshot. The multiple/hold inputs *reference the Assumptions sheet*
+    (``=Assumptions!C<row>``) when logged, so editing an assumption there flows
+    straight through to MOIC/IRR — the "assumptions sheet drives the model"
+    property the plan asked for.
     """
     base = next((s for s in result.scenarios if "base" in s.scenario.value.lower()), None)
     if base is None and result.scenarios:
@@ -97,15 +109,21 @@ def _live_lbo_sheet(wb: Workbook, result: LBOResult) -> None:
     entry_ebitda = base.entry_ev / entry_multiple if entry_multiple else base.entry_ev
     exit_ebitda = base.exit_ev / base.exit_multiple if base.exit_multiple else base.exit_ev
 
+    # Prefer a live link to the Assumptions sheet; fall back to the literal so a
+    # run that didn't log the assumption still produces a usable model.
+    entry_multiple_cell = _assumption_ref(assumptions_index, "entry_multiple") or entry_multiple
+    exit_multiple_cell = _assumption_ref(assumptions_index, "exit_multiple") or base.exit_multiple
+    hold_cell = _assumption_ref(assumptions_index, "hold_period") or hold
+
     ws.append(["Live LBO model — edit the inputs; outputs recompute (no macros)"])
     ws.append(["Input", "Value"])
     ws.append(["Entry EBITDA", entry_ebitda])            # B3
-    ws.append(["Entry multiple (x)", entry_multiple])    # B4  <- the driving input
+    ws.append(["Entry multiple (x)", entry_multiple_cell])    # B4  <- the driving input
     ws.append(["Net debt at entry", base.entry_ev - base.entry_equity])  # B5
     ws.append(["Exit EBITDA", exit_ebitda])              # B6
-    ws.append(["Exit multiple (x)", base.exit_multiple]) # B7
+    ws.append(["Exit multiple (x)", exit_multiple_cell]) # B7
     ws.append(["Net debt at exit", base.exit_ev - base.exit_equity])     # B8
-    ws.append(["Hold (years)", hold])                    # B9
+    ws.append(["Hold (years)", hold_cell])               # B9
     ws.append([])
     ws.append(["Output", "Formula"])
     ws.append(["Entry EV", "=B3*B4"])                    # B12
@@ -117,19 +135,84 @@ def _live_lbo_sheet(wb: Workbook, result: LBOResult) -> None:
     _style_header(ws, 2)
 
 
-def export_combined(dcf: DCFResult, lbo: LBOResult) -> bytes:
+def _assumption_ref(assumptions_index: dict[str, int], key_leaf: str) -> str | None:
+    """Cross-sheet reference to a logged assumption's value cell, or None.
+
+    The Assumptions sheet writes the value in column C, so a logged
+    ``entry_multiple`` at row 7 becomes ``=Assumptions!C7``.
+    """
+    row = assumptions_index.get(key_leaf)
+    return f"=Assumptions!C{row}" if row else None
+
+
+def _adjustment_log_sheet(wb: Workbook, adjustments: list[AdjustmentLine] | None) -> None:
+    """EBITDA adjustment log with a source-ref column (AGENTS_26).
+
+    A partner reading the printed model can chase every add-back to its
+    evidence via ``Source refs``. Skipped entirely when no adjustments are
+    threaded in (a DCF/LBO run without the adjusted-financials context).
+    """
+    if not adjustments:
+        return
+    ws = wb.create_sheet("Adjustments")
+    headers = ["Line item", "Δ Amount", "Rationale", "IFRS ref", "Rule", "Source refs"]
+    ws.append(headers)
+    for adj in adjustments:
+        rule = adj.rule_id or ""
+        if adj.rule_version:
+            rule = f"{rule} v{adj.rule_version}" if rule else f"v{adj.rule_version}"
+        ws.append(
+            [
+                adj.line_item_ulid,
+                adj.delta_amount,
+                adj.rationale,
+                adj.ifrs_ref or "",
+                rule,
+                "; ".join(adj.source_refs),
+            ]
+        )
+    _style_header(ws, len(headers))
+
+
+def export_combined(
+    dcf: DCFResult, lbo: LBOResult, adjustments: list[AdjustmentLine] | None = None
+) -> bytes:
     wb = Workbook()
-    _assumptions_sheet(wb, dcf.assumptions, snapshot=dcf.snapshot_version, model="DCF+LBO")
+    # The DCF+LBO assumptions live on one sheet; its index drives the live LBO.
+    lbo_index = _assumptions_sheet(
+        wb, dcf.assumptions, snapshot=dcf.snapshot_version, model="DCF+LBO"
+    )
     _dcf_sheet(wb, dcf)
     _lbo_sheet(wb, lbo)
-    _live_lbo_sheet(wb, lbo)
+    _live_lbo_sheet(wb, lbo, lbo_index)
     _scenarios_sheet(wb, dcf.scenarios)
+    _adjustment_log_sheet(wb, adjustments)
     return _to_bytes(wb)
+
+
+def _assumptions_index(log: AssumptionsLog, *, header_offset: int) -> dict[str, int]:
+    """Map each assumption key-leaf to its 1-based row in the Assumptions sheet.
+
+    Layout: row 1 = Model, (optional) Damodaran snapshot, blank, header, data.
+    Prefers the BASE-scenario row per leaf so a live reference points at the
+    canonical value, not a scenario override.
+    """
+    # row 1 Model + optional snapshot + blank + header => data starts here.
+    first_data_row = 2 + header_offset + 1 + 1
+    index: dict[str, int] = {}
+    is_base: dict[str, bool] = {}
+    for i, a in enumerate(log.assumptions):
+        leaf = a.key.rsplit(".", 1)[-1]
+        base = a.scenario.value.lower() == "base"
+        if leaf not in index or (base and not is_base.get(leaf, False)):
+            index[leaf] = first_data_row + i
+            is_base[leaf] = base
+    return index
 
 
 def _assumptions_sheet(
     wb: Workbook, log: AssumptionsLog, *, snapshot: str | None, model: str
-) -> None:
+) -> dict[str, int]:
     ws = wb.active
     ws.title = "Assumptions"
     ws.append(["Model", model])
@@ -165,6 +248,7 @@ def _assumptions_sheet(
             ]
         )
     _style_header(ws, len(headers))
+    return _assumptions_index(log, header_offset=1 if snapshot else 0)
 
 
 def _dcf_sheet(wb: Workbook, result: DCFResult) -> None:

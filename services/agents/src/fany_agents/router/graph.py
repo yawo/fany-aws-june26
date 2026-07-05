@@ -180,6 +180,10 @@ class RouterGraph:
             "plan": plan,
             "deal_id": state.get("deal_id", ""),
             "run_id": state.get("run_id", ""),
+            # AGENTS_24: the LLM tier the specialists should run in
+            # ("fast_extract" for screening, "judgment" for a full deal). A
+            # specialist reads this to pick its model; the router just carries it.
+            "llm_category": state.get("metadata", {}).get("llm_category", "judgment"),
         }
         for specialist_name in plan:
             if specialist_name in already:
@@ -524,6 +528,7 @@ class RouterGraph:
         graph_slice: dict[str, Any],
         rule_adjustments: list[dict[str, Any]] | None = None,
         rule_flags: list[dict[str, Any]] | None = None,
+        llm_category: str = "judgment",
     ) -> RouterState:
         """Invoke the router graph for one run; return the final state."""
         initial: RouterState = {
@@ -541,7 +546,10 @@ class RouterGraph:
             "adjusted_financials": {},
             "status": "planning",
             "errors": [],
-            "metadata": {"specialist_timeout_seconds": SPECIALIST_TIMEOUT_SECONDS},
+            "metadata": {
+                "specialist_timeout_seconds": SPECIALIST_TIMEOUT_SECONDS,
+                "llm_category": llm_category,
+            },
         }
         config = {"configurable": {"thread_id": f"router:{deal_id}:{run_id}"}}
         result: RouterState = self._app.invoke(initial, config=config)

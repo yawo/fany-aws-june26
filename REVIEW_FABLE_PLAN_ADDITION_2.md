@@ -364,11 +364,16 @@ PRELIMINARY→FINAL badge honesty. Tests are behavioural, not mock-echoes
    actually ran, not a hardcoded `"judgment"`.
    — `_default_qa_audit_sink` POSTs a real `AuditEvent` (`deal.qa`) to
    `AUDIT_BASE_URL`; model is `extractive-quotes`/`custom`, honest.
-4. 🟡 Human footnotes: `[D12 p.47]` (short doc code + page) in pack, meeting
+4. ✅ Human footnotes: `[D12 p.47]` (short doc code + page) in pack, meeting
    pack, and screening PDFs, replacing raw ULIDs.
    — **Done:** short `[D#]` codes + a "Source documents" legend (chaseable) in
-   all three PDFs. **Still open:** the `p.47` page number — page data is not
-   threaded to the render layer.
+   all three PDFs.
+   — **Done (page locators):** `SourceRef(document_id, page)` is threaded from
+   AGENTS_20 evidence (`GET /evidence/{id}` with source-ref fallback) into the
+   output context; analysis pack, meeting pack, and screening PDFs now render
+   inline markers like `[D1 p.47]` and include the same page locator in the source
+   legend. Tests cover both synthetic output fixtures and the Wirecard
+   addition-2 gate.
 5. ✅ The combined M12.9 E2E: two orgs, two teams, one restart.
    — `tests/e2e/test_m129_combined.py`: unauth bounce + two-org isolation +
    per-org credit decrement surviving a consumer restart + deterministic Excel
@@ -428,18 +433,46 @@ PRELIMINARY→FINAL badge honesty. Tests are behavioural, not mock-echoes
     deal's sector (the env-var default is now only a fallback) — the chip is no
     longer wrong for every deal that isn't the configured sector.
     `GET /deals/{id}/benchmark-context` (whole-deal view) implemented. Tests
-    cover the per-request override. **Still open:** BFF/portal forwarding of the
-    dims from the deal record, public-corpus seed job, admin dashboard.
-12. ⬜ Harness actually honouring `ScreeningPolicy.llm_category` /
+    cover the per-request override.
+    — **Done (seed job):** `fany_rules.seed_corpus` (`python -m
+    fany_rules.seed_corpus`, DSN-aware via `get_benchmark_store`) records ~18
+    public `source=public` observations across three buckets so a fresh deploy's
+    common buckets clear `MIN_CORPUS` on day one instead of reading "insufficient
+    corpus". Structural anonymisation preserved (keys carry only
+    adjustment_type/sector/size_band; company names are comments). 2 tests.
+    **Still open:** BFF/portal forwarding of the dims from the deal record, admin
+    dashboard.
+12. 🟡 Harness actually honouring `ScreeningPolicy.llm_category` /
     `run_financial_models`; upgrade path asserting no re-extraction.
-13. 🟡 Assumptions-referencing formulas in the main DCF/LBO sheets; adjustment
+    — **Done (llm_category):** `_run_and_record` threads `policy.llm_category`
+    through `AgentsRunner.start_run` → `_run_router` → `RouterGraph.run` into the
+    router state metadata, and `_dispatch` puts it on each specialist's `context`
+    (`context["llm_category"]` = `fast_extract` for screening, `judgment` for
+    full). A specialist now reads its tier from context instead of the property
+    being dead. 2 tests: a tier-capturing specialist asserts screening→
+    `fast_extract` and full→`judgment`. **Still open:** `run_financial_models`
+    enforcement (the harness doesn't run DCF/LBO — models are a separate service
+    triggered ad-hoc via the portal BFF; gating needs `mode` on the deal record +
+    a models-service check, no seam yet), specialists actually switching model on
+    the tier, and the upgrade path asserting no re-extraction.
+13. ✅ Assumptions-referencing formulas in the main DCF/LBO sheets; adjustment
     log sheet with source refs; watermark footer disclosure line.
-    — **Done:** the watermark footer disclosure line (`watermark_pdf(...,
+    — **Done (watermark):** the watermark footer disclosure line (`watermark_pdf(...,
     footer=)` draws "Confidential — shared with … via Fany. Not for
     redistribution." along the bottom margin) + the diagonal stamp now carries
-    the ACCESS timestamp (to the minute), not just the share date. Test asserts
-    the disclosure renders. **Still open:** Assumptions-referencing formulas in
-    the main DCF/LBO sheets + adjustment-log sheet with source refs.
+    the ACCESS timestamp (to the minute), not just the share date.
+    — **Done (living Excel):** the Live-LBO input cells (entry multiple B4, exit
+    multiple B7, hold B9) now render as `=Assumptions!C<row>` cross-sheet
+    references (`_assumptions_sheet` returns a leaf→row index, prefers the BASE
+    scenario), so editing an assumption on the Assumptions sheet recomputes
+    MOIC/IRR — the "assumptions sheet drives the model" property; falls back to a
+    literal when the leaf isn't logged.
+    — **Done (adjustment log):** `_adjustment_log_sheet` adds an "Adjustments"
+    sheet (line item / Δ amount / rationale / IFRS ref / rule / **source refs**)
+    when the export is passed `AdjustmentLine`s; the models API threads them
+    best-effort from the deal's adjusted financials so a failed load never breaks
+    the download. Tests: reference-link assertion (resolves each ref to a number),
+    adjustment-sheet source-ref assertion, and the no-adjustments no-sheet case.
 14. ⬜ MinIO PNG cache + a timing assertion for the <1s evidence gate; automatic
     changed-document detection from `document_set_hash`.
 

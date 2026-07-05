@@ -76,12 +76,21 @@ def test_gate_agents20_flag_resolves_to_source_page_and_renders(
 def test_gate_agents20_pack_carries_source_footnotes(wirecard_run) -> None:
     ctx = wirecard_run["output_context"]
     text = _flatten_pdf_text(wirecard_run["rendered"].analysis_pack_pdf)
-    ref = next((r for row in ctx.adjustments for r in row.source_refs), None)
-    if ref is not None:
-        # Chaseable short code inline; the raw ULID lives only in the legend.
-        assert "[D1]" in text
-        assert f"[{ref}]" not in text
-        assert ref in text  # resolvable audit entity in the source-document legend
+    ref = next(
+        (
+            r
+            for row in ctx.adjustments
+            for r in row.source_refs
+            if getattr(r, "page", None) is not None
+        ),
+        None,
+    )
+    assert ref is not None, "analysis pack context has no page-aware source ref"
+    # Chaseable short code + page inline; the raw ULID lives only in the legend.
+    assert "[D1 p." in text
+    assert f"p.{ref.page}" in text
+    assert f"[{ref.document_id}]" not in text
+    assert ref.document_id in text  # resolvable audit entity in the source-document legend
 
 
 # ---- AGENTS_22: management meeting pack -----------------------------------
@@ -94,7 +103,7 @@ def test_gate_agents22_meeting_pack_has_sourced_questions(wirecard_run) -> None:
     text = _flatten_pdf_text(pdf)
     assert "Management Meeting Pack" in text
     assert "Question to ask management" in text
-    assert "[" in text  # each question carries a source footnote
+    assert "[D1 p." in text  # each question carries a page-aware source footnote
 
 
 # ---- AGENTS_23: delta memo -------------------------------------------------
@@ -127,6 +136,7 @@ def test_gate_agents24_screening_disclaimer(wirecard_run) -> None:
     text = _flatten_pdf_text(screening_pdf(wirecard_run["output_context"]))
     assert "SCREENING — NOT FULL FDD" in text
     assert "what was NOT analysed" in text
+    assert "[D1 p." in text
 
 
 # ---- AGENTS_25: benchmark accrual + chip ----------------------------------

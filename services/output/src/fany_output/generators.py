@@ -19,6 +19,7 @@ run data — numbers stay canonical, only labels translate.
 from __future__ import annotations
 
 import io
+import re
 from typing import Any
 
 from fany_config import AnalysisDiff
@@ -34,7 +35,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from fany_output.contracts import OutputContext, RedFlagRow, materiality_rank
+from fany_output.contracts import OutputContext, RedFlagRow, SourceRef, materiality_rank
 
 # Reuse the pack renderer's brand-aware helpers so the meeting/screening/delta
 # packs honour the same white-label brand (AGENTS_19) and €-formatting as the
@@ -97,26 +98,67 @@ def _labels(language: str) -> dict[str, str]:
     return LABELS.get(language, LABELS["en"])
 
 
-def _footnote(flag: RedFlagRow, codes: dict[str, str]) -> str:
-    """AGENTS_20 source ref as a short, chaseable code ``[D#]``.
+_RAW_PAGE_RE = re.compile(r"(?:#|:)p(?:age)?\.?(\d+)", re.IGNORECASE)
+
+
+def _source_ref_id(source_ref: SourceRef | str) -> str:
+    if isinstance(source_ref, SourceRef):
+        return source_ref.document_id
+    raw = str(source_ref)
+    marker = _RAW_PAGE_RE.search(raw)
+    if marker is not None:
+        return raw[: marker.start()].rstrip("#:")
+    return raw
+
+
+def _source_ref_page(source_ref: SourceRef | str) -> int | None:
+    if isinstance(source_ref, SourceRef):
+        return source_ref.page
+    marker = _RAW_PAGE_RE.search(str(source_ref))
+    if marker is None:
+        return None
+    try:
+        return int(marker.group(1))
+    except ValueError:
+        return None
+
+
+def _footnote(flag: RedFlagRow, codes: dict[str, str], pages: dict[str, set[int]]) -> str:
+    """AGENTS_20 source ref as a short, chaseable code ``[D# p.N]``.
 
     ``codes`` is a per-pack registry mapping each audit entity to a stable
     short code (D1, D2, ...); the pack's legend maps the code back to the
-    entity so a printed ``[D3]`` is chaseable, not a raw 26-char ULID.
+    entity so a printed marker is chaseable, not a raw 26-char ULID.
     """
-    ref = (flag.citation.entity_ulid if flag.citation else None) or flag.rule_id or flag.ulid
+    source_ref: SourceRef | str = (
+        flag.source_refs[0]
+        if flag.source_refs
+        else (flag.citation.entity_ulid if flag.citation else None) or flag.rule_id or flag.ulid
+    )
+    ref = _source_ref_id(source_ref)
+    page = _source_ref_page(source_ref)
     code = codes.get(ref)
     if code is None:
         code = f"D{len(codes) + 1}"
         codes[ref] = code
+    if page is not None:
+        pages.setdefault(ref, set()).add(page)
+        return f"[{code} p.{page}]"
     return f"[{code}]"
 
 
-def _doc_legend(codes: dict[str, str], lab: dict[str, str], s: dict[str, Any]) -> list[Any]:
+def _doc_legend(
+    codes: dict[str, str], pages: dict[str, set[int]], lab: dict[str, str], s: dict[str, Any]
+) -> list[Any]:
     """Footer legend mapping each ``[D#]`` back to its audit entity."""
     if not codes:
         return []
-    lines = "<br/>".join(f"[{code}] audit entity {ref}" for ref, code in codes.items())
+    lines = "<br/>".join(
+        f"[{code}] audit entity {ref}"
+        + (f" p.{', '.join(str(p) for p in sorted(pages.get(ref, set())))}"
+           if pages.get(ref) else "")
+        for ref, code in codes.items()
+    )
     return [
         Spacer(1, 10),
         Paragraph(f"{lab['sources']} (GET /audit/trace/{{entity_ulid}}):<br/>{lines}", s["small"]),
@@ -165,6 +207,7 @@ def meeting_pack_pdf(
         [f for f in ctx.red_flags if (f.impact_estimate or 0) >= materiality_threshold]
     )
     codes: dict[str, str] = {}
+    pages: dict[str, set[int]] = {}
     story: list[Any] = [
         Paragraph(f"{lab['meeting_title']} — {ctx.deal_id}", s["title"]),
         Paragraph(ctx.generated_at, s["small"]),
@@ -176,7 +219,10 @@ def meeting_pack_pdf(
              Paragraph(_question_for(f, lab), s["body"])],
             [Paragraph(lab["why"], s["small"]), Paragraph(f.rationale, s["body"])],
             [Paragraph(lab["impact"], s["small"]),
-             Paragraph(f"{_eur(f.impact_estimate)} · {lab['source']} {_footnote(f, codes)}", s["body"])],
+             Paragraph(
+                 f"{_eur(f.impact_estimate)} · {lab['source']} {_footnote(f, codes, pages)}",
+                 s["body"],
+             )],
             [Paragraph(lab["response"], s["small"]), Paragraph("&nbsp;" * 2, s["body"])],
         ]
         t = Table(rows, colWidths=[38 * mm, None])
@@ -190,7 +236,7 @@ def meeting_pack_pdf(
         ]))
         story.append(t)
         story.append(Spacer(1, 8))
-    story.extend(_doc_legend(codes, lab, s))
+    story.extend(_doc_legend(codes, pages, lab, s))
     return _build(story, title=f"{lab['meeting_title']} — {ctx.deal_id}")
 
 
@@ -250,15 +296,16 @@ def screening_pdf(
         Paragraph(lab["top_flags"], s["h2"]),
     ]
     codes: dict[str, str] = {}
+    pages: dict[str, set[int]] = {}
     for i, f in enumerate(_materiality_sort(ctx.red_flags)[:5], start=1):
         story.append(Paragraph(
             f"{i}. [{f.materiality}] {f.category} — {_eur(f.impact_estimate)} "
-            f"{_footnote(f, codes)}", s["body"]))
+            f"{_footnote(f, codes, pages)}", s["body"]))
     story.append(Paragraph(lab["coverage"], s["h2"]))
     missing = ctx.coverage.missing or []
     story.append(Paragraph(
         ", ".join(str(m.get("doc_type", m)) for m in missing) or lab["none"], s["body"]))
-    story.extend(_doc_legend(codes, lab, s))
+    story.extend(_doc_legend(codes, pages, lab, s))
     return _build(story, title=f"{lab['screening_title']} — {ctx.deal_id}")
 
 

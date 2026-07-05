@@ -117,6 +117,19 @@ class Citation(BaseModel):
     label: str = Field(..., description="Short label, e.g. 'rule.fired' or 'model.run'.")
 
 
+class SourceRef(BaseModel):
+    """Page-aware source-document reference for printed PDF footnotes.
+
+    ``document_id`` is the source document or audit entity that can be resolved
+    through the audit/evidence service. ``page`` is optional so older producers
+    that only emit raw source-ref strings remain valid.
+    """
+
+    document_id: str
+    page: int | None = None
+    quote: str | None = None
+
+
 class ValuationRange(BaseModel):
     """One-page valuation summary (entry multiple basis + DCF equity + LBO IRR)."""
 
@@ -175,9 +188,9 @@ class AdjustmentRow(BaseModel):
     confidence_band: str
     agent_name: str | None = None
     citation: Citation
-    source_refs: list[str] = Field(
+    source_refs: list[SourceRef | str] = Field(
         default_factory=list,
-        description="Source document ULIDs — rendered as a [D..] footnote (AGENTS_20).",
+        description="Source document refs — rendered as [D.. p.N] footnotes (AGENTS_20).",
     )
     benchmark: dict[str, Any] | None = Field(
         default=None,
@@ -202,6 +215,7 @@ class RedFlagRow(BaseModel):
     rule_id: str | None = None
     agent_name: str | None = None
     citation: Citation
+    source_refs: list[SourceRef | str] = Field(default_factory=list)
 
 
 class ModelScenarioRow(BaseModel):
@@ -354,6 +368,7 @@ __all__ = [
     "SensitivityKnob",
     "SensitivitySimulatorSpec",
     "Signal",
+    "SourceRef",
     "TEMPLATE_VERSION",
     "ValuationRange",
     "materiality_rank",

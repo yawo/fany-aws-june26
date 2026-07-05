@@ -75,12 +75,16 @@ class AgentsRunner:
         run_id: str | None = None,
         organization_id: str | None = None,
         deal_credit_fraction: float = 1.0,
+        llm_category: str = "judgment",
     ) -> RunState:
         """Start (or resume) a run for ``deal_id``; drive it to completion.
 
         ``deal_credit_fraction`` (AGENTS_24) is the billing cost of this run —
         1.0 for a full deal, 0.1 for a screening pass — carried on the
         ``run.finished`` event so the billing consumer debits the right amount.
+        ``llm_category`` (AGENTS_24) is the LLM tier the specialists run in
+        ("fast_extract" for screening, "judgment" for a full deal); it rides the
+        router state metadata into each specialist's context.
         """
         from fany_config import new_id
 
@@ -109,7 +113,7 @@ class AgentsRunner:
         )
 
         try:
-            final_state = self._run_router(state)
+            final_state = self._run_router(state, llm_category=llm_category)
             adjusted = final_state.get("adjusted_financials") or {}
             confidence = float(final_state.get("confidence", 0.0))
             status = str(final_state.get("status", "completed"))
@@ -160,7 +164,7 @@ class AgentsRunner:
         return self.run_store.get(run_id)
 
     # ----------------------------------------------------------- internals
-    def _run_router(self, state: RunState) -> dict[str, Any]:
+    def _run_router(self, state: RunState, *, llm_category: str = "judgment") -> dict[str, Any]:
         checkpointer = self.checkpointer
         if checkpointer is None:
             checkpointer = build_checkpointer()
@@ -176,6 +180,7 @@ class AgentsRunner:
             graph_slice=state.graph_slice,
             rule_adjustments=state.rule_adjustments,
             rule_flags=state.rule_flags,
+            llm_category=llm_category,
         )
         result: dict[str, Any] = {str(k): v for k, v in final.items()}
         return result

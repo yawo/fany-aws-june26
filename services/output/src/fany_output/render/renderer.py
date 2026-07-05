@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import io
 import logging
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -58,6 +59,7 @@ from fany_output.contracts import (
     OutputContext,
     RedFlagRow,
     Signal,
+    SourceRef,
 )
 from fany_output.i18n import pack_labels
 
@@ -219,6 +221,31 @@ def _benchmark_chip(bench: dict[str, Any] | None) -> str:
     return f"p{round(pctile)} vs sector (n={n})"
 
 
+_RAW_PAGE_RE = re.compile(r"(?:#|:)p(?:age)?\.?(\d+)", re.IGNORECASE)
+
+
+def _source_ref_id(source_ref: SourceRef | str) -> str:
+    if isinstance(source_ref, SourceRef):
+        return source_ref.document_id
+    raw = str(source_ref)
+    marker = _RAW_PAGE_RE.search(raw)
+    if marker is not None:
+        return raw[: marker.start()].rstrip("#:")
+    return raw
+
+
+def _source_ref_page(source_ref: SourceRef | str) -> int | None:
+    if isinstance(source_ref, SourceRef):
+        return source_ref.page
+    marker = _RAW_PAGE_RE.search(str(source_ref))
+    if marker is None:
+        return None
+    try:
+        return int(marker.group(1))
+    except ValueError:
+        return None
+
+
 class PackRenderer:
     """Renders the one-page + analysis-pack PDFs from an :class:`OutputContext`."""
 
@@ -232,6 +259,7 @@ class PackRenderer:
         # a short, stable per-pack code (D1, D2, ...) and print a legend, so a
         # partner sees "[D12]" not a raw 26-char ULID.
         self._doc_codes: dict[str, str] = {}
+        self._doc_pages: dict[str, set[int]] = {}
         # M16 gate: the one-pager (and pack) render in the fund's language.
         self._lab = pack_labels("en")
 
@@ -240,12 +268,17 @@ class PackRenderer:
     ) -> RenderedPdfs:
         self._citations = {}
         self._doc_codes = {}
+        self._doc_pages = {}
         self._lab = pack_labels(language)
         active_brand = brand or self._brand
         # Rebuild the heading styles against the active brand so a
         # per-render brand override (AGENTS_19 §2.9) recolours the PDF.
         self._styles = _styles(active_brand)
         one = self._render_one_page(ctx, brand=active_brand)
+        # Source-document codes are printed inside each PDF, so each rendered
+        # artifact gets its own D1, D2, ... sequence.
+        self._doc_codes = {}
+        self._doc_pages = {}
         pack = self._render_analysis_pack(ctx, brand=active_brand)
         return RenderedPdfs(
             one_page_pdf=one, analysis_pack_pdf=pack, citations=dict(self._citations)
@@ -367,12 +400,13 @@ class PackRenderer:
             fdata = [["", L["category"], L["materiality"], L["est_impact"], L["verify"]]]
             for i, f in enumerate(sig.top_flags, start=1):
                 fcite = self._cite(f.citation, f"Flag {i}")
+                source = self._first_source_marker(f.source_refs)
                 fdata.append(
                     [
                         str(i),
                         f.category,
                         f.materiality,
-                        f"{_eur(f.impact_estimate)}{fcite}",
+                        f"{_eur(f.impact_estimate)}{fcite}{source}",
                         f.recommended_verification,
                     ]
                 )
@@ -629,7 +663,7 @@ class PackRenderer:
             # AGENTS_20: source-ref footnote [D..] cross-referencing the data
             # room; the interactive evidence panel resolves it to page + region.
             if a.source_refs:
-                rule = f"{rule} [{self._doc_code(a.source_refs[0])}]"
+                rule = f"{rule} {self._doc_marker(a.source_refs[0])}"
             # AGENTS_25: benchmark chip vs the sector corpus (honest on small n).
             rationale_text = self._escape(a.rationale)
             chip = _benchmark_chip(a.benchmark)
@@ -670,12 +704,13 @@ class PackRenderer:
         ]
         for i, f in enumerate(flags, start=1):
             cite = self._cite(f.citation, f"Flag {i}")
+            source = self._first_source_marker(f.source_refs)
             data.append(
                 [
                     str(i),
                     f.category,
                     f.materiality,
-                    f"{_eur(f.impact_estimate)}{cite}",
+                    f"{_eur(f.impact_estimate)}{cite}{source}",
                     f"{f.confidence:.0%}",
                     Paragraph(self._escape(f.recommended_verification), s["body"]),
                 ]
@@ -787,9 +822,11 @@ class PackRenderer:
             blocks.append(L["footnote_citations"] + "<br/>" + self._escape("<br/>".join(lines)))
         if self._doc_codes:
             # Stable insertion order (D1, D2, ...) so the legend reads in order.
-            doc_lines = [
-                f"[{code}] {L['audit_entity']} {ref}" for ref, code in self._doc_codes.items()
-            ]
+            doc_lines = []
+            for ref, code in self._doc_codes.items():
+                pages = sorted(self._doc_pages.get(ref, set()))
+                page_text = f" p.{', '.join(str(p) for p in pages)}" if pages else ""
+                doc_lines.append(f"[{code}] {L['audit_entity']} {ref}{page_text}")
             blocks.append(L["footnote_sources"] + "<br/>" + self._escape("<br/>".join(doc_lines)))
         return Paragraph("<br/><br/>".join(blocks), s["footnote"])
 
@@ -812,18 +849,32 @@ class PackRenderer:
         return ""
 
     # --------------------------------------------------------------- doc codes
-    def _doc_code(self, source_ref: str) -> str:
+    def _doc_code(self, source_ref: SourceRef | str) -> str:
         """Assign (or reuse) a short, stable per-pack code for a source ref.
 
         First appearance gets ``D1``, next new one ``D2``, etc. The legend in
         the footnotes block maps each code back to the audit entity, so a
         printed ``[D12]`` is chaseable via ``GET /audit/trace/{entity_ulid}``.
         """
-        code = self._doc_codes.get(source_ref)
+        ref_id = _source_ref_id(source_ref)
+        code = self._doc_codes.get(ref_id)
         if code is None:
             code = f"D{len(self._doc_codes) + 1}"
-            self._doc_codes[source_ref] = code
+            self._doc_codes[ref_id] = code
+        page = _source_ref_page(source_ref)
+        if page is not None:
+            self._doc_pages.setdefault(ref_id, set()).add(page)
         return code
+
+    def _doc_marker(self, source_ref: SourceRef | str) -> str:
+        code = self._doc_code(source_ref)
+        page = _source_ref_page(source_ref)
+        return f"[{code} p.{page}]" if page is not None else f"[{code}]"
+
+    def _first_source_marker(self, source_refs: list[SourceRef | str]) -> str:
+        if not source_refs:
+            return ""
+        return self._doc_marker(source_refs[0])
 
     # --------------------------------------------------------------- citations
     def _cite(self, citation: Citation | None, label: str) -> str:

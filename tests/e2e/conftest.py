@@ -34,6 +34,7 @@ from fany_models.damodaran_loader import DamodaranLoader
 from fany_models.dcf import DCFModel
 from fany_models.lbo import LBOModel
 from fany_models.runners import ModelsRunner
+from fany_output.contracts import SourceRef
 from fany_output.pack_service import (
     NullPackStore,
     OutputPackService,
@@ -442,11 +443,25 @@ def wirecard_run(
         def load_lbo(self, deal_id: str) -> dict[str, Any] | None:
             return models_payload["lbo"]
 
+    class _EvidenceLoader:
+        def __init__(self) -> None:
+            self._walker = ProvenanceWalker(audit_store, graph=_GraphClientForTrace(registry))
+
+        def load(self, entity_id: str) -> list[SourceRef]:
+            from fany_audit.trace import resolve_evidence
+
+            evidence = resolve_evidence(self._walker, entity_id)
+            return [
+                SourceRef(document_id=ref.document_id, page=ref.page, quote=ref.quote)
+                for ref in evidence.source_refs
+            ]
+
     pack_service = OutputPackService(
         af_loader=af_loader,
         models_loader=_ModelResultsLoader(),
         coverage_loader=coverage_loader,
         audit_loader=audit_loader,
+        evidence_loader=_EvidenceLoader(),
     )
     output_context = pack_service.build_context(DEAL_ID)
     rendered = PackRenderer().render(output_context)

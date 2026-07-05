@@ -131,6 +131,19 @@ def create_app(runner: ModelsRunner | None = None) -> FastAPI:
         app.state.runner = r
         return r
 
+    def _load_adjustments(deal_id: str | None) -> list[Any] | None:
+        """Adjustment lines for the Excel adjustment-log sheet, best-effort.
+
+        The log sheet is a nicety on the export; a failed/absent adjusted-
+        financials load must never break the download.
+        """
+        if not deal_id:
+            return None
+        try:
+            return list(_runner().load_adjusted_financials(deal_id).adjustments)
+        except Exception:  # pragma: no cover - network/absence is non-fatal
+            return None
+
     @app.get("/")
     async def root() -> dict[str, str]:
         return {"service": "models"}
@@ -210,10 +223,11 @@ def create_app(runner: ModelsRunner | None = None) -> FastAPI:
                 cached = DCFResult.from_dict(cached)
             elif model_type == "lbo":
                 cached = LBOResult.from_dict(cached)
+        adjustments = _load_adjustments(getattr(cached, "deal_id", None))
         if model_type == "dcf":
-            content = export_dcf(cached)
+            content = export_dcf(cached, adjustments)
         elif model_type == "lbo":
-            content = export_lbo(cached)
+            content = export_lbo(cached, adjustments)
         else:
             raise HTTPException(status_code=400, detail="unsupported model run")
         return Response(
@@ -243,7 +257,7 @@ def create_app(runner: ModelsRunner | None = None) -> FastAPI:
             dcf_result = DCFResult.from_dict(dcf_result)
         if isinstance(lbo_result, dict):
             lbo_result = LBOResult.from_dict(lbo_result)
-        content = export_combined(dcf_result, lbo_result)
+        content = export_combined(dcf_result, lbo_result, _load_adjustments(deal_id))
         return Response(
             content=content,
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

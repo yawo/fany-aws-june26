@@ -1,0 +1,16 @@
+{
+  "opencode.project_review": {
+    "last_action": "replace",
+    "last_checked_at": "2026-07-04T20:18:22.522368Z",
+    "last_input_digest": "sha256:8d5bd7c1eaa084857a9c668b5521eef0a98bc47f739a61c7bc8e07d72409598a",
+    "last_success_at": "2026-07-04T20:18:22.522368Z",
+    "output_file": "/home/yawo/code/fany/.memsearch/PROJECT.md"
+  },
+  "opencode.user_profile": {
+    "last_action": "replace",
+    "last_checked_at": "2026-07-04T20:18:54.796424Z",
+    "last_input_digest": "sha256:ebb0683104a243b25b6bf146b333cc08a5d29b04fb0078c0e2b0a3df3f256df7",
+    "last_success_at": "2026-07-04T20:18:54.796424Z",
+    "output_file": "/home/yawo/code/fany/.memsearch/USER.md"
+  }
+}
