@@ -76,6 +76,7 @@ class AgentsRunner:
         organization_id: str | None = None,
         deal_credit_fraction: float = 1.0,
         llm_category: str = "judgment",
+        progress_sink: Any | None = None,
     ) -> RunState:
         """Start (or resume) a run for ``deal_id``; drive it to completion.
 
@@ -85,6 +86,10 @@ class AgentsRunner:
         ``llm_category`` (AGENTS_24) is the LLM tier the specialists run in
         ("fast_extract" for screening, "judgment" for a full deal); it rides the
         router state metadata into each specialist's context.
+        ``progress_sink`` (AGENTS_23) is a ``sink(run_id, stage, **detail)``
+        callable invoked *while the run executes* — upstream stages once inputs
+        are resolved, then one ``agents`` event per specialist as it completes
+        (with its flags, so preliminary flags surface before run completion).
         """
         from fany_config import new_id
 
@@ -111,9 +116,17 @@ class AgentsRunner:
             rule_flags=rule_flags,
             status="dispatching",
         )
+        # AGENTS_23 mid-run progress: the upstream stages are genuinely done at
+        # this point (slice + rule outputs resolved), and the router emits one
+        # event per specialist as it completes — these are live, not a replay.
+        if progress_sink is not None:
+            for stage in ("ingested", "extracted", "linked"):
+                progress_sink(run_id, stage, deal_id=deal_id)
 
         try:
-            final_state = self._run_router(state, llm_category=llm_category)
+            final_state = self._run_router(
+                state, llm_category=llm_category, progress_sink=progress_sink
+            )
             adjusted = final_state.get("adjusted_financials") or {}
             confidence = float(final_state.get("confidence", 0.0))
             status = str(final_state.get("status", "completed"))
@@ -164,7 +177,13 @@ class AgentsRunner:
         return self.run_store.get(run_id)
 
     # ----------------------------------------------------------- internals
-    def _run_router(self, state: RunState, *, llm_category: str = "judgment") -> dict[str, Any]:
+    def _run_router(
+        self,
+        state: RunState,
+        *,
+        llm_category: str = "judgment",
+        progress_sink: Any | None = None,
+    ) -> dict[str, Any]:
         checkpointer = self.checkpointer
         if checkpointer is None:
             checkpointer = build_checkpointer()
@@ -173,6 +192,7 @@ class AgentsRunner:
             registry=self.registry,
             harness=harness,
             checkpointer=checkpointer,
+            progress_sink=progress_sink,
         )
         final = router.run(
             deal_id=state.deal_id,

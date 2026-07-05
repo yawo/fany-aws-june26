@@ -64,6 +64,25 @@ def test_ebitda_bridge_is_deal_scoped(bff) -> None:
     assert r.status_code in (401, 403)
 
 
+def test_run_progress_stage_tracker(bff) -> None:
+    from tests.portal.conftest import RUN_ID
+
+    tok = _tok(bff)
+    r = bff.get(f"/bff/deals/{DEAL}/runs/{RUN_ID}/progress", headers=auth_headers(tok))
+    assert r.status_code == 200
+    body = r.json()
+    assert body["stages_total"] == 6 and body["stages_done"] == 1
+    assert body["current_stage"] == "ingested"
+
+
+def test_run_progress_is_deal_scoped(bff) -> None:
+    from tests.portal.conftest import RUN_ID
+
+    tok = token_for(bff, deal_ids=["01J0OTHERDEAL00000000000001"])
+    r = bff.get(f"/bff/deals/{DEAL}/runs/{RUN_ID}/progress", headers=auth_headers(tok))
+    assert r.status_code in (401, 403)
+
+
 def test_meeting_pack_returns_pdf(bff) -> None:
     tok = _tok(bff)
     r = bff.post(f"/bff/deals/{DEAL}/meeting-pack", headers=auth_headers(tok))

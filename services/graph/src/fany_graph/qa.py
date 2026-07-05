@@ -102,6 +102,69 @@ class Synthesizer(Protocol):
     def __call__(self, question: str, chunks: list[RetrievedChunk]) -> str: ...
 
 
+QA_SYNTH_PROMPT_VERSION = "qa-synth-v1"
+"""Versioned into the audit envelope so a compliance reviewer can tie any
+answer back to the exact synthesis prompt that produced it (P1 #10)."""
+
+
+def _stitch(chunks: list[RetrievedChunk]) -> str:
+    return " ".join(c.quote or "" for c in chunks if c.quote)
+
+
+class LLMSynthesizer:
+    """Judgment-category answer synthesis over the retrieved quotes (P1 #10).
+
+    The grounding contract stays intact: the prompt forbids claims beyond the
+    supplied quotes (the citations the caller attaches are exactly those
+    quotes), and any LLM failure or empty reply degrades to the extractive
+    quote-stitch — never a fabricated answer, never a crashed endpoint.
+    ``last_model`` reports what actually ran so the audit envelope stays
+    honest ("judgment" vs the "extractive-quotes" fallback).
+    """
+
+    prompt_version = QA_SYNTH_PROMPT_VERSION
+
+    def __init__(self, chat: Any | None = None) -> None:
+        # ``chat(category, messages) -> str`` (fany_llm.chat_complete-shaped);
+        # None resolves the real router lazily so tests stay hermetic.
+        self._chat = chat
+        self.last_model: str | None = None
+
+    def __call__(self, question: str, chunks: list[RetrievedChunk]) -> str:
+        quotes = "\n".join(
+            f"[{i}] ({c.document_id}"
+            + (f" p.{c.page}" if c.page is not None else "")
+            + f"): {c.quote}"
+            for i, c in enumerate(chunks, start=1)
+            if c.quote
+        )
+        prompt = (
+            "You are a due-diligence analyst answering a question over a deal's "
+            "data room. Answer ONLY from the numbered source quotes below — do "
+            "not add facts, figures, or interpretation beyond them. Cite quotes "
+            "as [n]. If the quotes do not answer the question, say so.\n"
+            f"Question: {question}\n"
+            f"Source quotes:\n{quotes}\n"
+        )
+        messages = [{"role": "user", "content": prompt}]
+        try:
+            if self._chat is None:
+                from fany_llm import chat_complete
+
+                raw = chat_complete("judgment", messages)
+            else:
+                raw = self._chat("judgment", messages)
+        except Exception:
+            self.last_model = "extractive-quotes"
+            return _stitch(chunks)
+        answer = str(raw).strip()
+        if not answer:
+            self.last_model = "extractive-quotes"
+            return _stitch(chunks)
+        self.last_model = "judgment"
+        return answer
+
+
 _NOT_FOUND = (
     "Not found in the data room. Documents that might contain this were not "
     "retrieved with enough confidence; consider requesting: {docs}."
@@ -151,6 +214,8 @@ def answer_question(
 
 __all__ = [
     "MIN_CITATION_CONFIDENCE",
+    "QA_SYNTH_PROMPT_VERSION",
+    "LLMSynthesizer",
     "QAAnswer",
     "RetrievedChunk",
     "Retriever",

@@ -52,6 +52,7 @@ from fany_audit.trace import (
     InMemoryDocumentSource,
     NullGraphClient,
     ProvenanceWalker,
+    get_page_cache,
     render_page_png,
     resolve_evidence,
 )
@@ -177,6 +178,9 @@ def create_app(
     # agents run store's AGENTS_DATABASE_URL).
     app.state.flags = flags or get_flag_store(os.environ.get("AUDIT_DATABASE_URL"))
     app.state.documents = documents or InMemoryDocumentSource()
+    # AGENTS_20 / P2 #14: rendered-page PNG cache behind the <1s warm-cache
+    # gate. In-memory default; EVIDENCE_PAGE_CACHE=minio for prod replicas.
+    app.state.page_cache = get_page_cache()
     # FULL_REVIEW_1 D3: mount /metrics/llm so the audit service's LLM-assisted
     # anonymisation + feedback path spend is observable.
     try:
@@ -315,6 +319,14 @@ def create_app(
         region highlighted. Highlights come from the adjustment's evidence
         (source_refs bbox on this page) when ``adjustment_id`` is supplied.
         """
+        # M13 warm-cache gate: a repeat click serves the cached PNG without
+        # touching the PDF (in-memory by default, MinIO across replicas when
+        # EVIDENCE_PAGE_CACHE=minio). Keyed per adjustment because highlights
+        # differ per adjustment.
+        cache_key = f"{document_id}/{page}/{adjustment_id or ''}"
+        cached = app.state.page_cache.get(cache_key)
+        if cached is not None:
+            return Response(content=cached, media_type="image/png")
         docs = cast(DocumentSource, app.state.documents)
         pdf = docs.get_pdf(document_id)
         if pdf is None:
@@ -333,6 +345,7 @@ def create_app(
             raise HTTPException(404, str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
+        app.state.page_cache.put(cache_key, png)
         return Response(content=png, media_type="image/png")
 
     # ----------------------------------------------------------- flag lifecycle

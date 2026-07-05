@@ -39,6 +39,8 @@ def _settings_handler(request: httpx.Request) -> httpx.Response:
             "confidence_threshold": "high",
             "auto_excel": False,
             "include_management_agent": True,
+            "sector": "software",
+            "size_band": "50-250m",
         },
         "export_formats": {
             "pdf_layout": "compact",
@@ -172,6 +174,46 @@ def test_agents_run_applies_analysis_defaults(
     body = captured.get("body", {})
     assert body.get("depth") == "deep"
     assert body.get("currency") == "USD"
+
+
+def test_build_pack_forwards_deal_benchmark_dims(
+    settings_transport: httpx.MockTransport,
+) -> None:
+    """AGENTS_25: the pack build forwards THIS deal's sector/size_band (from
+    analysis defaults) to the output service, so the benchmark chip reflects the
+    deal's sector rather than the output service's env-var fallback."""
+    captured: dict[str, object] = {}
+
+    def output_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/output/pack" and request.method == "POST":
+            captured["params"] = dict(request.url.params)
+            return httpx.Response(
+                201,
+                json={
+                    "deal_id": DEAL,
+                    "one_page_pdf_url": f"/output/{DEAL}/one_page.pdf",
+                    "analysis_pack_pdf_url": f"/output/{DEAL}/analysis_pack.pdf",
+                    "audit_json_url": f"/output/{DEAL}/audit.json",
+                    "excel_url": None,
+                    "generated_at": "2026-01-01T00:00:00Z",
+                    "template_version": "1.0.0",
+                },
+            )
+        return httpx.Response(404, json={"error": "unmocked"})
+
+    from fany_portal.clients import OutputClient
+
+    app = create_app(
+        settings_client=SettingsClient("http://settings", transport=settings_transport),
+        output=OutputClient("http://output", transport=httpx.MockTransport(output_handler)),
+    )
+    client = TestClient(app)
+    token = token_for(client, user_id=USER, client_id=CLIENT, deal_ids=[DEAL])
+    resp = client.post(f"/bff/output/pack?deal_id={DEAL}", headers=auth_headers(token))
+    assert resp.status_code == 201, resp.text
+    params = captured.get("params", {})
+    assert params.get("sector") == "software"
+    assert params.get("size_band") == "50-250m"
 
 
 def test_agents_run_lets_per_analysis_body_override_defaults(

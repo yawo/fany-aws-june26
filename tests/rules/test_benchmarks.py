@@ -145,3 +145,15 @@ def test_record_body_has_no_company_name_field() -> None:
     key = BenchmarkKey(adjustment_type="x", sector="s", size_band="b")
     assert "company" not in key.model_dump()
     assert "name" not in key.model_dump()
+
+
+def test_corpus_summary_counts_observations_and_sources() -> None:
+    """AGENTS_25 moat metric: /benchmarks/corpus totals observations + source mix."""
+    client = _client()
+    _record(client, 0.10, source="engagement")
+    _record(client, 0.12, source="engagement")
+    _record(client, 0.15, source="public")
+    summary = client.get("/benchmarks/corpus").json()
+    assert summary["total_observations"] == 3
+    assert summary["buckets"] == 1  # one (type, sector, size_band) bucket
+    assert summary["by_source"] == {"engagement": 2, "public": 1}

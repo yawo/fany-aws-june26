@@ -90,3 +90,52 @@ def test_wide_change_falls_back_to_full_rerun(runner, registry) -> None:
     )
     dispatched = set(client.get(f"/agents/runs/{r.json()['run_id']}").json()["dispatched"])
     assert {"expense", "revenue", "balance_sheet", "working_capital"} <= dispatched
+
+
+# ---- integration: automatic changed-document detection (P2 #14) -----------
+
+
+def test_auto_detects_changed_document_types(runner, registry) -> None:
+    """detect_changed_documents derives what changed from the version log's
+    per-type fingerprints — the caller never hand-writes changed types."""
+    client = _client(runner, registry)
+    full = client.post(f"/agents/run?deal_id={DEAL}", json={"graph_slice": _combined_graph()})
+    assert full.status_code == 201
+
+    # Same balance sheet, changed P&L (revenue restated) -> only the P&L
+    # specialists re-run.
+    g2 = _combined_graph()
+    for n in g2["nodes"]:
+        if n.get("canonical_ifrs") == "Revenue":
+            n["value"] = 11_000_000.0
+    incr = client.post(
+        f"/agents/run?deal_id={DEAL}",
+        json={"graph_slice": g2, "detect_changed_documents": True},
+    )
+    assert incr.status_code == 201
+    dispatched = set(client.get(f"/agents/runs/{incr.json()['run_id']}").json()["dispatched"])
+    assert dispatched == {"expense", "revenue"}
+
+
+def test_auto_detection_without_prior_version_runs_full(runner, registry) -> None:
+    client = _client(runner, registry)
+    r = client.post(
+        f"/agents/run?deal_id={DEAL}",
+        json={"graph_slice": _combined_graph(), "detect_changed_documents": True},
+    )
+    assert r.status_code == 201
+    dispatched = set(client.get(f"/agents/runs/{r.json()['run_id']}").json()["dispatched"])
+    assert {"expense", "revenue", "balance_sheet", "working_capital"} <= dispatched
+
+
+def test_auto_detection_identical_slice_reruns_everything(runner, registry) -> None:
+    # An unchanged data room diffs to [] -> falsy -> the existing contract's
+    # full re-run (no pruning), not an empty run that would record empty AF.
+    client = _client(runner, registry)
+    client.post(f"/agents/run?deal_id={DEAL}", json={"graph_slice": _combined_graph()})
+    r = client.post(
+        f"/agents/run?deal_id={DEAL}",
+        json={"graph_slice": _combined_graph(), "detect_changed_documents": True},
+    )
+    dispatched = set(client.get(f"/agents/runs/{r.json()['run_id']}").json()["dispatched"])
+    assert {"expense", "revenue", "balance_sheet", "working_capital"} <= dispatched

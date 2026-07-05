@@ -14,6 +14,7 @@ import { useToast } from "../hooks/useToast";
 import { Upload } from "./Upload";
 import { FlagBoard } from "./FlagBoard";
 import { BridgePanel } from "./BridgePanel";
+import { StageTracker } from "./StageTracker";
 import { DealQA } from "./DealQA";
 import { EvidencePanel } from "./EvidencePanel";
 import { ShareManager } from "./ShareManager";
@@ -111,6 +112,7 @@ export function Workspace({ dealId, clientId }: Props) {
                   {run.confidence != null && <> · confidence {(run.confidence * 100).toFixed(0)}%</>}
                 </p>
               )}
+              <StageTracker dealId={dealId} runId={runId} onSelectFlag={setEvidenceId} />
             </div>
           )}
         </div>

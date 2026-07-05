@@ -303,6 +303,13 @@ def create_app(
             "source_mix": dist.source_mix,
         }
 
+    @app.get("/benchmarks/corpus")
+    async def benchmark_corpus() -> dict[str, Any]:
+        """AGENTS_25 moat metric: total observations + bucket count + source mix
+        (public seed vs live engagements) — the founder/investor corpus-growth stat."""
+        summary: dict[str, Any] = _benchmarks().corpus_summary()
+        return summary
+
     @app.get("/rules")
     async def list_rules(
         status: Annotated[str | None, "Filter by status (draft|active|superseded)"] = None,

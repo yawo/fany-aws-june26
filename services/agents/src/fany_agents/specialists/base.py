@@ -196,6 +196,7 @@ class BaseSpecialist:
     def __init__(self, *, judgment_fn: JudgmentFn | None = None) -> None:
         self.judgment_fn = judgment_fn
         self._llm_hashes: list[str] = []
+        self._tier: str | None = None
 
     # -- SpecialistAgent protocol -------------------------------------------------
     #: Specialist name (set by each subclass to match the harness routing).
@@ -211,6 +212,11 @@ class BaseSpecialist:
         context: dict[str, Any] | None = None,
     ) -> AgentResult:
         self._llm_hashes = []
+        # AGENTS_24: a screening run carries llm_category="fast_extract" in the
+        # context. When set, every LLM call this specialist makes routes to the
+        # fast tier's model (LLM_FAST_EXTRACT_OPENAI_MODEL) instead of judgment —
+        # so screening is actually cheaper, not just document-capped.
+        self._tier = (context or {}).get("llm_category")
         try:
             adjustments, flags, confidence = self.analyse(
                 deal_id=deal_id,
@@ -267,10 +273,17 @@ class BaseSpecialist:
 
     # -- Helpers ------------------------------------------------------------
     def judge(self, *, prompt: str, category: str | None = None) -> str:
-        """Run a seeded LLM judgment, recording the reproducibility hash."""
+        """Run a seeded LLM judgment, recording the reproducibility hash.
+
+        Under a screening run (``self._tier == "fast_extract"``) the call routes
+        to the fast tier regardless of the requested category, so a screen uses
+        the cheaper model everywhere."""
+        resolved = category or self.judgment_category
+        if self._tier == "fast_extract":
+            resolved = self._tier
         response, repro_hash = llm_judgment(
             self.judgment_fn,
-            category=category or self.judgment_category,
+            category=resolved,
             prompt=prompt,
         )
         self._llm_hashes.append(repro_hash)

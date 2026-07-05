@@ -11,7 +11,7 @@ company field, so a name cannot be recorded and therefore cannot leak.
 
 from __future__ import annotations
 
-from typing import Protocol
+from typing import Any, Protocol
 
 from fany_config import (
     BenchmarkDistribution,
@@ -27,6 +27,8 @@ class BenchmarkStore(Protocol):
     def get(self, key: BenchmarkKey) -> BenchmarkDistribution: ...
 
     def values(self, key: BenchmarkKey) -> list[float]: ...
+
+    def corpus_summary(self) -> dict[str, Any]: ...
 
 
 class InMemoryBenchmarkStore:
@@ -48,6 +50,14 @@ class InMemoryBenchmarkStore:
     def get(self, key: BenchmarkKey) -> BenchmarkDistribution:
         k = key.as_tuple()
         return distribution(key, self._obs.get(k, []), dict(self._src.get(k, {})))
+
+    def corpus_summary(self) -> dict[str, Any]:
+        by_source: dict[str, int] = {}
+        for mix in self._src.values():
+            for src, n in mix.items():
+                by_source[src] = by_source.get(src, 0) + n
+        total = sum(len(v) for v in self._obs.values())
+        return {"total_observations": total, "buckets": len(self._obs), "by_source": by_source}
 
 
 class PostgresBenchmarkStore:
@@ -110,6 +120,22 @@ class PostgresBenchmarkStore:
         for _v, src in rows:
             mix[str(src)] = mix.get(str(src), 0) + 1
         return distribution(key, vals, mix)
+
+    def corpus_summary(self) -> dict[str, Any]:  # pragma: no cover - integration only
+        conn = self._connect()
+        with conn.cursor() as cur:  # type: ignore[attr-defined]
+            cur.execute("SELECT source, COUNT(*) FROM benchmark_observations GROUP BY source")
+            by_source = {str(s): int(n) for s, n in cur.fetchall()}
+            cur.execute(
+                "SELECT COUNT(DISTINCT (adjustment_type, sector, size_band)) "
+                "FROM benchmark_observations"
+            )
+            buckets = int(cur.fetchone()[0])
+        return {
+            "total_observations": sum(by_source.values()),
+            "buckets": buckets,
+            "by_source": by_source,
+        }
 
 
 def get_benchmark_store(dsn: str | None = None) -> BenchmarkStore:

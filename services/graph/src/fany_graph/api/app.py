@@ -241,6 +241,25 @@ def create_app(
         app.state._qa_default_retriever = retriever
         return retriever
 
+    def _build_default_synthesizer() -> Any | None:
+        """P1 #10: LLM answer synthesis when the judgment model is configured.
+
+        Gated on ``LLM_JUDGMENT_OPENAI_MODEL`` (the fany_llm router's own env
+        var for the category) so dev/hermetic environments keep the honest
+        extractive default. Memoised: ``last_model`` is per-call state read
+        immediately after the call, and the endpoint is synchronous.
+        """
+        cached = getattr(app.state, "_qa_default_synthesizer", None)
+        if cached is not None:
+            return cached
+        if not os.environ.get("LLM_JUDGMENT_OPENAI_MODEL"):
+            return None
+        from fany_graph.qa import LLMSynthesizer
+
+        synth = LLMSynthesizer()
+        app.state._qa_default_synthesizer = synth
+        return synth
+
     def _default_qa_audit_sink(envelope: dict[str, Any]) -> None:
         """Persist the Q&A envelope to the audit service (EU AI Act Art. 13).
 
@@ -270,13 +289,17 @@ def create_app(
         }
         httpx.post(f"{base}/audit/events", json={"event": event}, timeout=5.0)
 
-    def _emit_qa_audit(deal_id: str, answer: QAAnswer) -> None:
+    def _emit_qa_audit(deal_id: str, answer: QAAnswer, synthesize: Any) -> None:
         # Record the model that actually ran, not a hardcoded string: the
         # unwired default synthesizer just stitches quotes (no LLM), so calling
-        # it "judgment" would be a lie in a compliance record.
-        model = getattr(app.state, "qa_model", None) or (
-            "extractive-quotes" if app.state.qa_synthesize is None else "custom"
-        )
+        # it "judgment" would be a lie in a compliance record. An LLM-backed
+        # synthesizer reports itself via ``last_model`` ("judgment", or
+        # "extractive-quotes" when its fallback fired).
+        model = getattr(app.state, "qa_model", None)
+        if model is None and answer.found:
+            model = getattr(synthesize, "last_model", None)
+        if model is None:
+            model = "extractive-quotes" if app.state.qa_synthesize is None else "custom"
         envelope = {
             "event": "deal.qa",
             "deal_id": deal_id,
@@ -286,6 +309,9 @@ def create_app(
             "confidence": answer.confidence,
             "found": answer.found,
             "model": model,
+            # P1 #10: the synthesis prompt is versioned into the envelope so a
+            # compliance reviewer can tie the answer to the exact prompt.
+            "prompt_version": getattr(synthesize, "prompt_version", None),
         }
         sink = getattr(app.state, "qa_audit_sink", None) or _default_qa_audit_sink
         try:
@@ -313,7 +339,10 @@ def create_app(
         retrieve = cast(
             Retriever, app.state.qa_retrieve or _build_default_retriever() or _default_retrieve
         )
-        synthesize = cast(Synthesizer, app.state.qa_synthesize or _default_synthesize)
+        synthesize = cast(
+            Synthesizer,
+            app.state.qa_synthesize or _build_default_synthesizer() or _default_synthesize,
+        )
         answer = answer_question(
             body.question, deal_id, retrieve=retrieve, synthesize=synthesize
         )
@@ -321,7 +350,7 @@ def create_app(
         # AGENTS_21: every Q&A emits an audit envelope (question, answer,
         # citations, model, prompt version) — EU AI Act Art. 13 gold, and it
         # accumulates into the data moat.
-        _emit_qa_audit(deal_id, answer)
+        _emit_qa_audit(deal_id, answer, synthesize)
         return answer
 
     @app.get("/deals/{deal_id}/qa/history", response_model=list[QAAnswer])

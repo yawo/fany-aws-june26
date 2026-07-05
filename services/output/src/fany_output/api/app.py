@@ -32,7 +32,12 @@ from fany_output.contracts import (
     OutputBundle,
     SensitivitySimulatorSpec,
 )
-from fany_output.generators import delta_memo_pdf, meeting_pack_pdf, screening_pdf
+from fany_output.generators import (
+    delta_memo_pdf,
+    llm_question_fn,
+    meeting_pack_pdf,
+    screening_pdf,
+)
 from fany_output.pack_service import (
     HttpAdjustedFinancialsLoader,
     HttpAuditExportLoader,
@@ -402,9 +407,14 @@ def create_app(
             ctx = _service().build_context(deal_id)
         except ValueError as exc:
             raise HTTPException(502, str(exc)) from exc
+        # P1 #10: LLM-written questions when the judgment model is configured
+        # (fany_llm's own env var for the category); templated otherwise.
+        question_fn = (
+            llm_question_fn() if os.environ.get("LLM_JUDGMENT_OPENAI_MODEL") else None
+        )
         pdf = meeting_pack_pdf(
             ctx, materiality_threshold=materiality_threshold, language=language,
-            brand=_resolve_brand(organization_id),
+            brand=_resolve_brand(organization_id), question_fn=question_fn,
         )
         return _pdf_response(pdf, f"fany_{deal_id}_meeting_pack")
 

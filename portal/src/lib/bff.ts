@@ -1968,6 +1968,32 @@ export function getEbitdaBridge(dealId: string): Promise<{ deal_id: string; step
   return request(`/bff/output/${encodeURIComponent(dealId)}/ebitda-bridge`);
 }
 
+/** AGENTS_23: a stage event on the pipeline progress tracker. */
+export interface ProgressStage {
+  stage: string;
+  ts: string;
+  [key: string]: unknown;
+}
+
+/** AGENTS_23: the run's stage tracker snapshot + preliminary flags. */
+export interface RunProgress {
+  run_id: string;
+  stages: ProgressStage[];
+  current_stage: string | null;
+  stages_total: number;
+  stages_done: number;
+  preliminary_flags: Array<{ status: string; [key: string]: unknown }>;
+  complete: boolean;
+}
+
+/** AGENTS_23: how far the run has advanced + any preliminary flags surfaced
+ * before completion. Deal-scoped. */
+export function getRunProgress(dealId: string, runId: string): Promise<RunProgress> {
+  return request(
+    `/bff/deals/${encodeURIComponent(dealId)}/runs/${encodeURIComponent(runId)}/progress`,
+  );
+}
+
 /** AGENTS_20: rule + version + confidence + source refs behind a number. */
 export function getEvidence(adjustmentId: string, dealId: string): Promise<Evidence> {
   return request(

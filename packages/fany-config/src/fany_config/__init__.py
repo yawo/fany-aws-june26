@@ -32,7 +32,7 @@ from fany_config.analysis_diff import (
     MetricDelta,
     diff_analyses,
 )
-from fany_config.analysis_version import AnalysisVersion, document_set_hash
+from fany_config.analysis_version import AnalysisVersion, document_set_hash, document_type_hashes
 from fany_config.anonymise import (
     AnonymiseFinding,
     AnonymiseRequest,
@@ -126,6 +126,7 @@ __all__ = [
     "diff_analyses",
     "distribution",
     "document_set_hash",
+    "document_type_hashes",
     "get_settings",
     "percentile_rank",
     "new_id",

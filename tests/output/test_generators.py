@@ -111,3 +111,36 @@ def test_diff_memo_endpoint(pack_service) -> None:
     r = client.post(f"/deals/{DEAL}/diff/memo", json={"before": v1, "after": v2})
     assert r.status_code == 200
     assert r.content[:4] == b"%PDF"
+
+
+# ---- LLM-written questions (Fable review P1 #10) ---------------------------
+
+
+def test_meeting_pack_uses_llm_question_when_wired(output_context: OutputContext) -> None:
+    from fany_output.generators import llm_question_fn
+
+    calls: list[tuple[str, list[dict]]] = []
+
+    def fake_chat(category: str, messages: list[dict]) -> str:
+        calls.append((category, messages))
+        return "How much of FY17 revenue depends on the related party?"
+
+    pdf = meeting_pack_pdf(output_context, question_fn=llm_question_fn(chat=fake_chat))
+    text = _flat(pdf)
+    assert "How much of FY17 revenue depends on the related party?" in text
+    assert calls and calls[0][0] == "judgment"
+    # The prompt is grounded in the flag, not free-form.
+    assert "Category:" in calls[0][1][0]["content"]
+
+
+def test_meeting_pack_falls_back_to_template_on_llm_failure(
+    output_context: OutputContext,
+) -> None:
+    from fany_output.generators import llm_question_fn
+
+    def boom(category: str, messages: list[dict]) -> str:
+        raise RuntimeError("LLM down")
+
+    pdf = meeting_pack_pdf(output_context, question_fn=llm_question_fn(chat=boom))
+    # Generation quality upgrades the prose; it never gates the pack.
+    assert "Please confirm the treatment" in _flat(pdf)

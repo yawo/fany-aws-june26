@@ -196,11 +196,57 @@ def _question_for(flag: RedFlagRow, lab: dict[str, str]) -> str:
     )
 
 
+MEETING_QUESTION_PROMPT_VERSION = "meeting-q-v1"
+"""P1 #10: the question-generation prompt is versioned so a pack can be tied
+back to the exact prompt that wrote its questions."""
+
+
+def llm_question_fn(chat: Any | None = None) -> Any:
+    """Judgment-category management-question writer (P1 #10).
+
+    Returns ``question_fn(flag, language) -> str | None`` for
+    :func:`meeting_pack_pdf`. ``None`` (or any LLM failure / empty reply) makes
+    the pack fall back to the template question — generation quality upgrades
+    the prose, never gates the pack. ``chat`` is ``fany_llm.chat_complete``-
+    shaped and injectable so tests stay hermetic.
+    """
+
+    def _ask(flag: RedFlagRow, language: str) -> str | None:
+        lang = "French" if language == "fr" else "English"
+        prompt = (
+            f"You are a due-diligence partner preparing a management meeting. "
+            f"Write ONE sharp, specific question (in {lang}) to ask management "
+            f"about this red flag. Ask only about the facts given — do not "
+            f"invent figures. Reply with the question only.\n"
+            f"Category: {flag.category}\n"
+            f"Finding: {flag.rationale}\n"
+            f"Suggested verification: {flag.recommended_verification}\n"
+        )
+        messages = [{"role": "user", "content": prompt}]
+        try:
+            if chat is None:
+                from fany_llm import chat_complete
+
+                raw = chat_complete("judgment", messages)
+            else:
+                raw = chat("judgment", messages)
+        except Exception:
+            return None
+        text = " ".join(str(raw).split())
+        return text or None
+
+    return _ask
+
+
 def meeting_pack_pdf(
     ctx: OutputContext, *, materiality_threshold: float = 0.0, language: str = "en",
-    brand: BrandConfig | None = None,
+    brand: BrandConfig | None = None, question_fn: Any | None = None,
 ) -> bytes:
-    """AGENTS_22 management-meeting pack: ranked, sourced questions + response boxes."""
+    """AGENTS_22 management-meeting pack: ranked, sourced questions + response boxes.
+
+    ``question_fn(flag, language) -> str | None`` (see :func:`llm_question_fn`)
+    upgrades the templated question to LLM prose; ``None`` per flag falls back
+    to the template."""
     lab = _labels(language)
     s = _styles(brand)
     flags = _materiality_sort(
@@ -216,7 +262,11 @@ def meeting_pack_pdf(
     for i, f in enumerate(flags, start=1):
         rows = [
             [Paragraph(f"<b>{i}. {lab['question']}</b>", s["body"]),
-             Paragraph(_question_for(f, lab), s["body"])],
+             Paragraph(
+                 (question_fn(f, language) if question_fn is not None else None)
+                 or _question_for(f, lab),
+                 s["body"],
+             )],
             [Paragraph(lab["why"], s["small"]), Paragraph(f.rationale, s["body"])],
             [Paragraph(lab["impact"], s["small"]),
              Paragraph(

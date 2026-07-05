@@ -225,3 +225,56 @@ def test_vector_store_retriever_is_deal_scoped_end_to_end() -> None:
     )
     assert all(c.document_id != "B-secret" for c in ans.citations)
     assert any(c.document_id == "A-annual" and c.page == 47 for c in ans.citations)
+
+
+# ---- LLM synthesis (Fable review P1 #10) ----------------------------------
+
+
+def test_llm_synthesizer_calls_judgment_with_grounded_prompt() -> None:
+    from fany_graph.qa import QA_SYNTH_PROMPT_VERSION, LLMSynthesizer
+
+    calls: list[tuple[str, list[dict]]] = []
+
+    def fake_chat(category: str, messages: list[dict]) -> str:
+        calls.append((category, messages))
+        return "The exposure is EUR 1.9bn [1]."
+
+    synth = LLMSynthesizer(chat=fake_chat)
+    chunks = [c for c in _corpus() if c.deal_id == DEAL_A]
+    answer = synth("What is the exposure?", chunks)
+
+    assert answer == "The exposure is EUR 1.9bn [1]."
+    assert calls[0][0] == "judgment"
+    prompt = calls[0][1][0]["content"]
+    assert "Third-party acquirer exposure of EUR 1.9bn" in prompt  # grounded
+    assert "p.47" in prompt
+    assert synth.last_model == "judgment"
+    assert synth.prompt_version == QA_SYNTH_PROMPT_VERSION
+
+
+def test_llm_synthesizer_degrades_to_extractive_on_failure() -> None:
+    from fany_graph.qa import LLMSynthesizer
+
+    def boom(category: str, messages: list[dict]) -> str:
+        raise RuntimeError("LLM down")
+
+    synth = LLMSynthesizer(chat=boom)
+    chunks = [c for c in _corpus() if c.deal_id == DEAL_A]
+    # Never a crash, never a fabricated answer: the extractive stitch.
+    assert synth("What is the exposure?", chunks) == "Third-party acquirer exposure of EUR 1.9bn"
+    assert synth.last_model == "extractive-quotes"  # honest for the envelope
+
+
+def test_qa_envelope_records_llm_model_and_prompt_version() -> None:
+    from fany_graph.api.app import create_app
+    from fany_graph.qa import LLMSynthesizer
+    from fastapi.testclient import TestClient
+
+    synth = LLMSynthesizer(chat=lambda category, messages: "Grounded answer [1].")
+    app = create_app(qa_retrieve=_deal_scoped_retriever, qa_synthesize=synth)
+    client = TestClient(app)
+    client.post(f"/deals/{DEAL_A}/qa", json={"question": "exposure?"})
+
+    env = app.state.qa_audit[0]
+    assert env["model"] == "judgment"  # what actually ran, not hardcoded
+    assert env["prompt_version"] == "qa-synth-v1"

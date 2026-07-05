@@ -23,6 +23,7 @@ from collections import deque
 from typing import Annotated, Any
 
 import httpx
+from fany_config import DealMode, ScreeningPolicy
 from fany_settings.models import (
     AnalysisDefaults,
     Appearance,
@@ -328,6 +329,22 @@ def create_app(
         # org, so fall back to the user id (dev seeds an org keyed on it).
         return principal.org_id or principal.user_id
 
+    def _benchmark_dims_for(principal: Principal) -> tuple[str | None, str | None]:
+        """AGENTS_25: the deal's anonymised sector/size_band from analysis
+        defaults — the same source the run reads. A settings fan-out failure
+        degrades to the output service's env-var default, not an error."""
+        try:
+            defaults = _settings_client().analysis_defaults(user_id=principal.user_id)
+        except Exception as exc:  # pragma: no cover - network degradation
+            log.warning("settings fan-out failed for benchmark dims: %s", exc)
+            return None, None
+        sector = defaults.get("sector")
+        size_band = defaults.get("size_band")
+        return (
+            sector if isinstance(sector, str) and sector else None,
+            size_band if isinstance(size_band, str) and size_band else None,
+        )
+
     def _principal(
         authorization: Annotated[str | None, Header(alias="Authorization")] = None,
     ) -> Principal:
@@ -597,6 +614,17 @@ def create_app(
             _deal_scoped(principal, run["deal_id"])
         return run
 
+    @app.get("/bff/deals/{deal_id}/runs/{run_id}/progress")
+    async def run_progress(
+        principal: Annotated[Principal, Depends(_principal)],
+        deal_id: str,
+        run_id: str,
+    ) -> dict[str, Any]:
+        """AGENTS_23 stage tracker: which pipeline stages have advanced +
+        preliminary flags. Deal-scoped like every other deal surface."""
+        _deal_scoped(principal, deal_id)
+        return _agents().run_progress(deal_id, run_id)
+
     @app.get("/bff/agents/runs")
     async def list_runs(principal: Annotated[Principal, Depends(_principal)]) -> dict[str, Any]:
         # P2-1: never hand a principal another tenant's runs. Filter the
@@ -613,12 +641,30 @@ def create_app(
 
     # ------------------------------------------------------------- models / simulator
 
+    def _require_models_allowed(deal_id: str) -> None:
+        """AGENTS_24: screening is a red-flag scan, not a valuation — DCF/LBO are
+        a full-deal capability. Enforce ``ScreeningPolicy.run_financial_models``
+        at the point the user triggers a model, reading the deal's mode from its
+        version log (the system-of-record). A mode fan-out failure fails open
+        (models run) rather than blocking a legitimate full deal."""
+        try:
+            mode = _agents().deal_mode(deal_id)
+        except Exception as exc:  # pragma: no cover - network degradation
+            log.warning("deal-mode fan-out failed, allowing model run: %s", exc)
+            return
+        if not ScreeningPolicy(DealMode(mode)).run_financial_models:
+            raise HTTPException(
+                status_code=409,
+                detail="Screening deals do not run DCF/LBO — upgrade to full first.",
+            )
+
     @app.post("/bff/models/dcf", status_code=201)
     async def run_dcf(
         principal: Annotated[Principal, Depends(_principal)],
         deal_id: Annotated[str, Query()],
     ) -> dict[str, Any]:
         _deal_scoped(principal, deal_id)
+        _require_models_allowed(deal_id)
         return _models().run_dcf(deal_id)
 
     @app.post("/bff/models/lbo", status_code=201)
@@ -627,6 +673,7 @@ def create_app(
         deal_id: Annotated[str, Query()],
     ) -> dict[str, Any]:
         _deal_scoped(principal, deal_id)
+        _require_models_allowed(deal_id)
         return _models().run_lbo(deal_id)
 
     @app.get("/bff/models/{run_id}/excel")
@@ -657,8 +704,17 @@ def create_app(
     ) -> dict[str, Any]:
         _deal_scoped(principal, deal_id)
         # Forward the org id so the output service resolves the white-label
-        # brand for the rendered PDFs (AGENTS_19 §2.9).
-        return _output().build_pack(deal_id, organization_id=_org_id_for(principal))
+        # brand for the rendered PDFs (AGENTS_19 §2.9), plus THIS deal's
+        # anonymised benchmark dims (AGENTS_25) from the same analysis-defaults
+        # source the run reads — so the pack's benchmark chip reflects the deal's
+        # sector, not the output service's env-var fallback.
+        sector, size_band = _benchmark_dims_for(principal)
+        return _output().build_pack(
+            deal_id,
+            organization_id=_org_id_for(principal),
+            sector=sector,
+            size_band=size_band,
+        )
 
     @app.get("/bff/output/{deal_id}/ebitda-bridge")
     async def ebitda_bridge(

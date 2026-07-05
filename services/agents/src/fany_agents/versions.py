@@ -42,6 +42,10 @@ class VersionStore:
         document_set_hash: str,
         adjusted_financials: dict[str, Any] | None,
         status: str = "completed",
+        mode: str = "full",
+        sector: str | None = None,
+        size_band: str | None = None,
+        document_type_hashes: dict[str, str] | None = None,
     ) -> AnalysisVersion:
         with self._lock:
             existing = self._by_deal.setdefault(deal_id, [])
@@ -55,10 +59,34 @@ class VersionStore:
                 document_set_hash=document_set_hash,
                 created_at=_now(),
                 status=status,
+                mode=mode,
+                sector=sector,
+                size_band=size_band,
+                document_type_hashes=document_type_hashes or {},
                 adjusted_financials=adjusted_financials,
             )
             existing.append(snapshot)
             return snapshot
+
+    def conversion_stats(self) -> dict[str, int | float]:
+        """AGENTS_24/25 funnel metric: how many screened deals converted to full.
+
+        A deal counts as *screened* if any version ran in screening mode, and as
+        *converted* if it also has a later full version — the screened→full
+        upgrade the plan calls "the company's best sales metric"."""
+        with self._lock:
+            deals = list(self._by_deal.values())
+        screened = converted = 0
+        for versions in deals:
+            modes = [v.mode for v in versions]
+            if "screening" not in modes:
+                continue
+            screened += 1
+            first_screen = modes.index("screening")
+            if "full" in modes[first_screen + 1 :]:
+                converted += 1
+        rate = round(converted / screened, 4) if screened else 0.0
+        return {"screened": screened, "converted": converted, "conversion_rate": rate}
 
     def list(self, deal_id: str) -> list[AnalysisVersion]:
         with self._lock:
@@ -110,6 +138,10 @@ class PostgresVersionStore(VersionStore):
         document_set_hash: str,
         adjusted_financials: dict[str, Any] | None,
         status: str = "completed",
+        mode: str = "full",
+        sector: str | None = None,
+        size_band: str | None = None,
+        document_type_hashes: dict[str, str] | None = None,
     ) -> AnalysisVersion:  # pragma: no cover - integration only
         import json
 
@@ -131,6 +163,10 @@ class PostgresVersionStore(VersionStore):
             document_set_hash=document_set_hash,
             created_at=_now(),
             status=status,
+            mode=mode,
+            sector=sector,
+            size_band=size_band,
+            document_type_hashes=document_type_hashes or {},
             adjusted_financials=adjusted_financials,
         )
         with conn.cursor() as cur:
@@ -176,6 +212,27 @@ class PostgresVersionStore(VersionStore):
     def latest(self, deal_id: str) -> AnalysisVersion | None:  # pragma: no cover
         versions = self.list(deal_id)
         return versions[-1] if versions else None
+
+    def conversion_stats(self) -> dict[str, int | float]:  # pragma: no cover - integration only
+        # ponytail: proxy — "screened AND has a full version" (screening is v1,
+        # the upgrade mints a later full v), so this equals the ordered in-memory
+        # check for the real workflow. A window function if funnel edge cases matter.
+        conn = self._connect()
+        with conn.cursor() as cur:
+            cur.execute(
+                """SELECT
+                       COUNT(*) FILTER (WHERE screened),
+                       COUNT(*) FILTER (WHERE screened AND has_full)
+                   FROM (
+                       SELECT deal_id,
+                              bool_or(payload->>'mode' = 'screening') AS screened,
+                              bool_or(payload->>'mode' = 'full')      AS has_full
+                       FROM analysis_versions GROUP BY deal_id
+                   ) d"""
+            )
+            screened, converted = (int(x) for x in cur.fetchone())
+        rate = round(converted / screened, 4) if screened else 0.0
+        return {"screened": screened, "converted": converted, "conversion_rate": rate}
 
 
 def get_version_store(dsn: str | None = None) -> VersionStore:

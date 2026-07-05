@@ -55,6 +55,43 @@ def test_progress_shows_stages_and_preliminary_flags(runner, registry) -> None:
     assert all(f["status"] == "FINAL" for f in prog["preliminary_flags"])
 
 
+def test_progress_is_emitted_mid_run_not_replayed(runner, registry) -> None:
+    """Fable review P1 #7: stages + preliminary flags exist BEFORE run completion.
+
+    The second specialist (revenue) probes the live tracker while the run is
+    still executing: it must already see the upstream stages, the first
+    specialist's ``agents`` event, and that specialist's flags badged
+    PRELIMINARY — proving progress is emitted mid-run, not replayed after.
+    """
+    from fany_agents.protocol import AgentResult
+
+    registry.register(StubSpecialist("expense", confidence=0.9, flags=2))
+    app = create_app(runner=runner)
+    client = TestClient(app)
+    captured: list[dict] = []
+
+    class Probe:
+        name = "revenue"
+
+        def run(self, *, deal_id, graph_slice, rule_adjustments, rule_flags, context=None):
+            run_id = (context or {}).get("run_id", "")
+            captured.append(app.state.progress.snapshot(run_id))
+            return AgentResult(agent_name="revenue", confidence=0.9)
+
+    registry.register(Probe())
+    r = client.post(f"/agents/run?deal_id={DEAL}", json={"graph_slice": pl_graph()})
+    assert r.status_code == 201, r.text
+
+    assert captured, "revenue specialist never ran"
+    snap = captured[0]
+    assert snap["complete"] is False  # run still going when probed
+    stages = {e["stage"] for e in snap["stages"]}
+    assert {"ingested", "extracted", "linked", "agents"} <= stages
+    assert any(e.get("agent") == "expense" for e in snap["stages"])
+    assert snap["preliminary_flags"]
+    assert all(f["status"] == "PRELIMINARY" for f in snap["preliminary_flags"])
+
+
 def test_progress_sse_stream(runner, registry) -> None:
     client = _client(runner, registry)
     run_id = _run(client)

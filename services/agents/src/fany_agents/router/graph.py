@@ -100,12 +100,16 @@ class RouterGraph:
         registry: SpecialistRegistry,
         harness: Any | None = None,
         checkpointer: Any | None = None,
+        progress_sink: Any | None = None,
     ) -> None:
         from langgraph.checkpoint.memory import MemorySaver
 
         self.registry = registry
         self.harness = harness
         self.checkpointer = checkpointer if checkpointer is not None else MemorySaver()
+        # AGENTS_23: optional ``sink(run_id, stage, **detail)`` invoked as each
+        # specialist completes, so the portal stage tracker advances mid-run.
+        self.progress_sink = progress_sink
         self._app = self._build()
 
     # ----------------------------------------------------------- node fns
@@ -200,11 +204,29 @@ class RouterGraph:
                 ).model_dump(mode="json")
                 dispatched.append(specialist_name)
                 self._emit(state, "agent.skipped", specialist=specialist_name)
+                self._progress(
+                    state,
+                    "agents",
+                    agent=specialist_name,
+                    index=len(dispatched),
+                    total=len(plan),
+                    flags=[],
+                )
                 continue
             self._emit(state, "agent.dispatched", specialist=specialist_name)
             result = self._invoke_specialist(agent, state, context)
             results[specialist_name] = result.model_dump(mode="json")
             dispatched.append(specialist_name)
+            # AGENTS_23 mid-run progress: this specialist is DONE while the rest
+            # of the run is still going — its flags are the preliminary answer.
+            self._progress(
+                state,
+                "agents",
+                agent=specialist_name,
+                index=len(dispatched),
+                total=len(plan),
+                flags=list(results[specialist_name].get("flags", []) or []),
+            )
             if result.status == "failed":
                 failed.append(specialist_name)
                 self._emit(
@@ -492,6 +514,14 @@ class RouterGraph:
         return {"adjusted_financials": payload, "status": status}
 
     # ----------------------------------------------------------- helpers
+    def _progress(self, state: RouterState, stage: str, **detail: Any) -> None:
+        if self.progress_sink is None:
+            return
+        try:
+            self.progress_sink(state.get("run_id", ""), stage, **detail)
+        except Exception:  # pragma: no cover - progress must never break a run
+            log.warning("progress sink failed for stage %s", stage, exc_info=True)
+
     def _emit(self, state: RouterState, event: str, **extra: Any) -> None:
         if self.harness is None:
             return

@@ -24,6 +24,7 @@ from fany_config import (
     ScreeningPolicy,
     diff_analyses,
     document_set_hash,
+    document_type_hashes,
 )
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -34,9 +35,33 @@ from fany_agents.harness.runner import AgentsRunner as _Runner  # noqa: F401  (r
 from fany_agents.incremental import blast_radius, filter_slice_to_specialists
 from fany_agents.signal import compute_signal
 from fany_agents.specialists import default_registry
-from fany_agents.versions import ProgressTracker, VersionStore, get_version_store
+from fany_agents.versions import ProgressTracker, get_version_store
 
 # --------------------------------------------------------------------------- models
+
+
+def merge_graph_slices(
+    parent: dict[str, Any] | None, child: dict[str, Any] | None
+) -> dict[str, Any] | None:
+    """AGENTS_24 upgrade carry-over: union of the screening run's extracted
+    nodes and the upgrade body's nodes, keyed by ULID (child wins — a re-sent
+    ULID means the caller re-extracted it). The upgrade only needs to send
+    documents new since the screen; unchanged extractions carry over
+    server-side instead of by caller convention."""
+    if not parent:
+        return child
+    if not child:
+        return parent
+    merged: dict[str, dict[str, Any]] = {}
+    extra: list[dict[str, Any]] = []  # nodes without a ulid keep insertion order
+    for n in list(parent.get("nodes", [])) + list(child.get("nodes", [])):
+        if isinstance(n, dict) and n.get("ulid"):
+            merged[str(n["ulid"])] = n
+        else:
+            extra.append(n)
+    child_edges = list(child.get("edges", []))
+    edges = child_edges + [e for e in parent.get("edges", []) if e not in child_edges]
+    return {**parent, **child, "nodes": list(merged.values()) + extra, "edges": edges}
 
 
 class RunRequest(BaseModel):
@@ -75,6 +100,15 @@ class RunRequest(BaseModel):
             "AGENTS_23 incremental re-run: document types that changed since the "
             "last version. Only affected specialists re-run (full re-run when the "
             "blast radius is too wide or a type is unknown)."
+        ),
+    )
+    detect_changed_documents: bool = Field(
+        default=False,
+        description=(
+            "AGENTS_23 auto-detection (P2 #14): derive changed_document_types by "
+            "diffing this slice's per-type fingerprint against the deal's latest "
+            "version, instead of the caller saying what changed. Ignored when "
+            "changed_document_types is supplied or no prior version exists."
         ),
     )
 
@@ -197,17 +231,33 @@ def create_app(
         """Run the pipeline under the mode's policy, record a version + progress."""
         policy = ScreeningPolicy(DealMode(body.mode))
         graph_slice = body.graph_slice
+        # AGENTS_23 auto-detection (P2 #14): diff this slice's per-type
+        # fingerprint against the latest version's to derive what changed —
+        # the caller opts in instead of hand-writing changed_document_types.
+        # An empty diff (identical data room) keeps the existing contract:
+        # falsy changed types -> no pruning -> full re-run.
+        changed_types = body.changed_document_types
+        if graph_slice is not None and changed_types is None and body.detect_changed_documents:
+            prior = app.state.versions.latest(deal_id)
+            if prior is not None and prior.document_type_hashes:
+                current = document_type_hashes(graph_slice.get("nodes", []))
+                changed_types = sorted(
+                    {t for t, h in current.items() if prior.document_type_hashes.get(t) != h}
+                    | {t for t in prior.document_type_hashes if t not in current}
+                )
         # AGENTS_23: incremental re-run — prune the slice to only the specialists
         # whose inputs changed, so a drip of new documents does not re-run all
         # five agents. A wide/unknown blast radius falls back to a full re-run.
-        if graph_slice is not None and body.changed_document_types:
-            affected = blast_radius(body.changed_document_types)
+        if graph_slice is not None and changed_types:
+            affected = blast_radius(changed_types)
             if affected is not None:
                 graph_slice = filter_slice_to_specialists(graph_slice, affected)
         # AGENTS_24: screening caps the document set — the same engine, fewer docs.
         if graph_slice is not None and policy.max_documents is not None:
             nodes = graph_slice.get("nodes", [])
-            doc_nodes = [n for n in nodes if isinstance(n, dict) and n.get("label") == "SourceDocument"]
+            doc_nodes = [
+                n for n in nodes if isinstance(n, dict) and n.get("label") == "SourceDocument"
+            ]
             if len(doc_nodes) > policy.max_documents:
                 keep = {id(n) for n in doc_nodes[: policy.max_documents]}
                 graph_slice = {
@@ -232,7 +282,20 @@ def create_app(
             organization_id=body.organization_id,
             deal_credit_fraction=credit_fraction,
             llm_category=policy.llm_category,
+            progress_sink=_progress_sink,
         )
+
+    def _progress_sink(run_id: str, stage: str, **detail: Any) -> None:
+        """AGENTS_23 live progress: called by the runner/router DURING the run.
+
+        Each ``agents`` event carries the specialist's flags; the first
+        specialist to surface any becomes the preliminary answer — visible in
+        the portal stage tracker before the run completes."""
+        progress: ProgressTracker = app.state.progress
+        flags = detail.pop("flags", None)
+        progress.emit(run_id, stage, **detail)
+        if flags and not progress.snapshot(run_id)["preliminary_flags"]:
+            progress.add_preliminary_flags(run_id, flags)
 
     def _record_benchmarks(state: Any, body: RunRequest) -> None:
         """AGENTS_25 write-on-completion: forward the analysis to the benchmark
@@ -254,35 +317,46 @@ def create_app(
             }
         )
 
-    def _emit_progress_and_version(state: Any, deal_id: str) -> None:
-        # AGENTS_23: record an append-only analysis version + emit the stage
-        # events the progress tracker replays to the portal. The run is
-        # synchronous here, so we emit the ordered stages on completion; an
-        # async pipeline emits them live on the same tracker.
+    def _emit_progress_and_version(state: Any, deal_id: str, body: RunRequest) -> None:
+        # AGENTS_23: record an append-only analysis version + finish the
+        # progress trail. The upstream + per-specialist stages were emitted
+        # LIVE during the run via _progress_sink; only the tail (outputs,
+        # completed) belongs here. The replay below is a fallback for a runner
+        # that did not call the sink (e.g. an injected stub).
         progress: ProgressTracker = app.state.progress
         node_ulids = [
             str(n.get("ulid"))
             for n in (state.graph_slice.get("nodes", []) if state.graph_slice else [])
             if isinstance(n, dict) and n.get("ulid")
         ]
-        af = state.adjusted_financials or {}
-        flags = af.get("flags", []) if isinstance(af, dict) else []
-        for stage in ("ingested", "extracted", "linked"):
-            progress.emit(state.run_id, stage, deal_id=deal_id)
-        for i, agent in enumerate(state.dispatched, start=1):
-            progress.emit(state.run_id, "agents", agent=agent, index=i, total=len(state.dispatched))
-            if i == 1 and flags:
-                # First specialist done -> surface preliminary flags immediately.
-                progress.add_preliminary_flags(state.run_id, flags)
+        if not progress.snapshot(state.run_id)["stages"]:
+            af = state.adjusted_financials or {}
+            flags = af.get("flags", []) if isinstance(af, dict) else []
+            for stage in ("ingested", "extracted", "linked"):
+                progress.emit(state.run_id, stage, deal_id=deal_id)
+            for i, agent in enumerate(state.dispatched, start=1):
+                progress.emit(
+                    state.run_id, "agents", agent=agent, index=i, total=len(state.dispatched)
+                )
+                if i == 1 and flags:
+                    progress.add_preliminary_flags(state.run_id, flags)
         progress.emit(state.run_id, "outputs", deal_id=deal_id)
         if state.status in ("completed", "partial"):
             progress.emit(state.run_id, "completed", status=state.status)
+        # Fingerprint the ORIGINAL body slice when present, not the pruned run
+        # slice — an incremental run must not shrink the recorded fingerprint
+        # or the next auto-detection would see phantom changes.
+        fp_slice = body.graph_slice if body.graph_slice is not None else (state.graph_slice or {})
         app.state.versions.record(
             deal_id,
             run_id=state.run_id,
             document_set_hash=document_set_hash(node_ulids),
             adjusted_financials=state.adjusted_financials,
             status=state.status,
+            mode=body.mode,
+            sector=body.sector,
+            size_band=body.size_band,
+            document_type_hashes=document_type_hashes(fp_slice.get("nodes", [])),
         )
 
     @app.post("/agents/run", response_model=RunResponse, status_code=201)
@@ -291,7 +365,7 @@ def create_app(
         deal_id: Annotated[str, "Deal ULID to run the pipeline for"],
     ) -> RunResponse:
         state = _run_and_record(deal_id, body)
-        _emit_progress_and_version(state, deal_id)
+        _emit_progress_and_version(state, deal_id, body)
         _record_benchmarks(state, body)
         policy = ScreeningPolicy(DealMode(body.mode))
         return RunResponse(
@@ -307,19 +381,38 @@ def create_app(
         )
 
     @app.post("/deals/{deal_id}/upgrade", response_model=RunResponse, status_code=201)
-    async def upgrade_to_full(
-        deal_id: str, body: RunRequest | None = None
-    ) -> RunResponse:
+    async def upgrade_to_full(deal_id: str, body: RunRequest | None = None) -> RunResponse:
         """AGENTS_24: promote a screening deal to a full FDD run.
 
         The full run is an incremental re-run flavoured as a mode upgrade —
-        screening extractions carry over via the graph slice, so unchanged
-        documents are not re-extracted.
+        the screening run's extracted slice is merged into the upgrade's slice
+        server-side (union by node ULID, upgrade body wins), so the caller only
+        sends documents new since the screen and unchanged documents are not
+        re-extracted.
         """
         base = body or RunRequest()
-        full_body = base.model_copy(update={"mode": "full"})
+        update: dict[str, Any] = {"mode": "full"}
+        # Carry-over: only when the caller sends a slice. A body-less upgrade
+        # keeps loading the full slice from the graph service — defaulting to
+        # the screen's stored slice would freeze the run at the screening
+        # document cap.
+        if base.graph_slice is not None:
+            screen = next(
+                (
+                    v
+                    for v in reversed(app.state.versions.list(deal_id))
+                    if v.mode == DealMode.SCREENING.value
+                ),
+                None,
+            )
+            parent_state = _runner().get_run(screen.run_id) if screen else None
+            if parent_state is not None:
+                update["graph_slice"] = merge_graph_slices(
+                    parent_state.graph_slice, base.graph_slice
+                )
+        full_body = base.model_copy(update=update)
         state = _run_and_record(deal_id, full_body, parent_mode=DealMode.SCREENING)
-        _emit_progress_and_version(state, deal_id)
+        _emit_progress_and_version(state, deal_id, full_body)
         # A screening->full upgrade is a completed full run: it must accrue to the
         # benchmark corpus too, or converted deals silently under-feed the moat.
         _record_benchmarks(state, full_body)
@@ -354,6 +447,22 @@ def create_app(
     async def list_versions(deal_id: str) -> dict[str, Any]:
         versions: list[AnalysisVersion] = app.state.versions.list(deal_id)
         return {"deal_id": deal_id, "versions": [v.summary() for v in versions]}
+
+    @app.get("/deals/{deal_id}/mode")
+    async def deal_mode(deal_id: str) -> dict[str, str]:
+        """The deal's current mode from its latest version (AGENTS_24).
+
+        The system-of-record other services gate on — e.g. the portal refuses
+        DCF/LBO for a screening deal. A deal that has never run is treated as
+        ``full`` (it can't be a screen if there is no screening run)."""
+        latest = app.state.versions.latest(deal_id)
+        return {"deal_id": deal_id, "mode": latest.mode if latest else "full"}
+
+    @app.get("/stats/screening-conversion")
+    async def screening_conversion() -> dict[str, Any]:
+        """AGENTS_24/25 funnel metric: screened→full conversion (the sales stat)."""
+        stats: dict[str, Any] = app.state.versions.conversion_stats()
+        return stats
 
     @app.get("/deals/{deal_id}/diff")
     async def deal_diff(

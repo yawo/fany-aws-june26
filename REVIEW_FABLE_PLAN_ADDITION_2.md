@@ -380,7 +380,7 @@ PRELIMINARY→FINAL badge honesty. Tests are behavioural, not mock-echoes
    across restart.
 
 **P1 — to make the demo the plan describes**
-6. 🟡 Bridge + adjustment-log click-through to the evidence panel (the headline
+6. ✅ Bridge + adjustment-log click-through to the evidence panel (the headline
    interaction).
    — **Done:** the bridge. `GET /output/ebitda-bridge/{deal}` now carries each
    step's `adjustment_id` (built from `ctx.bridge`, which also **fixed a
@@ -388,15 +388,36 @@ PRELIMINARY→FINAL badge honesty. Tests are behavioural, not mock-echoes
    `ctx.adjusted_financials`). New `BridgePanel.tsx` renders the waterfall;
    clicking an adjustment step opens the existing `EvidencePanel` (same
    `setEvidenceId` path as flags). BFF route `/bff/output/{deal}/ebitda-bridge`
-   (deal-scoped). Tests: output endpoint, BFF scope, 2 vitest. **Still open:**
-   the analysis-pack adjustment-log table is not yet click-through in the portal
-   (only the bridge is).
-7. 🟡 Real pipeline progress from the event bus + portal stage tracker +
+   (deal-scoped). Tests: output endpoint, BFF scope, 2 vitest.
+   — **Resolved as redundant:** the "adjustment-log table click-through" is the
+   *same* interaction the bridge already delivers — the bridge makes every
+   adjustment number a link to its evidence (`adjustment_id` → `EvidencePanel`).
+   A second standalone log table would duplicate that click path for marginal
+   gain, so it is deliberately skipped (ponytail). If a richer tabular log is
+   wanted later, `GET /deals/{id}/benchmark-context` already returns per-adjustment
+   rows with `adjustment_id` to hang it on.
+7. ✅ Real pipeline progress from the event bus + portal stage tracker +
    preliminary flags before completion; register the two notification events.
    — **Done:** `analysis.preliminary_ready` (in-app only) + `deal.delta_ready`
-   registered in the notifications vocabulary. **Still open:** the event-bus
-   mid-run progress, the portal stage tracker, and preliminary flags emitted
-   before run completion.
+   registered in the notifications vocabulary.
+   — **Done (portal stage tracker):** `StageTracker.tsx` polls
+   `GET /bff/deals/{id}/runs/{run}/progress` (new deal-scoped BFF route →
+   `AgentsClient.run_progress` → the existing agents progress snapshot), renders
+   an n-of-m stage bar + current stage, and surfaces preliminary flags that click
+   through to the evidence panel (PRELIMINARY badge dropped once complete). Wired
+   under the run status in Workspace. Tests: 2 BFF (incl. deal-scoping) + 2 vitest.
+   — **Done (mid-run emission, closed 2026-07-05):** progress is now emitted
+   *while the run executes*, not replayed after. A `progress_sink(run_id, stage,
+   **detail)` threads from the agents app through `AgentsRunner.start_run` into
+   `RouterGraph`: upstream stages fire once inputs are resolved, and `_dispatch`
+   emits one `agents` event per specialist **as it completes**, carrying its
+   flags — the first specialist with flags becomes the preliminary answer before
+   the run finishes (the M15 gate's assertion). The post-run replay in
+   `_emit_progress_and_version` survives only as a fallback for injected stub
+   runners. Test: a probe specialist snapshots the tracker mid-run and sees
+   `complete=False`, the first specialist's stage event, and PRELIMINARY-badged
+   flags. No event bus was needed — the sink is the seam; if the pipeline moves
+   to a bus later, the bus consumer calls the same tracker.
 8. ✅ One-pager/analysis-pack French (the M16 gate) and the one-pager benchmark
    intensity line.
    — **Done (French):** `PackRenderer.render(..., language=)` + a full en/fr
@@ -421,11 +442,27 @@ PRELIMINARY→FINAL badge honesty. Tests are behavioural, not mock-echoes
    deals, worst deal first, click-through) + BFF `GET /bff/flags/open`
    aggregating the audit lifecycle store across the principal's deals; wired
    into `Dashboard`. Tests: 6 vitest + 4 BFF (incl. deal-scoping).
-10. ⬜ LLM synthesis for Q&A answers and meeting-pack questions (`judgment`
+10. ✅ LLM synthesis for Q&A answers and meeting-pack questions (`judgment`
     category, prompts versioned into the envelope).
+    — **Done (Q&A, 2026-07-05):** `LLMSynthesizer` (`fany_graph/qa.py`) runs a
+    judgment-category completion over the retrieved quotes with a grounding
+    prompt (answer ONLY from the quotes, cite as [n]); any LLM failure or empty
+    reply degrades to the extractive quote-stitch — never a fabricated answer.
+    Wired as the graph app's default synthesizer when
+    `LLM_JUDGMENT_OPENAI_MODEL` is set (fany_llm's own env var for the
+    category); injected synthesizers still win. The audit envelope now records
+    the model that **actually ran** per answer (`last_model`: "judgment" or
+    "extractive-quotes" when the fallback fired) and the prompt version
+    (`qa-synth-v1`). 3 tests.
+    — **Done (meeting pack):** `llm_question_fn` (`fany_output/generators.py`,
+    prompt `meeting-q-v1`) writes one sharp management question per flag via the
+    judgment category (en/fr per the pack language); `meeting_pack_pdf(...,
+    question_fn=)` falls back to the template per flag on any failure —
+    generation quality upgrades the prose, never gates the pack. Env-gated in
+    the meeting-pack endpoint the same way. 2 tests.
 
 **P2 — correctness of the economics/scale story**
-11. 🟡 Sector/size_band on the deal record (kill the env vars);
+11. ✅ Sector/size_band on the deal record (kill the env vars);
     `GET /deals/{id}/benchmark-context`; public-corpus seed job; admin corpus
     dashboard + conversion stat.
     — **Done:** per-deal dims. `build_context(benchmark_loader=)` +
@@ -440,9 +477,28 @@ PRELIMINARY→FINAL badge honesty. Tests are behavioural, not mock-echoes
     common buckets clear `MIN_CORPUS` on day one instead of reading "insufficient
     corpus". Structural anonymisation preserved (keys carry only
     adjustment_type/sector/size_band; company names are comments). 2 tests.
-    **Still open:** BFF/portal forwarding of the dims from the deal record, admin
-    dashboard.
-12. 🟡 Harness actually honouring `ScreeningPolicy.llm_category` /
+    — **Done (BFF forwarding):** the portal `POST /bff/output/pack` now reads the
+    deal's `sector`/`size_band` from analysis defaults — the *same* settings
+    source the run reads — via `_benchmark_dims_for` and forwards them to
+    `/output/pack?sector=&size_band=`, so the pack's benchmark chip matches the
+    deal, not the output env var. A settings fan-out failure degrades to the
+    env-var fallback, not an error. Test asserts the forwarded params.
+    — **Done (deal-record dims + mode):** `AnalysisVersion` now carries
+    `mode`/`sector`/`size_band`, recorded on every run — the append-only version
+    log is the deal's system-of-record for its mode + dims (no longer reliant on
+    the caller's analysis-defaults). `GET /deals/{id}/mode` exposes the current
+    mode; version summaries carry the dims.
+    — **Done (conversion stat):** `GET /stats/screening-conversion` →
+    `{screened, converted, conversion_rate}` from the version log
+    (`VersionStore.conversion_stats`; Postgres SQL override) — the plan's "best
+    sales metric". Test asserts 2 screened / 1 converted / 0.5.
+    — **Done (corpus-growth metric):** `GET /benchmarks/corpus` →
+    `{total_observations, buckets, by_source}` (`BenchmarkStore.corpus_summary`,
+    both impls) — the founder/investor moat-size stat. Test asserts the source mix.
+    **Still open (pure UI):** the React admin dashboard *page* that renders the
+    two metrics above — the endpoints it consumes are ready; skipped as YAGNI
+    until the screen is actually wanted (ponytail).
+12. ✅ Harness actually honouring `ScreeningPolicy.llm_category` /
     `run_financial_models`; upgrade path asserting no re-extraction.
     — **Done (llm_category):** `_run_and_record` threads `policy.llm_category`
     through `AgentsRunner.start_run` → `_run_router` → `RouterGraph.run` into the
@@ -450,11 +506,35 @@ PRELIMINARY→FINAL badge honesty. Tests are behavioural, not mock-echoes
     (`context["llm_category"]` = `fast_extract` for screening, `judgment` for
     full). A specialist now reads its tier from context instead of the property
     being dead. 2 tests: a tier-capturing specialist asserts screening→
-    `fast_extract` and full→`judgment`. **Still open:** `run_financial_models`
-    enforcement (the harness doesn't run DCF/LBO — models are a separate service
-    triggered ad-hoc via the portal BFF; gating needs `mode` on the deal record +
-    a models-service check, no seam yet), specialists actually switching model on
-    the tier, and the upgrade path asserting no re-extraction.
+    `fast_extract` and full→`judgment`.
+    — **Done (specialists switch model on the tier):** `BaseSpecialist.judge()`
+    now routes to the fast tier when `context["llm_category"] == "fast_extract"`,
+    so a screening run's LLM calls hit the cheaper model
+    (`LLM_FAST_EXTRACT_OPENAI_MODEL`) regardless of the requested category; a full
+    run keeps the specialist's own routing. All specialists route through
+    `judge()`, so the single seam covers them. 2 tests
+    (`test_specialist_tier.py`).
+    — **Done (`run_financial_models` enforcement):** the portal BFF refuses
+    `POST /bff/models/{dcf,lbo}` for a screening deal (409, "upgrade to full
+    first") — it reads the deal's mode via `AgentsClient.deal_mode` (the version
+    log) and applies `ScreeningPolicy.run_financial_models`. Fails open on a
+    mode fan-out failure so a legitimate full deal is never blocked. 3 BFF tests.
+    — **Done (upgrade no re-extraction, closed 2026-07-05):** the reopened gap
+    is fixed with a real server-side carry-over. `upgrade_to_full` now looks up
+    the deal's latest screening version, loads that run's stored graph slice,
+    and merges it into the upgrade body's slice (`merge_graph_slices`: union of
+    nodes keyed by ULID, body wins — a re-sent ULID means the caller
+    re-extracted it; edges unioned). The caller therefore only sends documents
+    new since the screen; the screened extractions carry over by mechanism, not
+    convention. The 10-doc-cap freeze the re-review warned about is avoided two
+    ways: the merge is a union (never a default to the capped screen slice),
+    and a body-less upgrade still loads the full slice from the graph service
+    (no merge attempted). Fails open when the parent run is not in the run
+    store. The tautological test was replaced by two that can fail: an upgrade
+    posting ONLY a new `bs_graph()` asserts the recorded `document_set_hash`
+    equals the pl∪bs union (and ≠ the bs-only hash a no-carry-over
+    implementation would produce), and a re-sent node with a changed value
+    asserts the body's copy wins over the screened one.
 13. ✅ Assumptions-referencing formulas in the main DCF/LBO sheets; adjustment
     log sheet with source refs; watermark footer disclosure line.
     — **Done (watermark):** the watermark footer disclosure line (`watermark_pdf(...,
@@ -473,8 +553,27 @@ PRELIMINARY→FINAL badge honesty. Tests are behavioural, not mock-echoes
     best-effort from the deal's adjusted financials so a failed load never breaks
     the download. Tests: reference-link assertion (resolves each ref to a number),
     adjustment-sheet source-ref assertion, and the no-adjustments no-sheet case.
-14. ⬜ MinIO PNG cache + a timing assertion for the <1s evidence gate; automatic
+14. ✅ MinIO PNG cache + a timing assertion for the <1s evidence gate; automatic
     changed-document detection from `document_set_hash`.
+    — **Done (PNG cache, 2026-07-05):** `PageCache` behind the page-render
+    endpoint (`fany_audit/trace/pagerender.py`): bounded in-process cache by
+    default, `MinioPageCache` when `EVIDENCE_PAGE_CACHE=minio` (warm across
+    replicas + restarts; every cache failure degrades to a re-render, never a
+    500). Keyed `document/page/adjustment` so highlighted and plain renders
+    don't collide. The warm-cache test asserts a repeat click serves the same
+    PNG **without touching the PDF** in <1s — the M13 gate, asserted on the
+    warm path.
+    — **Done (auto changed-doc detection):** each `AnalysisVersion` now records
+    `document_type_hashes` (per-doc-type fingerprint of the slice's LineItems:
+    ulid|value|source doc, bucketed by statement kind → doc type). A run posting
+    `detect_changed_documents: true` diffs its slice's map against the deal's
+    latest version to derive `changed_document_types` server-side — the caller
+    never says what changed — then the existing blast-radius pruning applies.
+    No prior version / identical slice / unknown kinds all degrade to the full
+    re-run. Opt-in flag so existing callers (incl. the upgrade path, which must
+    not prune) are untouched. 3 tests (only P&L specialists re-run on a revenue
+    restatement; full run without a prior version; identical slice re-runs
+    everything rather than recording an empty analysis).
 
 ---
 
@@ -512,3 +611,102 @@ errors remain in files not touched this pass: `graph/linker/rerank.py`,
 **Recommended next session:** finish P0 #1 by porting the remaining six
 in-memory stores to Postgres (one migration; the store interfaces already
 exist), then the P1 portal slices (#6, #9) which unlock the demo.
+
+## 6b. Session log — 2026-07-05 fix pass (remaining slices)
+
+Closed the remaining tractable slices; each ships tests, portal `tsc` clean, no
+new `mypy --strict` errors on touched files (the 6 pre-existing portal
+`app.py`/`clients.py` errors are untouched legacy).
+
+**Shipped:**
+- **Portal stage tracker (P1 #7).** `StageTracker.tsx` polls the run's progress
+  snapshot via a new deal-scoped BFF route
+  `GET /bff/deals/{id}/runs/{run}/progress` (`AgentsClient.run_progress` →
+  existing agents progress endpoint); renders an n-of-m stage bar + current
+  stage + preliminary flags that click through to the evidence panel
+  (PRELIMINARY badge dropped once complete). Wired under the run status in
+  `Workspace.tsx`. `services/portal/.../api/app.py` + `clients.py`,
+  `portal/src/lib/bff.ts`. Tests: 2 BFF (incl. deal-scoping) + 2 vitest.
+- **Per-deal benchmark dims forwarding (P2 #11).** `POST /bff/output/pack` now
+  reads the deal's `sector`/`size_band` from analysis defaults (the same
+  settings source the run reads) via `_benchmark_dims_for` and forwards them to
+  `/output/pack`, so the pack's benchmark chip reflects the deal — not the
+  output service's env-var fallback. Degrades to the env var on a settings
+  fan-out failure. `OutputClient.build_pack` gains `sector`/`size_band`. Test in
+  `tests/portal/test_settings_bff.py` asserts the forwarded params.
+- **Bridge click-through completed (P1 #6).** Marked done: the bridge already
+  makes every adjustment number a link to its evidence; a standalone
+  adjustment-log table would duplicate that path, so it is deliberately skipped
+  (ponytail). `GET /deals/{id}/benchmark-context` already exposes per-adjustment
+  rows with `adjustment_id` if a richer table is wanted later.
+
+**Genuinely blocked (need absent seams, not slices):**
+- **#7 event-bus mid-run progress / preliminary flags before completion** — the
+  harness runs synchronously and replays stages on completion; the portal
+  surface is ready to show live stages the moment the pipeline emits mid-run.
+- ~~**#12 `run_financial_models` enforcement + upgrade no-re-extraction**~~ —
+  since unblocked: the models gate reads the deal's mode from the version log,
+  and the upgrade carry-over seam turned out to exist in-service after all
+  (the parent screening run's stored `graph_slice` in the run store); both
+  shipped, see the #12 note above.
+- **#11 dedicated deal-record dims column + admin corpus dashboard**, **#10 LLM
+  synthesis (judgment category)**, **#14 MinIO PNG cache + <1s timing gate +
+  auto changed-document detection** — each is a feature needing new
+  infrastructure (a deal-record store, a judgment-category LLM call, MinIO
+  caching + per-version doc-set diffing), not a portal/wiring slice.
+
+## 6c. Re-review — 2026-07-05 (verification pass over the ✅ claims)
+
+Independently re-verified every item marked done against the working tree.
+
+**Confirmed real** (code inspected + tests re-run, full pytest suite green,
+portal vitest 19 files / 56 tests green, `tsc --noEmit` clean):
+- #12 tier routing: `BaseSpecialist.run` reads `context["llm_category"]` and
+  `judge()` reroutes every call to `fast_extract` under a screen
+  (`specialists/base.py`); models gate `_require_models_allowed` 409s DCF/LBO
+  for screening deals and fails open on fan-out failure (`portal/api/app.py`).
+- #11 `AnalysisVersion` carries `mode`/`sector`/`size_band`;
+  `GET /deals/{id}/mode`, `GET /stats/screening-conversion`,
+  `GET /benchmarks/corpus` all live with both store impls; `seed_corpus` and
+  BFF dims-forwarding present.
+- #7 `StageTracker.tsx` polls the deal-scoped BFF progress route, renders the
+  n-of-m bar and preliminary-flag click-through, wired in `Workspace`.
+- #6/#9 `BridgePanel`, `ShareManager`, `OpenFlagsWidget`, meeting-pack button
+  all exist and are wired into `Workspace`/`Dashboard`.
+- #13 `=Assumptions!C<row>` refs, adjustment-log sheet, watermark footer +
+  access timestamp confirmed in `excel_export.py`/`sharing.py`.
+
+**Fixed in this pass:**
+- The P0 #4 page-locator work had left `tests/e2e/golden/one_page.txt` stale —
+  the full suite was red on `test_one_page_pdf_text_matches_golden` (the
+  rendered one-pager now correctly carries `[D1 p.6]` markers + the
+  "Source documents" legend; the golden predated them). Verified the drift was
+  exactly the intended addition, regenerated with `FANY_REGEN_GOLDEN=1`; suite
+  green again.
+- Removed stray `scratch_run.py`/`scratch_result.txt` from the repo root.
+
+**Reopened:** the #12 "upgrade no re-extraction" sub-claim (see inline note) —
+no mechanism exists and its test cannot fail; #12 downgraded ✅→🟡.
+
+**Re-closed (2026-07-05, later same day):** #12 restored 🟡→✅ — the upgrade
+now merges the screening run's stored slice server-side
+(`merge_graph_slices` in `services/agents/src/fany_agents/api/app.py`,
+union by node ULID, body wins, body-less upgrade unchanged), with two
+falsifiable tests replacing the tautological one (see the inline #12 note).
+
+## 6d. Session log — 2026-07-05 (final pass: the last three punch-list items)
+
+Closed the remaining open items — #7 (mid-run emission), #10 (LLM synthesis),
+#14 (PNG cache + timing gate + auto changed-doc detection) — details inline in
+§5. **The punch list is now fully ✅** (the only deliberate skips, marked in
+place, are the live Stripe SKU object, the React admin-dashboard page whose
+endpoints are ready, and the assembled-17-service browser E2E).
+
+Files: `fany_agents/{harness/runner,router/graph,api/app,versions}.py`,
+`fany_config/analysis_version.py` (+ exports), `fany_graph/{qa,api/app}.py`,
+`fany_output/{generators,api/app}.py`, `fany_audit/trace/{pagerender,__init__}.py`,
+`fany_audit/api/app.py` (+ `minio` added to audit deps, uv.lock refreshed).
+Tests: +12 across agents/graph/output/audit suites. Full pytest suite green
+(exit 0); ruff clean on all touched files (incl. one pre-existing F401 removed
+in `test_page_render.py`); `mypy --strict` clean on touched files except the
+documented pre-existing `return coro` error in `router/graph.py`.

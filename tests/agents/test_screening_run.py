@@ -143,6 +143,90 @@ def test_full_run_dispatches_specialists_in_judgment_tier(runner, registry) -> N
     assert sink["llm_category"] == "judgment"
 
 
+def test_version_records_mode_and_dims(runner, registry) -> None:
+    """AGENTS_24/25: the version log is the deal's system-of-record for mode +
+    anonymised dims (no longer reliant on the caller's env-var defaults)."""
+    client = _client(runner, registry)
+    client.post(
+        f"/agents/run?deal_id={DEAL}",
+        json={"graph_slice": pl_graph(), "mode": "screening", "sector": "sw", "size_band": "s"},
+    )
+    v = client.get(f"/deals/{DEAL}/versions").json()["versions"][0]
+    assert v["mode"] == "screening"
+    assert v["sector"] == "sw" and v["size_band"] == "s"
+
+
+def test_deal_mode_endpoint_reflects_latest(runner, registry) -> None:
+    client = _client(runner, registry)
+    # Never-run deal reads as full (can't be a screen with no screening run).
+    assert client.get(f"/deals/{DEAL}/mode").json()["mode"] == "full"
+    client.post(
+        f"/agents/run?deal_id={DEAL}", json={"graph_slice": pl_graph(), "mode": "screening"}
+    )
+    assert client.get(f"/deals/{DEAL}/mode").json()["mode"] == "screening"
+    client.post(f"/deals/{DEAL}/upgrade", json={"graph_slice": pl_graph()})
+    assert client.get(f"/deals/{DEAL}/mode").json()["mode"] == "full"
+
+
+def test_upgrade_reuses_document_set_no_re_extraction(runner, registry) -> None:
+    """AGENTS_24 gate: the upgrade merges the screening run's extracted slice
+    server-side, so the caller sends ONLY documents new since the screen and
+    the screened extractions carry over without being re-sent/re-extracted."""
+    from fany_config import document_set_hash
+
+    from tests.agents.conftest import bs_graph
+
+    client = _client(runner, registry)
+    client.post(
+        f"/agents/run?deal_id={DEAL}", json={"graph_slice": pl_graph(), "mode": "screening"}
+    )
+    # The upgrade body carries only the NEW balance-sheet document.
+    up = client.post(f"/deals/{DEAL}/upgrade", json={"graph_slice": bs_graph()})
+    assert up.status_code == 201
+    versions = client.get(f"/deals/{DEAL}/versions").json()["versions"]
+    pl_ulids = [n["ulid"] for n in pl_graph()["nodes"]]
+    bs_ulids = [n["ulid"] for n in bs_graph()["nodes"]]
+    # The full run covered the UNION: screened extractions carried over even
+    # though the caller never re-sent them...
+    assert versions[1]["document_set_hash"] == document_set_hash(pl_ulids + bs_ulids)
+    # ...and not just what the caller sent (what a no-carry-over
+    # implementation would have produced).
+    assert versions[1]["document_set_hash"] != document_set_hash(bs_ulids)
+
+
+def test_upgrade_body_wins_over_screened_extraction(runner, registry) -> None:
+    """A re-sent ULID means the caller re-extracted it — the upgrade body's
+    version of the node replaces the screening run's copy."""
+    client = _client(runner, registry)
+    client.post(
+        f"/agents/run?deal_id={DEAL}", json={"graph_slice": pl_graph(), "mode": "screening"}
+    )
+    changed = pl_graph()
+    changed["nodes"][0]["value"] = 12_000_000.0
+    up = client.post(f"/deals/{DEAL}/upgrade", json={"graph_slice": changed})
+    assert up.status_code == 201
+    state = runner.get_run(up.json()["run_id"])
+    rev = next(n for n in state.graph_slice["nodes"] if n["ulid"].endswith("REV"))
+    assert rev["value"] == 12_000_000.0
+
+
+def test_screening_conversion_stat(runner, registry) -> None:
+    """AGENTS_24/25 funnel: screened→full conversion (the sales metric)."""
+    client = _client(runner, registry)
+    other = "01J0DEAL000000000000000002"
+    # Deal 1: screened then upgraded -> a conversion.
+    client.post(
+        f"/agents/run?deal_id={DEAL}", json={"graph_slice": pl_graph(), "mode": "screening"}
+    )
+    client.post(f"/deals/{DEAL}/upgrade", json={"graph_slice": pl_graph()})
+    # Deal 2: screened only -> counts as screened, not converted.
+    client.post(
+        f"/agents/run?deal_id={other}", json={"graph_slice": pl_graph(), "mode": "screening"}
+    )
+    stats = client.get("/stats/screening-conversion").json()
+    assert stats == {"screened": 2, "converted": 1, "conversion_rate": 0.5}
+
+
 def test_screening_caps_document_set(runner, registry) -> None:
     client = _client(runner, registry)
     # A 12-document data room in screening mode must not fail; the cap (<=10) is

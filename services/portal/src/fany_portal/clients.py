@@ -146,6 +146,18 @@ class AgentsClient:
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())
 
+    def run_progress(self, deal_id: str, run_id: str) -> dict[str, Any]:
+        """AGENTS_23 stage tracker: stages advanced + preliminary flags."""
+        resp = self._client.get(f"/deals/{deal_id}/runs/{run_id}/progress")
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
+    def deal_mode(self, deal_id: str) -> str:
+        """AGENTS_24: the deal's current mode ('screening' | 'full')."""
+        resp = self._client.get(f"/deals/{deal_id}/mode")
+        resp.raise_for_status()
+        return cast(str, resp.json().get("mode", "full"))
+
     def close(self) -> None:
         self._client.close()
 
@@ -260,10 +272,23 @@ class OutputClient:
         self.base_url = base_url.rstrip("/")
         self._client = _client(base_url, transport=transport)
 
-    def build_pack(self, deal_id: str, *, organization_id: str | None = None) -> dict[str, Any]:
+    def build_pack(
+        self,
+        deal_id: str,
+        *,
+        organization_id: str | None = None,
+        sector: str | None = None,
+        size_band: str | None = None,
+    ) -> dict[str, Any]:
         params: dict[str, Any] = {"deal_id": deal_id}
         if organization_id:
             params["organization_id"] = organization_id
+        # AGENTS_25: forward THIS deal's anonymised dims so the benchmark chip
+        # reflects the deal's sector, not the output service's env-var default.
+        if sector:
+            params["sector"] = sector
+        if size_band:
+            params["size_band"] = size_band
         resp = self._client.post("/output/pack", params=params)
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())

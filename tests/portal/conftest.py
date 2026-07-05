@@ -30,6 +30,7 @@ from fany_portal.clients import (
 from fastapi.testclient import TestClient
 
 DEAL = "01J0DEAL000000000000000001"
+SCREENING_DEAL = "01J0DEAL000000000000000009"
 DOC_ULID = "01J0DOC0000000000000000001"
 RUN_ID = "01J0RUN0000000000000000001"
 MODEL_RUN = "01J0MOD0000000000000000001"
@@ -151,6 +152,23 @@ def _handler(request: httpx.Request) -> httpx.Response:
         )
     if url == "/agents/runs":
         return httpx.Response(200, json={"runs": [], "count": 0})
+    if url.startswith("/deals/") and url.endswith("/mode") and request.method == "GET":
+        deal = url.split("/")[2]
+        mode = "screening" if deal == SCREENING_DEAL else "full"
+        return httpx.Response(200, json={"deal_id": deal, "mode": mode})
+    if url.endswith("/progress") and "/runs/" in url and request.method == "GET":
+        return httpx.Response(
+            200,
+            json={
+                "run_id": RUN_ID,
+                "stages": [{"stage": "ingested", "ts": "2026-01-01T00:00:00Z"}],
+                "current_stage": "ingested",
+                "stages_total": 6,
+                "stages_done": 1,
+                "preliminary_flags": [],
+                "complete": False,
+            },
+        )
     # --- models ---
     if url == "/models/dcf":
         return httpx.Response(
