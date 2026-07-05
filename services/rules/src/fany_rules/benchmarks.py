@@ -50,4 +50,78 @@ class InMemoryBenchmarkStore:
         return distribution(key, self._obs.get(k, []), dict(self._src.get(k, {})))
 
 
-__all__ = ["BenchmarkStore", "InMemoryBenchmarkStore"]
+class PostgresBenchmarkStore:
+    """Production benchmark store backed by postgres (Fable review P0 #1).
+
+    Each :meth:`record` inserts one anonymous observation into
+    ``benchmark_observations`` (schema in ``infra/init/rules_schema.sql``) so the
+    corpus survives a restart and accumulates across replicas — the moat is
+    durable, not per-process. Reads select the bucket's values + source mix.
+    Constructed lazily from the DSN so the service boots without a live postgres.
+    """
+
+    def __init__(self, dsn: str) -> None:  # pragma: no cover - integration only
+        self._dsn = dsn
+        self._conn: object | None = None
+
+    def _connect(self) -> object:  # pragma: no cover - integration only
+        if self._conn is not None:
+            return self._conn
+        import psycopg2
+
+        self._conn = psycopg2.connect(self._dsn)
+        return self._conn
+
+    def record(
+        self, key: BenchmarkKey, value: float, source: BenchmarkSource
+    ) -> None:  # pragma: no cover - integration only
+        conn = self._connect()
+        with conn.cursor() as cur:  # type: ignore[attr-defined]
+            cur.execute(
+                "INSERT INTO benchmark_observations "
+                "(adjustment_type, sector, size_band, value, source) "
+                "VALUES (%s, %s, %s, %s, %s)",
+                (key.adjustment_type, key.sector, key.size_band, value, source.value),
+            )
+            conn.commit()  # type: ignore[attr-defined]
+
+    def values(self, key: BenchmarkKey) -> list[float]:  # pragma: no cover - integration only
+        conn = self._connect()
+        with conn.cursor() as cur:  # type: ignore[attr-defined]
+            cur.execute(
+                "SELECT value FROM benchmark_observations "
+                "WHERE adjustment_type = %s AND sector = %s AND size_band = %s",
+                (key.adjustment_type, key.sector, key.size_band),
+            )
+            rows = cur.fetchall()
+        return [float(r[0]) for r in rows]
+
+    def get(self, key: BenchmarkKey) -> BenchmarkDistribution:  # pragma: no cover
+        conn = self._connect()
+        with conn.cursor() as cur:  # type: ignore[attr-defined]
+            cur.execute(
+                "SELECT value, source FROM benchmark_observations "
+                "WHERE adjustment_type = %s AND sector = %s AND size_band = %s",
+                (key.adjustment_type, key.sector, key.size_band),
+            )
+            rows = cur.fetchall()
+        vals = [float(r[0]) for r in rows]
+        mix: dict[str, int] = {}
+        for _v, src in rows:
+            mix[str(src)] = mix.get(str(src), 0) + 1
+        return distribution(key, vals, mix)
+
+
+def get_benchmark_store(dsn: str | None = None) -> BenchmarkStore:
+    """Return a benchmark store: postgres when a DSN is set, else in-memory."""
+    if dsn:
+        return PostgresBenchmarkStore(dsn)
+    return InMemoryBenchmarkStore()
+
+
+__all__ = [
+    "BenchmarkStore",
+    "InMemoryBenchmarkStore",
+    "PostgresBenchmarkStore",
+    "get_benchmark_store",
+]

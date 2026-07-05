@@ -52,7 +52,7 @@ class CreditService:
                 )
         return new_included
 
-    def consume(self, *, organization_id: str, amount: int = 1) -> int:
+    def consume(self, *, organization_id: str, amount: float = 1) -> float:
         """Mark ``amount`` deals as used against the included total.
 
         FULL_REVIEW_1 A2: the per-deal engagement billing path. The agents
@@ -78,9 +78,9 @@ class CreditService:
                 )
         return new_used
 
-    def remaining(self, *, organization_id: str) -> int:
+    def remaining(self, *, organization_id: str) -> float:
         used, included = self._store.get_credits(organization_id)
-        return max(0, included - used)
+        return max(0.0, included - used)
 
 
 __all__ = ["CreditService"]

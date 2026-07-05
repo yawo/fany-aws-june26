@@ -54,6 +54,32 @@ def test_handle_event_debits_one_credit_for_completed_run() -> None:
     assert used == 1  # one deal debited
 
 
+def test_handle_event_debits_fraction_for_screening_run() -> None:
+    """AGENTS_24: a screening pass costs 0.1 credit, not a full deal."""
+    store = InMemoryBillingStore()
+    credits = CreditService(store, sink=NullNotificationSink())
+    from fany_billing import BillingAccountCreate
+    store.create_account(
+        BillingAccountCreate(
+            organization_id="01HK153X000000000000000009",
+            stripe_customer_id="cust-1",
+        )
+    )
+    store.add_credits("01HK153X000000000000000009", 5)
+    consumer = RedisDealCompletionConsumer(credits, store, redis_url=None)
+    payload = {
+        "event": "run.finished",
+        "run_id": "01J0RUN00000000000000SCREEN",
+        "deal_id": "01J0DEAL000000000000000001",
+        "status": "completed",
+        "deal_credit_fraction": 0.1,
+        "extra": {"organization_id": "01HK153X000000000000000009"},
+    }
+    assert consumer._handle_event(payload) is True
+    used, _ = store.get_credits("01HK153X000000000000000009")
+    assert used == 0.1  # ten screenings burn one credit
+
+
 def test_handle_event_skips_non_completed_runs() -> None:
     store = InMemoryBillingStore()
     credits = CreditService(store)

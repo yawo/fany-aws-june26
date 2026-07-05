@@ -1895,6 +1895,79 @@ export interface Evidence {
   source_refs: EvidenceSourceRef[];
 }
 
+/** AGENTS_22: fetch the materiality-ranked meeting pack PDF WITH auth and open
+ * it in a new tab (a plain link can't carry the bearer token). */
+export async function downloadMeetingPack(dealId: string): Promise<void> {
+  const token = getAccessToken();
+  const headers = new Headers();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const resp = await fetch(`/bff/deals/${encodeURIComponent(dealId)}/meeting-pack`, {
+    method: "POST",
+    headers,
+  });
+  if (!resp.ok) {
+    if (resp.status === 401) {
+      clearAccessToken();
+      window.location.reload();
+    }
+    throw new BffError(`meeting pack ${resp.status}`, resp.status);
+  }
+  const url = URL.createObjectURL(await resp.blob());
+  window.open(url, "_blank", "noreferrer");
+}
+
+export interface ShareLinkRow {
+  id: string;
+  deal_id: string;
+  artifact: string;
+  recipient_email: string;
+  watermark: boolean;
+  created_at: string;
+  expires_at: string;
+  revoked: boolean;
+  access_count: number;
+  last_access: string | null;
+}
+
+/** AGENTS_26: mint an expiring, watermarked share link. */
+export function createShare(
+  dealId: string,
+  body: { artifact: string; recipient_email: string; expires_in_days?: number; watermark?: boolean },
+): Promise<{ id: string; token: string; url: string; expires_at: string }> {
+  return request(`/bff/deals/${encodeURIComponent(dealId)}/shares`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+/** AGENTS_26: the deal's share links + access log. */
+export function listShares(dealId: string): Promise<{ deal_id: string; shares: ShareLinkRow[] }> {
+  return request(`/bff/deals/${encodeURIComponent(dealId)}/shares`);
+}
+
+/** AGENTS_26: revoke a share link (dead immediately, durably). */
+export function revokeShare(dealId: string, shareId: string): Promise<void> {
+  return request(
+    `/bff/deals/${encodeURIComponent(dealId)}/shares/${encodeURIComponent(shareId)}`,
+    { method: "DELETE" },
+  );
+}
+
+export interface BridgeStep {
+  label: string;
+  value: number;
+  cumulative: number;
+  /** AGENTS_20: adjustment ULID for evidence click-through; null on anchors. */
+  adjustment_id: string | null;
+}
+
+/** AGENTS_20: the reported→adjusted EBITDA waterfall; each adjustment step is
+ * clickable through to the evidence panel. */
+export function getEbitdaBridge(dealId: string): Promise<{ deal_id: string; steps: BridgeStep[] }> {
+  return request(`/bff/output/${encodeURIComponent(dealId)}/ebitda-bridge`);
+}
+
 /** AGENTS_20: rule + version + confidence + source refs behind a number. */
 export function getEvidence(adjustmentId: string, dealId: string): Promise<Evidence> {
   return request(
@@ -1975,6 +2048,17 @@ export interface FlagState {
 /** AGENTS_22: the flag board (lifecycle states) for a deal. */
 export function getFlagBoard(dealId: string): Promise<{ deal_id: string; flags: FlagState[] }> {
   return request(`/bff/deals/${encodeURIComponent(dealId)}/flag-board`);
+}
+
+export interface OpenFlagsDeal {
+  deal_id: string;
+  open_count: number;
+  flags: FlagState[];
+}
+
+/** AGENTS_22 partner's Monday-morning view: open flags across all my deals. */
+export function getOpenFlags(): Promise<{ total_open: number; deals: OpenFlagsDeal[] }> {
+  return request(`/bff/flags/open`);
 }
 
 export function setFlagStatus(

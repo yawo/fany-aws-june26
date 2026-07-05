@@ -13,6 +13,7 @@ import {
 } from "../lib/bff";
 import { useToast } from "../hooks/useToast";
 import { TeamSelector } from "./teams/TeamSelector";
+import { OpenFlagsWidget } from "./OpenFlagsWidget";
 import { Tooltip } from "./Tooltip";
 import { pct } from "../lib/format";
 
@@ -119,6 +120,13 @@ export function Dashboard({ onNewDeal, onUpload, onSelectDeal }: Props) {
         <button onClick={() => onUpload?.()} className="fany-btn fany-btn--secondary">Upload document</button>
         <button onClick={() => push("info", "Export queued (coming soon)")} className="fany-btn fany-btn--secondary">Export all</button>
       </div>
+
+      {/* Open flags across my deals (partner's Monday-morning view). */}
+      <OpenFlagsWidget
+        onSelectDeal={(dealId) =>
+          onSelectDeal?.({ deal_id: dealId, company: dealId, status: "in_progress" })
+        }
+      />
 
       {/* Pipeline */}
       <div>

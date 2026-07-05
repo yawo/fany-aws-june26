@@ -54,3 +54,21 @@ CREATE INDEX IF NOT EXISTS idx_audit_feedback_status ON audit_feedback (status, 
 -- Append-only enforcement: deny UPDATE/DELETE on audit_events to the app role.
 -- (Production only — the dev role is permissive; the store layer enforces the
 -- invariant in-process for hermetic tests via duplicate-ULID rejection.)
+
+-- AGENTS_22 flag lifecycle overlay (Fable review P0 #1).
+-- The mutable lifecycle state per flag (open -> assigned -> in_review ->
+-- resolved_*), keyed by (deal_id, flag_id). Sticky assignee/note survive a
+-- restart so a fund's flag assignments + resolution notes are durable.
+CREATE TABLE IF NOT EXISTS flag_lifecycle (
+    deal_id          TEXT NOT NULL,
+    flag_id          TEXT NOT NULL,
+    status           TEXT NOT NULL DEFAULT 'open',
+    assignee         TEXT,
+    resolution_note  TEXT,
+    resolved_at      TIMESTAMPTZ,
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (deal_id, flag_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_flag_lifecycle_deal_status
+    ON flag_lifecycle (deal_id, status);

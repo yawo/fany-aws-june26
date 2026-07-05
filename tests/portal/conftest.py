@@ -195,6 +195,43 @@ def _handler(request: httpx.Request) -> httpx.Response:
                 "template_version": "1.0.0",
             },
         )
+    if url.endswith("/meeting-pack"):
+        return httpx.Response(
+            200, content=b"%PDF-1.4\n%%EOF", headers={"content-type": "application/pdf"}
+        )
+    if url.endswith("/shares") and request.method == "POST":
+        return httpx.Response(
+            201,
+            json={"id": "01J0SHARE0000000000000001", "token": "tok", "url": "/shares/tok",
+                  "expires_at": "2026-07-12T00:00:00Z"},
+        )
+    if url.endswith("/shares") and request.method == "GET":
+        return httpx.Response(
+            200,
+            json=[{
+                "id": "01J0SHARE0000000000000001", "deal_id": DEAL, "artifact": "one_page",
+                "recipient_email": "lender@bank.com", "watermark": True,
+                "created_at": "2026-07-05T00:00:00Z", "expires_at": "2026-07-12T00:00:00Z",
+                "revoked": False, "access_count": 14, "last_access": "2026-07-05T09:30:00Z",
+            }],
+        )
+    if "/shares/" in url and request.method == "DELETE":
+        return httpx.Response(204)
+    if url.startswith("/output/ebitda-bridge/"):
+        return httpx.Response(
+            200,
+            json={
+                "deal_id": DEAL,
+                "steps": [
+                    {"label": "Reported EBITDA", "value": 0, "cumulative": 1000,
+                     "adjustment_id": None},
+                    {"label": "Adj: related-party rent", "value": 3200, "cumulative": 4200,
+                     "adjustment_id": "01J0ADJ00000000000000AD01"},
+                    {"label": "Adjusted EBITDA", "value": 0, "cumulative": 4200,
+                     "adjustment_id": None},
+                ],
+            },
+        )
     if url.endswith("/simulator"):
         return httpx.Response(
             200,

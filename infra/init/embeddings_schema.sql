@@ -38,3 +38,17 @@ EXCEPTION
                 RAISE NOTICE 'pgvector index creation skipped: %', SQLERRM;
         END;
     END $$;
+
+-- AGENTS_21 deal Q&A history (Fable review P0 #1).
+-- The audit-visible transcript per deal: one row per Q&A exchange, ``payload``
+-- holds the full QAAnswer JSON. GET /deals/{id}/qa/history reads it back so a
+-- restart does not wipe the deal's conversation. (The per-exchange audit
+-- envelope is separately durable via the audit service's deal.qa sink.)
+CREATE TABLE IF NOT EXISTS qa_history (
+    id          BIGSERIAL PRIMARY KEY,
+    deal_id     TEXT NOT NULL,
+    payload     JSONB NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_qa_history_deal ON qa_history (deal_id, id);

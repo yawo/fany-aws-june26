@@ -46,7 +46,9 @@ def test_upgrade_converts_to_full_and_versions_carry_over(runner, registry) -> N
     up = client.post(f"/deals/{DEAL}/upgrade", json={"graph_slice": pl_graph()})
     assert up.status_code == 201
     assert up.json()["mode"] == "full"
-    assert up.json()["deal_credit_fraction"] == 1.0
+    # AGENTS_24 upgrade credit note: the 0.1 spent on the screen is credited back,
+    # so screening (0.1) + upgrade (0.9) = 1.0 total, not 1.1 (no double-charge).
+    assert up.json()["deal_credit_fraction"] == 0.9
 
     versions = client.get(f"/deals/{DEAL}/versions").json()["versions"]
     assert [v["version"] for v in versions] == [1, 2]

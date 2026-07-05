@@ -87,7 +87,19 @@ def test_watermark_preserves_page_count_and_pdf() -> None:
     stamped = watermark_pdf(original, "lender@bank.com · deal-1 · 2026-07-04")
     assert stamped[:4] == b"%PDF"
     assert len(PdfReader(io.BytesIO(stamped)).pages) == 1
-    assert stamped != original  # something was overlaid
+
+
+def test_watermark_footer_disclosure_renders() -> None:
+    from pypdf import PdfReader
+
+    stamped = watermark_pdf(
+        _one_page_pdf(),
+        "lender@bank.com · deal-1 · 2026-07-04 09:00 UTC",
+        footer="Confidential — shared with lender@bank.com via Fany. Not for redistribution.",
+    )
+    text = "".join(p.extract_text() or "" for p in PdfReader(io.BytesIO(stamped)).pages)
+    assert "Confidential" in text
+    assert "Not for redistribution" in text
 
 
 def test_watermark_passthrough_on_non_pdf() -> None:

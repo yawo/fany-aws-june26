@@ -45,7 +45,7 @@ from fany_audit.bus import (
 )
 from fany_audit.export import AuditExporter
 from fany_audit.feedback import FeedbackPipeline
-from fany_audit.flags import FlagLifecycleStore, InMemoryFlagLifecycleStore
+from fany_audit.flags import FlagLifecycleStore, get_flag_store
 from fany_audit.store import AuditStore, DuplicateAuditEventError, build_store
 from fany_audit.trace import (
     DocumentSource,
@@ -170,7 +170,12 @@ def create_app(
     app.state.walker = walker
     app.state.exporter = exporter
     app.state.bus_consumer = bus_consumer
-    app.state.flags = flags or InMemoryFlagLifecycleStore()
+    # Persist flag lifecycle to postgres when AUDIT_DATABASE_URL is set (Fable
+    # review P0 #1: assignments + resolution notes must survive a restart);
+    # in-memory otherwise. A dedicated env var (not POSTGRES_DSN) keeps hermetic
+    # tests in-memory even though they set a dummy POSTGRES_DSN (mirrors the
+    # agents run store's AGENTS_DATABASE_URL).
+    app.state.flags = flags or get_flag_store(os.environ.get("AUDIT_DATABASE_URL"))
     app.state.documents = documents or InMemoryDocumentSource()
     # FULL_REVIEW_1 D3: mount /metrics/llm so the audit service's LLM-assisted
     # anonymisation + feedback path spend is observable.

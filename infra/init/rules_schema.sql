@@ -43,3 +43,21 @@ CREATE TABLE IF NOT EXISTS rule_feedback (
 
 CREATE INDEX IF NOT EXISTS idx_rule_feedback_rule ON rule_feedback (rule_id, rule_version);
 CREATE INDEX IF NOT EXISTS idx_rule_feedback_ts ON rule_feedback (ts DESC);
+
+-- AGENTS_25 benchmark corpus (Fable review P0 #1).
+-- One row per adjustment-intensity observation, bucketed by the anonymous
+-- (adjustment_type, sector, size_band) key — there is NO company/deal column,
+-- so a name cannot be recorded and cannot leak (structural anonymisation).
+-- ``distribution()`` reads the value list + source mix back per bucket.
+CREATE TABLE IF NOT EXISTS benchmark_observations (
+    id               BIGSERIAL PRIMARY KEY,
+    adjustment_type  TEXT NOT NULL,
+    sector           TEXT NOT NULL,
+    size_band        TEXT NOT NULL,
+    value            DOUBLE PRECISION NOT NULL,
+    source           TEXT NOT NULL,
+    recorded_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_benchmark_obs_bucket
+    ON benchmark_observations (adjustment_type, sector, size_band);

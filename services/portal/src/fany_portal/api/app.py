@@ -660,6 +660,63 @@ def create_app(
         # brand for the rendered PDFs (AGENTS_19 §2.9).
         return _output().build_pack(deal_id, organization_id=_org_id_for(principal))
 
+    @app.get("/bff/output/{deal_id}/ebitda-bridge")
+    async def ebitda_bridge(
+        principal: Annotated[Principal, Depends(_principal)],
+        deal_id: str,
+    ) -> dict[str, Any]:
+        """AGENTS_20 headline interaction: the EBITDA bridge, each adjustment
+        step carrying its ``adjustment_id`` so the portal clicks it through to
+        the evidence panel. Deal-scoped like every other deal surface."""
+        _deal_scoped(principal, deal_id)
+        return _output().ebitda_bridge(deal_id)
+
+    @app.post("/bff/deals/{deal_id}/meeting-pack")
+    async def meeting_pack(
+        principal: Annotated[Principal, Depends(_principal)],
+        deal_id: str,
+        language: Annotated[str, Query()] = "en",
+    ) -> Response:
+        """AGENTS_22: the materiality-ranked management-meeting pack PDF."""
+        _deal_scoped(principal, deal_id)
+        content = _output().meeting_pack(
+            deal_id, language=language, organization_id=_org_id_for(principal)
+        )
+        return Response(
+            content=content,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="fany_{deal_id}_meeting_pack.pdf"'},
+        )
+
+    @app.post("/bff/deals/{deal_id}/shares", status_code=201)
+    async def create_share(
+        principal: Annotated[Principal, Depends(_principal)],
+        deal_id: str,
+        body: dict[str, Any],
+    ) -> dict[str, Any]:
+        """AGENTS_26: mint an expiring, watermarked share link for a deal PDF."""
+        _deal_scoped(principal, deal_id)
+        return _output().create_share(deal_id, body)
+
+    @app.get("/bff/deals/{deal_id}/shares")
+    async def list_shares(
+        principal: Annotated[Principal, Depends(_principal)],
+        deal_id: str,
+    ) -> dict[str, Any]:
+        """AGENTS_26: the deal's share links + access log ("opened 14 times")."""
+        _deal_scoped(principal, deal_id)
+        return {"deal_id": deal_id, "shares": _output().list_shares(deal_id)}
+
+    @app.delete("/bff/deals/{deal_id}/shares/{share_id}", status_code=204)
+    async def revoke_share(
+        principal: Annotated[Principal, Depends(_principal)],
+        deal_id: str,
+        share_id: str,
+    ) -> Response:
+        _deal_scoped(principal, deal_id)
+        _output().revoke_share(deal_id, share_id)
+        return Response(status_code=204)
+
     @app.get("/bff/output/{deal_id}/{kind}.pdf")
     async def download_pdf(
         principal: Annotated[Principal, Depends(_principal)],
@@ -753,6 +810,28 @@ def create_app(
         _deal_scoped(principal, deal_id)
         return {"deal_id": deal_id, "flags": _audit().flags_lifecycle(
             deal_id, status=status, assignee=assignee)}
+
+    @app.get("/bff/flags/open")
+    async def open_flags_across_deals(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        """AGENTS_22 partner's Monday-morning view: open flags across MY deals.
+
+        Aggregates the open flag count per deal from the audit lifecycle store,
+        scoped to the principal's deals — the dashboard widget's data source.
+        """
+        deals: list[dict[str, Any]] = []
+        total = 0
+        for deal_id in sorted(principal.deal_ids):
+            try:
+                flags = _audit().flags_lifecycle(deal_id, status="open")
+            except Exception:
+                flags = []  # one deal's audit hiccup must not blank the widget
+            if flags:
+                deals.append({"deal_id": deal_id, "open_count": len(flags), "flags": flags})
+                total += len(flags)
+        deals.sort(key=lambda d: d["open_count"], reverse=True)
+        return {"total_open": total, "deals": deals}
 
     @app.put("/bff/deals/{deal_id}/flags/{flag_id}/status")
     async def set_flag_status(

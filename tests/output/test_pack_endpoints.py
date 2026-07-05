@@ -68,6 +68,21 @@ def test_simulator_spec_endpoint(pack_service, pack_store) -> None:
     assert any(k["key"] == "growth" for k in spec["knobs"])
 
 
+def test_ebitda_bridge_steps_carry_adjustment_ids(pack_service, pack_store) -> None:
+    """AGENTS_20 headline interaction: each adjustment step is clickable through
+    to evidence (carries adjustment_id); the anchor steps are not."""
+    client = _client(pack_service, pack_store)
+    r = client.get("/output/ebitda-bridge/01J0DEAL000000000000000001")
+    assert r.status_code == 200
+    steps = r.json()["steps"]
+    assert steps[0]["label"] == "Reported EBITDA" and steps[0]["adjustment_id"] is None
+    assert steps[-1]["label"] == "Adjusted EBITDA" and steps[-1]["adjustment_id"] is None
+    adjustment_steps = [s for s in steps[1:-1] if s["adjustment_id"] is not None]
+    assert adjustment_steps, "expected at least one clickable adjustment step"
+    # The clickable id resolves via GET /evidence/{id} — i.e. it is a ULID.
+    assert all(len(s["adjustment_id"]) == 26 for s in adjustment_steps)
+
+
 def test_simulator_invalid_model_400(pack_service, pack_store) -> None:
     client = _client(pack_service, pack_store)
     r = client.get("/output/01J0DEAL000000000000000001/simulator?model=bogus")

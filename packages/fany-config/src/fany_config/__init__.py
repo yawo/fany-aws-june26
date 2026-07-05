@@ -69,7 +69,13 @@ from fany_config.provenance import (
     ProvenanceNode,
     ProvenanceTrace,
 )
-from fany_config.screening import SCREENING_DOC_CAP, DealMode, ScreeningPolicy
+from fany_config.screening import (
+    SCREENING_CREDIT_FRACTION,
+    SCREENING_DOC_CAP,
+    SCREENING_PRICE_CENTS,
+    DealMode,
+    ScreeningPolicy,
+)
 from fany_config.secrets import EnvSecretProvider, SecretProvider
 from fany_config.settings import LLM_CATEGORIES, LLMCategorySettings, Settings, get_settings
 from fany_config.storage import Storage
@@ -87,7 +93,9 @@ __all__ = [
     "AuditEnvelope",
     "AuditEvent",
     "AuditEventType",
+    "SCREENING_CREDIT_FRACTION",
     "SCREENING_DOC_CAP",
+    "SCREENING_PRICE_CENTS",
     "BenchmarkDistribution",
     "BenchmarkKey",
     "BenchmarkSource",

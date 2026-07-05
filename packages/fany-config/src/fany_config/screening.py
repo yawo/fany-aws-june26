@@ -18,6 +18,14 @@ from enum import StrEnum
 SCREENING_DOC_CAP = 10
 """Screening analyses at most this many documents (teaser + a few years)."""
 
+SCREENING_CREDIT_FRACTION = 0.1
+"""A screening pass costs this fraction of a deal credit under a retainer."""
+
+SCREENING_PRICE_CENTS = 75_000
+"""Year-one cash price for a one-off screening (EUR 750, mid of the 500–1,000
+band the plan names). The per-deal cash model; the retainer model bills the
+:data:`SCREENING_CREDIT_FRACTION` instead."""
+
 
 class DealMode(StrEnum):
     SCREENING = "screening"
@@ -52,7 +60,17 @@ class ScreeningPolicy:
     @property
     def deal_credit_fraction(self) -> float:
         """A screening consumes 0.1 of a deal credit under retainers; full = 1.0."""
-        return 0.1 if self.is_screening else 1.0
+        return SCREENING_CREDIT_FRACTION if self.is_screening else 1.0
+
+    @staticmethod
+    def upgrade_credit_fraction() -> float:
+        """Net credit cost of upgrading a screened deal to full.
+
+        The screening pass already consumed :data:`SCREENING_CREDIT_FRACTION`;
+        crediting it back means a screened→full deal pays exactly 1.0 in total,
+        not 1.1. This is the plan's "upgrade credit note" (AGENTS_24 §4).
+        """
+        return round(1.0 - SCREENING_CREDIT_FRACTION, 2)
 
     def cap_documents(self, document_ids: list[str]) -> list[str]:
         """Trim a document set to the cap (screening) or return it unchanged."""
@@ -60,4 +78,10 @@ class ScreeningPolicy:
         return document_ids[:cap] if cap is not None else document_ids
 
 
-__all__ = ["DealMode", "SCREENING_DOC_CAP", "ScreeningPolicy"]
+__all__ = [
+    "DealMode",
+    "SCREENING_CREDIT_FRACTION",
+    "SCREENING_DOC_CAP",
+    "SCREENING_PRICE_CENTS",
+    "ScreeningPolicy",
+]

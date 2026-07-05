@@ -18,6 +18,8 @@ from pydantic import BaseModel, ConfigDict, Field
 #: outside this set is a programming error, not a user input.
 NotificationType = Literal[
     "analysis.completed",
+    "analysis.preliminary_ready",  # AGENTS_23: partial answer before the full run finishes
+    "deal.delta_ready",  # AGENTS_23: incremental re-run produced a delta memo
     "flag.detected",
     "deal.invited",
     "team.invited",
@@ -30,6 +32,8 @@ NotificationType = Literal[
 #: The §15.2 type -> channels matrix (email + in-app for every v1 type).
 NOTIFICATION_CHANNELS: dict[NotificationType, tuple[bool, bool]] = {
     "analysis.completed": (True, True),
+    "analysis.preliminary_ready": (False, True),  # in-app only; not worth an email
+    "deal.delta_ready": (True, True),
     "flag.detected": (True, True),
     "deal.invited": (True, True),
     "team.invited": (True, True),

@@ -67,6 +67,9 @@ class AuditEventType(StrEnum):
     AUDIT_EXPORTED = "audit.exported"
     FEEDBACK_RECORDED = "feedback.recorded"
 
+    # AGENTS_21 — deal Q&A (every answer is a defensible, cited record).
+    DEAL_QA = "deal.qa"
+
     # AGENTS_22 — flag lifecycle (verification tracker).
     FLAG_STATUS_CHANGED = "flag.status_changed"
 

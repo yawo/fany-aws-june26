@@ -25,6 +25,9 @@ export function FlagBoard({ dealId, onSelectFlag }: Props) {
   const [flags, setFlags] = useState<FlagState[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // AGENTS_22/04: the resolution note is the "why" a rejection becomes a useful
+  // training example for the rules feedback loop. Captured per flag card.
+  const [notes, setNotes] = useState<Record<string, string>>({});
   const { push } = useToast();
 
   const load = useCallback(async () => {
@@ -49,8 +52,12 @@ export function FlagBoard({ dealId, onSelectFlag }: Props) {
 
   async function move(flag: FlagState, status: string) {
     setBusy(flag.flag_id);
+    const note = notes[flag.flag_id]?.trim();
     try {
-      await setFlagStatus(dealId, flag.flag_id, { status });
+      await setFlagStatus(dealId, flag.flag_id, {
+        status,
+        ...(note ? { resolution_note: note } : {}),
+      });
       push("success", `Flag → ${status}`);
       await load();
     } catch (err) {
@@ -83,6 +90,21 @@ export function FlagBoard({ dealId, onSelectFlag }: Props) {
                   {f.flag_id}
                 </button>
                 {f.assignee && <p className="flag-board__assignee">{f.assignee}</p>}
+                {f.resolution_note && (
+                  <p className="flag-board__note">{f.resolution_note}</p>
+                )}
+                {!col.key.startsWith("resolved") && (
+                  <input
+                    type="text"
+                    className="flag-board__note-input"
+                    placeholder="Resolution note (why)…"
+                    aria-label={`Resolution note for ${f.flag_id}`}
+                    value={notes[f.flag_id] ?? ""}
+                    onChange={(e) =>
+                      setNotes((n) => ({ ...n, [f.flag_id]: e.target.value }))
+                    }
+                  />
+                )}
                 <div className="flag-board__actions">
                   {col.key === "open" && (
                     <button
@@ -94,13 +116,22 @@ export function FlagBoard({ dealId, onSelectFlag }: Props) {
                     </button>
                   )}
                   {!col.key.startsWith("resolved") && (
-                    <button
-                      type="button"
-                      disabled={busy === f.flag_id}
-                      onClick={() => move(f, "resolved_confirmed")}
-                    >
-                      Confirm
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        disabled={busy === f.flag_id}
+                        onClick={() => move(f, "resolved_confirmed")}
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy === f.flag_id}
+                        onClick={() => move(f, "resolved_rejected")}
+                      >
+                        Reject
+                      </button>
+                    </>
                   )}
                 </div>
               </div>

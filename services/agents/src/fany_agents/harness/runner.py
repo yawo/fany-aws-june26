@@ -74,8 +74,14 @@ class AgentsRunner:
         rule_flags: list[dict[str, Any]] | None = None,
         run_id: str | None = None,
         organization_id: str | None = None,
+        deal_credit_fraction: float = 1.0,
     ) -> RunState:
-        """Start (or resume) a run for ``deal_id``; drive it to completion."""
+        """Start (or resume) a run for ``deal_id``; drive it to completion.
+
+        ``deal_credit_fraction`` (AGENTS_24) is the billing cost of this run —
+        1.0 for a full deal, 0.1 for a screening pass — carried on the
+        ``run.finished`` event so the billing consumer debits the right amount.
+        """
         from fany_config import new_id
 
         run_id = run_id or str(new_id())
@@ -128,6 +134,7 @@ class AgentsRunner:
                     "status": status,
                     "confidence": confidence,
                     "organization_id": organization_id,
+                    "deal_credit_fraction": deal_credit_fraction,
                 }
             )
             state.status = status

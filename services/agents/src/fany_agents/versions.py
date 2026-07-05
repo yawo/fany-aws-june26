@@ -77,6 +77,114 @@ class VersionStore:
             return versions[-1] if versions else None
 
 
+class PostgresVersionStore(VersionStore):
+    """Production version store backed by postgres (Fable review P0 #1).
+
+    Mirrors :class:`fany_agents.harness.state.PostgresRunStore`: the in-memory
+    contract is unchanged, but ``record`` also persists the append-only version
+    to the ``analysis_versions`` table (schema in
+    ``infra/init/agents_schema.sql``) so a restart does not lose the deal's
+    version history. Constructed lazily from the DSN so the service boots
+    without a live postgres. Reads re-hydrate from the table (via the parent's
+    in-memory cache first) so ``list``/``get``/``latest`` survive a restart.
+    """
+
+    def __init__(self, dsn: str) -> None:  # pragma: no cover - integration only
+        super().__init__()
+        self._dsn = dsn
+        self._conn: Any = None
+
+    def _connect(self) -> Any:  # pragma: no cover - integration only
+        if self._conn is not None:
+            return self._conn
+        import psycopg2
+
+        self._conn = psycopg2.connect(self._dsn)
+        return self._conn
+
+    def record(
+        self,
+        deal_id: str,
+        *,
+        run_id: str,
+        document_set_hash: str,
+        adjusted_financials: dict[str, Any] | None,
+        status: str = "completed",
+    ) -> AnalysisVersion:  # pragma: no cover - integration only
+        import json
+
+        # The next version number is authoritative from the table, not the
+        # in-memory cache (which a sibling replica / restart may not have seen).
+        conn = self._connect()
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT COALESCE(MAX(version), 0) FROM analysis_versions WHERE deal_id = %s",
+                (deal_id,),
+            )
+            prior = int(cur.fetchone()[0])
+        version = prior + 1
+        snapshot = AnalysisVersion(
+            deal_id=deal_id,
+            version=version,
+            parent_version=prior or None,
+            run_id=run_id,
+            document_set_hash=document_set_hash,
+            created_at=_now(),
+            status=status,
+            adjusted_financials=adjusted_financials,
+        )
+        with conn.cursor() as cur:
+            cur.execute(
+                """INSERT INTO analysis_versions
+                       (deal_id, version, parent_version, run_id,
+                        document_set_hash, status, payload)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s)
+                   ON CONFLICT (deal_id, version) DO NOTHING""",
+                (
+                    deal_id,
+                    version,
+                    snapshot.parent_version,
+                    run_id,
+                    document_set_hash,
+                    status,
+                    json.dumps(snapshot.model_dump(), sort_keys=True, default=str),
+                ),
+            )
+            conn.commit()
+        with self._lock:
+            self._by_deal.setdefault(deal_id, []).append(snapshot)
+        return snapshot
+
+    def list(self, deal_id: str) -> list[AnalysisVersion]:  # pragma: no cover - integration only
+        import json
+
+        conn = self._connect()
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT payload FROM analysis_versions WHERE deal_id = %s ORDER BY version",
+                (deal_id,),
+            )
+            rows = cur.fetchall()
+        return [
+            AnalysisVersion.model_validate(json.loads(r[0]) if isinstance(r[0], str) else r[0])
+            for r in rows
+        ]
+
+    def get(self, deal_id: str, version: int) -> AnalysisVersion | None:  # pragma: no cover
+        return next((v for v in self.list(deal_id) if v.version == version), None)
+
+    def latest(self, deal_id: str) -> AnalysisVersion | None:  # pragma: no cover
+        versions = self.list(deal_id)
+        return versions[-1] if versions else None
+
+
+def get_version_store(dsn: str | None = None) -> VersionStore:
+    """Return a version store: postgres when a DSN is set, else in-memory."""
+    if dsn:
+        return PostgresVersionStore(dsn)
+    return VersionStore()
+
+
 class ProgressTracker:
     """Per-run stage events + preliminary flags for the SSE stage tracker."""
 
@@ -121,4 +229,4 @@ class ProgressTracker:
         }
 
 
-__all__ = ["ProgressTracker", "VersionStore"]
+__all__ = ["PostgresVersionStore", "ProgressTracker", "VersionStore", "get_version_store"]

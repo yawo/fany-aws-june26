@@ -47,6 +47,18 @@ CREATE TABLE IF NOT EXISTS billing_history (
 CREATE INDEX IF NOT EXISTS idx_billing_history_account ON billing_history (billing_account_id);
 CREATE INDEX IF NOT EXISTS idx_billing_history_date ON billing_history (invoice_date);
 
+-- Durable idempotency for per-deal credit debits (FULL_REVIEW_1 A2 / AGENTS_24).
+-- The deal-completion consumer debits one credit (or 0.1 for a screening pass)
+-- per completed run. The run_id primary key makes the debit idempotent across
+-- a consumer restart or a redelivery storm — without it, a redelivered
+-- run.finished double-charges the org.
+CREATE TABLE IF NOT EXISTS deal_debits (
+    run_id                   VARCHAR(64) PRIMARY KEY,
+    organization_id          CHAR(26) NOT NULL,
+    amount                   NUMERIC(10,2) NOT NULL,
+    created_at               TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Seed the three license tiers so the billing service is usable immediately
 -- (mirrors AGENTS_14 admin_schema.sql seeds; the admin service owns the
 -- canonical matrix).

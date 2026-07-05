@@ -117,7 +117,7 @@ class SubscriptionResponse(BaseModel):
     current_period_start: str | None = None
     current_period_end: str | None = None
     cancel_at_period_end: bool = False
-    deals_used: int
+    deals_used: float  # fractional: a screening pass costs 0.1 (AGENTS_24)
     deals_included: int
 
 

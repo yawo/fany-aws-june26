@@ -19,6 +19,7 @@ MinIO-backed store replaces it.
 from __future__ import annotations
 
 import os
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -43,7 +44,7 @@ from fany_output.pack_service import (
     PackStore,
 )
 from fany_output.render import BrandConfig, PackRenderer
-from fany_output.sharing import ShareStore, watermark_pdf
+from fany_output.sharing import ShareStore, get_share_store, watermark_pdf
 
 
 class PackResponse(OutputBundle):
@@ -109,7 +110,11 @@ def create_app(
     app.state.store = store
     app.state.renderer = renderer
     app.state.brand_loader = brand_loader
-    app.state.shares = ShareStore()
+    # Persist share links + access log to postgres when OUTPUT_DATABASE_URL is
+    # set (Fable review P0 #1: revocation + access log are confidentiality
+    # records that must survive a restart and be shared across replicas);
+    # in-memory otherwise (hermetic tests + dev).
+    app.state.shares = get_share_store(os.environ.get("OUTPUT_DATABASE_URL"))
 
     def _service() -> OutputPackService:
         if app.state.service is not None:
@@ -143,6 +148,14 @@ def create_app(
     async def root() -> dict[str, str]:
         return {"service": "output"}
 
+    def _benchmark_loader_for(sector: str | None, size_band: str | None) -> Any | None:
+        """Per-deal benchmark loader bound to THIS deal's sector/size_band
+        (Fable review P2 #11). ``None`` -> build_context falls back to the
+        deployment default (env-configured), preserving old behaviour."""
+        if sector and size_band:
+            return HttpBenchmarkLoader(sector, size_band)
+        return None
+
     @app.post("/output/pack", response_model=PackResponse, status_code=201)
     async def build_pack(
         deal_id: Annotated[str, Query(description="Deal ULID to render the pack for.")],
@@ -151,13 +164,21 @@ def create_app(
         ] = None,
         language: Annotated[
             str | None,
-            Query(description="Target language code for report labels (Year 2 stub)."),
-        ] = None,  # ponytail: stub for Year 2
+            Query(description="Report language code (en|fr); falls back to en."),
+        ] = None,
+        sector: Annotated[
+            str | None, Query(description="Deal's anonymised sector for benchmark chips.")
+        ] = None,
+        size_band: Annotated[
+            str | None, Query(description="Deal's anonymised size band for benchmark chips.")
+        ] = None,
     ) -> dict[str, Any]:
         svc = _service()
         store = _store()
         try:
-            ctx = svc.build_context(deal_id)
+            ctx = svc.build_context(
+                deal_id, benchmark_loader=_benchmark_loader_for(sector, size_band)
+            )
         except ValueError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
         # White-label brand (AGENTS_19 §2.9): resolve the org's brand config
@@ -166,7 +187,7 @@ def create_app(
         brand: BrandConfig | None = None
         if organization_id:
             brand = _brand_loader().load(organization_id)
-        rendered = _renderer().render(ctx, brand=brand)
+        rendered = _renderer().render(ctx, brand=brand, language=language)
         one_url = store.put_pdf(deal_id, "one_page", rendered.one_page_pdf)
         pack_url = store.put_pdf(deal_id, "analysis_pack", rendered.analysis_pack_pdf)
         audit_json = _audit_json_bytes(ctx.audit_ref)
@@ -203,21 +224,54 @@ def create_app(
             ctx = svc.build_context(deal_id)
         except ValueError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
-        af = ctx.adjusted_financials
-        reported_ebitda = af.reported.ebitda or 0.0
-        # ponytail: build waterfall from adjustments — each step is one delta
+        # Build the waterfall from the assembled bridge (the same one the pack
+        # renders). AGENTS_20 headline interaction: each adjustment step carries
+        # its ``adjustment_id`` (== adj.ulid, from the step citation) so the
+        # portal clicks the number through to the evidence panel
+        # (GET /evidence/{id}). The reported/adjusted anchor steps are not
+        # adjustments, so ``adjustment_id`` is None.
         steps: list[dict[str, Any]] = []
-        cumulative = reported_ebitda
-        steps.append({"label": "Reported EBITDA", "value": 0, "cumulative": cumulative})
-        for adj in af.adjustments:
-            cumulative += adj.delta_amount
+        for st in ctx.bridge.steps:
+            is_anchor = st.is_reported or st.is_adjusted
+            adjustment_id = (
+                st.citation.entity_ulid if (st.citation and not is_anchor) else None
+            )
             steps.append({
-                "label": f"Adj: {adj.rationale[:50]}",
-                "value": adj.delta_amount,
-                "cumulative": cumulative,
+                "label": st.label,
+                "value": st.delta,
+                "cumulative": st.running,
+                "adjustment_id": adjustment_id,
             })
-        steps.append({"label": "Adjusted EBITDA", "value": 0, "cumulative": cumulative})
         return {"deal_id": deal_id, "steps": steps}
+
+    @app.get("/deals/{deal_id}/benchmark-context")
+    async def benchmark_context(
+        deal_id: str,
+        sector: Annotated[str | None, Query()] = None,
+        size_band: Annotated[str | None, Query()] = None,
+    ) -> dict[str, Any]:
+        """AGENTS_25 whole-deal benchmark view: every adjustment's position vs
+        the sector corpus (Fable review P2 #11). Deal-scoping is enforced at the
+        BFF; this service resolves the pack context and returns the chips."""
+        svc = _service()
+        try:
+            ctx = svc.build_context(
+                deal_id, benchmark_loader=_benchmark_loader_for(sector, size_band)
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        rows = [
+            {
+                "adjustment_id": a.citation.entity_ulid,
+                "rule_id": a.rule_id,
+                "label": a.canonical_label,
+                "delta_amount": a.delta_amount,
+                "benchmark": a.benchmark,
+            }
+            for a in ctx.adjustments
+            if a.benchmark is not None
+        ]
+        return {"deal_id": deal_id, "sector": sector, "size_band": size_band, "adjustments": rows}
 
     @app.get("/output/{deal_id}/{kind}")
     async def download(deal_id: str, kind: str) -> Response:
@@ -298,8 +352,16 @@ def create_app(
         if content is None:
             raise HTTPException(404, f"artifact {link.artifact!r} not available")
         if link.watermark:
-            stamp = f"{link.recipient_email} · {link.deal_id} · {link.created_at[:10]}"
-            content = watermark_pdf(content, stamp)
+            # The diagonal stamp carries the ACCESS timestamp (to the minute),
+            # not just the share date, so each served copy is traceable to when
+            # it was opened.
+            served_at = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
+            stamp = f"{link.recipient_email} · {link.deal_id} · {served_at}"
+            footer = (
+                f"Confidential — shared with {link.recipient_email} via Fany. "
+                "Not for redistribution."
+            )
+            content = watermark_pdf(content, stamp, footer=footer)
         return Response(
             content=content,
             media_type="application/pdf",

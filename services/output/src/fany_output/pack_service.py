@@ -303,7 +303,13 @@ class OutputPackService:
         # None. When set, each adjustment row gets a benchmark chip vs the corpus.
         self._benchmark_loader = benchmark_loader
 
-    def build_context(self, deal_id: str, *, run_id: str | None = None) -> OutputContext:
+    def build_context(
+        self,
+        deal_id: str,
+        *,
+        run_id: str | None = None,
+        benchmark_loader: Any | None = None,
+    ) -> OutputContext:
         af = self._af.load(deal_id)
         run_id = run_id or af.run_id
         dcf = self._models.load_dcf(deal_id)
@@ -312,7 +318,10 @@ class OutputPackService:
         audit_raw = self._audit.load(deal_id)
 
         bridge = self._build_bridge(af)
-        adjustments = self._build_adjustment_rows(af)
+        # AGENTS_25: a per-request loader (bound to THIS deal's sector/size_band)
+        # overrides the deployment default, so the chip is right per deal — not
+        # one sector per deployment (Fable review P2 #11).
+        adjustments = self._build_adjustment_rows(af, benchmark_loader=benchmark_loader)
         red_flags = self._build_red_flags(af)
         model_section = self._build_model_section(dcf, lbo, af)
         coverage = self._build_coverage(coverage_raw)
@@ -424,7 +433,9 @@ class OutputPackService:
         return base
 
     # --------------------------------------------------------- adjustment log
-    def _build_adjustment_rows(self, af: AdjustedFinancials) -> list[AdjustmentRow]:
+    def _build_adjustment_rows(
+        self, af: AdjustedFinancials, *, benchmark_loader: Any | None = None
+    ) -> list[AdjustmentRow]:
         rows: list[AdjustmentRow] = []
         for adj in self._ordered_adjustments(af):
             rows.append(
@@ -440,21 +451,24 @@ class OutputPackService:
                     agent_name=adj.agent_name,
                     citation=Citation(entity_ulid=adj.ulid, label="adjustment"),
                     source_refs=list(adj.source_refs),
-                    benchmark=self._load_benchmark(adj, af),
+                    benchmark=self._load_benchmark(adj, af, benchmark_loader=benchmark_loader),
                 )
             )
         return rows
 
     def _load_benchmark(
-        self, adj: AdjustmentLine, af: AdjustedFinancials
+        self, adj: AdjustmentLine, af: AdjustedFinancials, *, benchmark_loader: Any | None = None
     ) -> dict[str, Any] | None:
         """Fetch this adjustment's benchmark chip vs the sector corpus (AGENTS_25).
 
         Computes the adjustment's intensity (|delta| / reported EBITDA, %) — the
         same metric the corpus is keyed on — and asks the loader where it sits.
+        A per-request ``benchmark_loader`` (bound to this deal's sector) wins
+        over the deployment default (Fable review P2 #11).
         """
+        loader = benchmark_loader or self._benchmark_loader
         adjustment_type = adj.rule_id or adj.agent_name
-        if self._benchmark_loader is None or not adjustment_type:
+        if loader is None or not adjustment_type:
             return None
         reported = af.reported.ebitda if af.reported.ebitda is not None else self._sum_ebitda(
             af.reported
@@ -463,7 +477,7 @@ class OutputPackService:
             return None
         intensity = round(abs(adj.delta_amount) / abs(reported) * 100.0, 3)
         try:
-            result: dict[str, Any] | None = self._benchmark_loader(adjustment_type, intensity)
+            result: dict[str, Any] | None = loader(adjustment_type, intensity)
             return result
         except Exception:
             return None  # benchmark context is a nicety; never break the pack

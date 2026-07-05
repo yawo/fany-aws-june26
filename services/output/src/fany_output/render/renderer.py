@@ -59,6 +59,7 @@ from fany_output.contracts import (
     RedFlagRow,
     Signal,
 )
+from fany_output.i18n import pack_labels
 
 log = logging.getLogger("fany_output.render")
 
@@ -227,9 +228,19 @@ class PackRenderer:
         self._brand = brand or BrandConfig()
         self._styles = _styles(self._brand)
         self._citations: dict[str, str] = {}
+        # AGENTS_20: source-document ULIDs are unchaseable in print. Map each to
+        # a short, stable per-pack code (D1, D2, ...) and print a legend, so a
+        # partner sees "[D12]" not a raw 26-char ULID.
+        self._doc_codes: dict[str, str] = {}
+        # M16 gate: the one-pager (and pack) render in the fund's language.
+        self._lab = pack_labels("en")
 
-    def render(self, ctx: OutputContext, *, brand: BrandConfig | None = None) -> RenderedPdfs:
+    def render(
+        self, ctx: OutputContext, *, brand: BrandConfig | None = None, language: str | None = None
+    ) -> RenderedPdfs:
         self._citations = {}
+        self._doc_codes = {}
+        self._lab = pack_labels(language)
         active_brand = brand or self._brand
         # Rebuild the heading styles against the active brand so a
         # per-render brand override (AGENTS_19 §2.9) recolours the PDF.
@@ -262,14 +273,16 @@ class PackRenderer:
 
         story: list[Any] = []
         s = self._styles
+        L = self._lab
         sig = ctx.signal
         signal_color = _SIGNAL_COLOR.get(sig.signal, GREY)
 
         # Title row.
-        story.append(Paragraph(f"Fany deal signal — {ctx.deal_id}", s["title"]))
+        story.append(Paragraph(f"{L['signal_title']} — {ctx.deal_id}", s["title"]))
         story.append(
             Paragraph(
-                f"Run {ctx.run_id} · generated {ctx.generated_at} · template v{ctx.template_version}",
+                f"{L['run']} {ctx.run_id} · {L['generated']} {ctx.generated_at} · "
+                f"{L['template']} v{ctx.template_version}",
                 s["small"],
             )
         )
@@ -301,17 +314,17 @@ class PackRenderer:
 
         # Metrics row: reported vs adjusted EBITDA + QoE + signal flag.
         rep_cite = self._cite(
-            Citation(entity_ulid=ctx.run_id, label="reported_financials"), "Reported EBITDA"
+            Citation(entity_ulid=ctx.run_id, label="reported_financials"), L["reported_ebitda"]
         )
         adj_cite = self._cite(
-            Citation(entity_ulid=ctx.run_id, label="adjusted_financials"), "Adjusted EBITDA"
+            Citation(entity_ulid=ctx.run_id, label="adjusted_financials"), L["adjusted_ebitda"]
         )
         metrics = [
             [
-                Paragraph("Reported EBITDA", s["metric_label"]),
-                Paragraph("Adjusted EBITDA", s["metric_label"]),
-                Paragraph("Δ vs reported", s["metric_label"]),
-                Paragraph("QoE rating", s["metric_label"]),
+                Paragraph(L["reported_ebitda"], s["metric_label"]),
+                Paragraph(L["adjusted_ebitda"], s["metric_label"]),
+                Paragraph(L["delta_vs_reported"], s["metric_label"]),
+                Paragraph(L["qoe_rating"], s["metric_label"]),
             ],
             [
                 Paragraph(f"{_eur(sig.reported_ebitda)}{rep_cite}", s["metric"]),
@@ -326,15 +339,22 @@ class PackRenderer:
         mtable = Table(metrics, colWidths=[doc.width / 4] * 4)
         mtable.setStyle(self._metric_style())
         story.append(mtable)
+        story.append(Spacer(1, 4))
+
+        # AGENTS_25: adjustment-intensity percentile vs the sector corpus, under
+        # the EBITDA delta — the plan's "quietly devastating in a demo" line.
+        chip = self._intensity_chip(ctx.adjustments)
+        if chip:
+            story.append(Paragraph(f"{L['adjustment_intensity']}: {chip}", s["small"]))
         story.append(Spacer(1, 6))
 
         # Valuation range.
         val = sig.valuation
-        val_cite = self._cite(val.citation, "Valuation range")
-        story.append(Paragraph("Valuation range", s["h2"]))
+        val_cite = self._cite(val.citation, L["valuation_range"])
+        story.append(Paragraph(L["valuation_range"], s["h2"]))
         vrows = [
-            ["DCF equity value", f"{_eur(val.dcf_equity_value)}{val_cite}"],
-            ["LBO IRR @ entry", f"{_pct(val.lbo_irr)}" if val.lbo_irr is not None else "—"],
+            [L["dcf_equity"], f"{_eur(val.dcf_equity_value)}{val_cite}"],
+            [L["lbo_irr_entry"], f"{_pct(val.lbo_irr)}" if val.lbo_irr is not None else "—"],
         ]
         vtable = Table(vrows, colWidths=[doc.width * 0.4, doc.width * 0.6])
         vtable.setStyle(self._kv_style())
@@ -342,9 +362,9 @@ class PackRenderer:
         story.append(Spacer(1, 6))
 
         # Top 3 flags.
-        story.append(Paragraph("Top 3 flags", s["h2"]))
+        story.append(Paragraph(L["top3_flags"], s["h2"]))
         if sig.top_flags:
-            fdata = [["", "Category", "Materiality", "Est. impact", "Verify"]]
+            fdata = [["", L["category"], L["materiality"], L["est_impact"], L["verify"]]]
             for i, f in enumerate(sig.top_flags, start=1):
                 fcite = self._cite(f.citation, f"Flag {i}")
                 fdata.append(
@@ -369,11 +389,11 @@ class PackRenderer:
             ftable.setStyle(self._table_style())
             story.append(ftable)
         else:
-            story.append(Paragraph("No material red flags surfaced.", s["body"]))
+            story.append(Paragraph(L["no_material_flags"], s["body"]))
         story.append(Spacer(1, 6))
 
         # Bottom line.
-        story.append(Paragraph("Bottom line", s["h2"]))
+        story.append(Paragraph(L["bottom_line"], s["h2"]))
         story.append(Paragraph(self._escape(sig.bottom_line), s["bottom"]))
         story.append(Spacer(1, 6))
 
@@ -388,9 +408,9 @@ class PackRenderer:
         # Footer note.
         story.append(
             Paragraph(
-                f"Audit trail: {ctx.audit_ref.audit_json_url} · "
-                f"schema v{ctx.audit_ref.schema_version} · "
-                f"rules v{ctx.rules_version or 'n/a'}",
+                f"{L['audit_trail']}: {ctx.audit_ref.audit_json_url} · "
+                f"{L['schema']} v{ctx.audit_ref.schema_version} · "
+                f"{L['rules']} v{ctx.rules_version or 'n/a'}",
                 s["footnote"],
             )
         )
@@ -414,45 +434,48 @@ class PackRenderer:
         frame = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="pack")
         doc.addPageTemplates([PageTemplate(id="pack", frames=[frame])])
         s = self._styles
+        L = self._lab
         story: list[Any] = []
 
-        story.append(Paragraph(f"Fany analysis pack — {ctx.deal_id}", s["title"]))
+        story.append(Paragraph(f"{L['pack_title']} — {ctx.deal_id}", s["title"]))
         story.append(
             Paragraph(
-                f"Run {ctx.run_id} · generated {ctx.generated_at} · template v{ctx.template_version} · "
-                f"rules v{ctx.rules_version or 'n/a'} · confidence {ctx.confidence:.0%}",
+                f"{L['run']} {ctx.run_id} · {L['generated']} {ctx.generated_at} · "
+                f"{L['template']} v{ctx.template_version} · "
+                f"{L['rules']} v{ctx.rules_version or 'n/a'} · "
+                f"{L['confidence']} {ctx.confidence:.0%}",
                 s["small"],
             )
         )
         story.append(Spacer(1, 8))
 
         # 1. EBITDA bridge (the single most important visual).
-        story.append(Paragraph("1. Quality of earnings bridge", s["h1"]))
+        story.append(Paragraph(L["sec_bridge"], s["h1"]))
         story.extend(self._bridge_block(ctx.bridge, doc.width))
         story.append(Spacer(1, 10))
 
         # 2. Adjustment log.
-        story.append(Paragraph("2. Adjustment log", s["h1"]))
+        story.append(Paragraph(L["sec_adjustments"], s["h1"]))
         story.append(self._adjustment_log_block(ctx.adjustments, doc.width))
         story.append(Spacer(1, 10))
 
         # 3. Red flags report.
-        story.append(Paragraph("3. Red flags report", s["h1"]))
+        story.append(Paragraph(L["sec_flags"], s["h1"]))
         story.append(self._red_flags_block(ctx.red_flags, doc.width))
         story.append(Spacer(1, 10))
 
         # 4. Financial model.
-        story.append(Paragraph("4. Financial model — DCF + LBO", s["h1"]))
+        story.append(Paragraph(L["sec_model"], s["h1"]))
         story.extend(self._model_block(ctx.model_section, doc.width))
         story.append(Spacer(1, 10))
 
         # 5. Audit trail reference.
-        story.append(Paragraph("5. Audit trail", s["h1"]))
+        story.append(Paragraph(L["sec_audit"], s["h1"]))
         story.append(self._audit_block(ctx.audit_ref, doc.width))
         story.append(Spacer(1, 10))
 
         # 6. Data room coverage map.
-        story.append(Paragraph("6. Data room coverage map", s["h1"]))
+        story.append(Paragraph(L["sec_coverage"], s["h1"]))
         story.append(self._coverage_block(ctx.coverage, doc.width))
         story.append(Spacer(1, 10))
 
@@ -470,10 +493,11 @@ class PackRenderer:
     # --------------------------------------------------------------- bridge
     def _bridge_block(self, bridge: EBITDABridge, width: float) -> Any:
         chart = self._waterfall_drawing(bridge, width)
+        L = self._lab
         rows = [
-            ["Reported EBITDA", _eur(bridge.reported_ebitda)],
-            ["Adjusted EBITDA", _eur(bridge.adjusted_ebitda)],
-            ["Δ vs reported", f"{_pct(bridge.delta_pct)} ({bridge.materiality_flag})"],
+            [L["reported_ebitda"], _eur(bridge.reported_ebitda)],
+            [L["adjusted_ebitda"], _eur(bridge.adjusted_ebitda)],
+            [L["delta_vs_reported"], f"{_pct(bridge.delta_pct)} ({bridge.materiality_flag})"],
         ]
         for step in bridge.steps:
             if step.is_reported or step.is_adjusted:
@@ -579,7 +603,7 @@ class PackRenderer:
             String(
                 40,
                 chart_h - 12,
-                "EBITDA bridge — reported → adjusted",
+                self._lab["bridge_chart_title"],
                 fontSize=9,
                 fillColor=NAVY,
                 fontName="Helvetica-Bold",
@@ -590,9 +614,13 @@ class PackRenderer:
     # --------------------------------------------------------------- adjustment log
     def _adjustment_log_block(self, adjustments: list[AdjustmentRow], width: float) -> Any:
         s = self._styles
+        L = self._lab
         if not adjustments:
-            return Paragraph("No adjustments were proposed by the engine.", s["body"])
-        data = [["Line item", "Δ (EUR)", "Rule / standard", "Confidence", "Rationale"]]
+            return Paragraph(L["no_adjustments"], s["body"])
+        data = [[
+            L["col_line_item"], L["col_delta_eur"], L["col_rule_std"],
+            L["col_confidence"], L["col_rationale"],
+        ]]
         for a in adjustments:
             cite = self._cite(a.citation, f"Adjustment {a.canonical_label}")
             rule = a.rule_id or "—"
@@ -601,7 +629,7 @@ class PackRenderer:
             # AGENTS_20: source-ref footnote [D..] cross-referencing the data
             # room; the interactive evidence panel resolves it to page + region.
             if a.source_refs:
-                rule = f"{rule} [{a.source_refs[0]}]"
+                rule = f"{rule} [{self._doc_code(a.source_refs[0])}]"
             # AGENTS_25: benchmark chip vs the sector corpus (honest on small n).
             rationale_text = self._escape(a.rationale)
             chip = _benchmark_chip(a.benchmark)
@@ -627,16 +655,17 @@ class PackRenderer:
     # --------------------------------------------------------------- red flags
     def _red_flags_block(self, flags: list[RedFlagRow], width: float) -> Any:
         s = self._styles
+        L = self._lab
         if not flags:
-            return Paragraph("No red flags were surfaced by the engine.", s["body"])
+            return Paragraph(L["no_flags"], s["body"])
         data = [
             [
                 "#",
-                "Category",
-                "Materiality",
-                "Est. impact",
-                "Confidence",
-                "Recommended verification",
+                L["category"],
+                L["materiality"],
+                L["est_impact"],
+                L["col_confidence"],
+                L["col_recommended"],
             ]
         ]
         for i, f in enumerate(flags, start=1):
@@ -669,29 +698,30 @@ class PackRenderer:
     # --------------------------------------------------------------- model
     def _model_block(self, model: ModelSection, width: float) -> Any:
         s = self._styles
+        L = self._lab
         cite = self._cite(model.citation, "Model section")
         rows = [
-            ["DCF equity value", f"{_eur(model.dcf_equity_value)}{cite}"],
-            ["DCF run", model.dcf_run_id or "—"],
-            ["LBO IRR (base)", f"{_pct(model.lbo_irr)}" if model.lbo_irr is not None else "—"],
-            ["LBO run", model.lbo_run_id or "—"],
-            ["Damodaran snapshot", model.snapshot_version or "—"],
+            [L["dcf_equity"], f"{_eur(model.dcf_equity_value)}{cite}"],
+            [L["dcf_run"], model.dcf_run_id or "—"],
+            [L["lbo_irr_base"], f"{_pct(model.lbo_irr)}" if model.lbo_irr is not None else "—"],
+            [L["lbo_run"], model.lbo_run_id or "—"],
+            [L["damodaran"], model.snapshot_version or "—"],
         ]
         tbl = Table(rows, colWidths=[width * 0.3, width * 0.7])
         tbl.setStyle(self._kv_style())
         blocks: list[Any] = [tbl, Spacer(1, 4)]
 
         if model.dcf_scenarios:
-            blocks.append(Paragraph("DCF scenarios", s["h2"]))
+            blocks.append(Paragraph(L["dcf_scenarios"], s["h2"]))
             blocks.append(self._scenario_table(model.dcf_scenarios, width))
 
         if model.lbo_scenarios:
-            blocks.append(Paragraph("LBO scenarios", s["h2"]))
+            blocks.append(Paragraph(L["lbo_scenarios"], s["h2"]))
             blocks.append(self._scenario_table(model.lbo_scenarios, width))
         return blocks
 
     def _scenario_table(self, scenarios: list[ModelScenarioRow], width: float) -> Any:
-        data = [["Scenario", "Narrative", "Key output"]]
+        data = [[self._lab["col_scenario"], self._lab["col_narrative"], self._lab["col_key_output"]]]
         for sc in scenarios:
             outputs = sc.outputs or {}
             key = next(iter(outputs.values()), "—")
@@ -708,12 +738,13 @@ class PackRenderer:
 
     # --------------------------------------------------------------- audit + coverage
     def _audit_block(self, audit: Any, width: float) -> Any:
+        L = self._lab
         rows = [
-            ["Audit trail (JSON)", audit.audit_json_url],
-            ["Schema version", audit.schema_version],
-            ["Events", str(audit.event_count)],
-            ["Signature", audit.signature or "—"],
-            ["Exported at", audit.exported_at or "—"],
+            [L["audit_json"], audit.audit_json_url],
+            [L["schema_version"], audit.schema_version],
+            [L["events"], str(audit.event_count)],
+            [L["signature"], audit.signature or "—"],
+            [L["exported_at"], audit.exported_at or "—"],
         ]
         tbl = Table(rows, colWidths=[width * 0.3, width * 0.7])
         tbl.setStyle(self._kv_style())
@@ -725,15 +756,16 @@ class PackRenderer:
         )
         missing = ", ".join(str(d.get("kind", "—")) for d in cov.missing) or "—"
         requested = ", ".join(str(d.get("kind", "—")) for d in cov.requested) or "—"
+        L = self._lab
         rows = [
-            ["Analysed", analysed],
-            ["Missing", missing],
-            ["Requested (not received)", requested],
+            [L["cov_analysed"], analysed],
+            [L["cov_missing"], missing],
+            [L["cov_requested"], requested],
             [
-                "Not applicable",
+                L["cov_not_applicable"],
                 ", ".join(str(d.get("kind", "—")) for d in cov.not_applicable) or "—",
             ],
-            ["Counts", ", ".join(f"{k}={v}" for k, v in cov.counts.items()) or "—"],
+            [L["cov_counts"], ", ".join(f"{k}={v}" for k, v in cov.counts.items()) or "—"],
         ]
         tbl = Table(rows, colWidths=[width * 0.3, width * 0.7])
         tbl.setStyle(self._kv_style())
@@ -742,17 +774,56 @@ class PackRenderer:
     # --------------------------------------------------------------- footnotes
     def _footnotes_block(self) -> Any:
         s = self._styles
-        if not self._citations:
+        L = self._lab
+        if not self._citations and not self._doc_codes:
             return Spacer(1, 0)
-        items = sorted(self._citations.items(), key=lambda kv: kv[0])
-        lines = [
-            f"[{n}] {label} — audit entity {ulid}" for n, (label, ulid) in enumerate(items, start=1)
-        ]
-        return Paragraph(
-            "Citations (resolvable via GET /audit/trace/{entity_ulid}):<br/>"
-            + self._escape("<br/>".join(lines)),
-            s["footnote"],
+        blocks: list[str] = []
+        if self._citations:
+            items = sorted(self._citations.items(), key=lambda kv: kv[0])
+            lines = [
+                f"[{n}] {label} — {L['audit_entity']} {ulid}"
+                for n, (label, ulid) in enumerate(items, start=1)
+            ]
+            blocks.append(L["footnote_citations"] + "<br/>" + self._escape("<br/>".join(lines)))
+        if self._doc_codes:
+            # Stable insertion order (D1, D2, ...) so the legend reads in order.
+            doc_lines = [
+                f"[{code}] {L['audit_entity']} {ref}" for ref, code in self._doc_codes.items()
+            ]
+            blocks.append(L["footnote_sources"] + "<br/>" + self._escape("<br/>".join(doc_lines)))
+        return Paragraph("<br/><br/>".join(blocks), s["footnote"])
+
+    # --------------------------------------------------------- intensity chip
+    def _intensity_chip(self, adjustments: list[AdjustmentRow]) -> str:
+        """Benchmark chip for the most material adjustment carrying one.
+
+        AGENTS_25: surfaces "p78 vs sector (n=23)" for the deal's largest
+        adjustment — an honest per-adjustment position, not a fabricated
+        deal-level aggregate the corpus can't back.
+        """
+        ranked = sorted(
+            (a for a in adjustments if a.benchmark),
+            key=lambda a: -abs(a.delta_amount),
         )
+        for a in ranked:
+            chip = _benchmark_chip(a.benchmark)
+            if chip:
+                return chip
+        return ""
+
+    # --------------------------------------------------------------- doc codes
+    def _doc_code(self, source_ref: str) -> str:
+        """Assign (or reuse) a short, stable per-pack code for a source ref.
+
+        First appearance gets ``D1``, next new one ``D2``, etc. The legend in
+        the footnotes block maps each code back to the audit entity, so a
+        printed ``[D12]`` is chaseable via ``GET /audit/trace/{entity_ulid}``.
+        """
+        code = self._doc_codes.get(source_ref)
+        if code is None:
+            code = f"D{len(self._doc_codes) + 1}"
+            self._doc_codes[source_ref] = code
+        return code
 
     # --------------------------------------------------------------- citations
     def _cite(self, citation: Citation | None, label: str) -> str:

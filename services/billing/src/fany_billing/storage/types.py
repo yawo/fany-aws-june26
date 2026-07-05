@@ -83,13 +83,20 @@ class BillingStore(Protocol):
     def total_revenue_cents(self, billing_account_id: str) -> int: ...
 
     # --- credits mirror (hermetic) --------------------------------------
-    def get_credits(self, organization_id: str) -> tuple[int, int]:
-        """Return ``(deals_used, deals_included)`` for an org."""
+    def get_credits(self, organization_id: str) -> tuple[float, int]:
+        """Return ``(deals_used, deals_included)`` for an org.
 
-    def set_credits(self, organization_id: str, *, used: int, included: int) -> None: ...
+        ``deals_used`` is a float: a screening pass costs 0.1 credit (AGENTS_24).
+        """
+
+    def set_credits(self, organization_id: str, *, used: float, included: int) -> None: ...
 
     def add_credits(self, organization_id: str, amount: int) -> int:
         """Add ``amount`` deal credits to an org; return the new total."""
+
+    def mark_deal_debited(self, run_id: str) -> bool:
+        """Record a run's credit debit; return True on first sight, False if
+        already recorded — durable idempotency across a consumer restart."""
 
     def set_tier_for_org(self, organization_id: str, tier: Tier) -> None: ...
 

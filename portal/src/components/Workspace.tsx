@@ -13,9 +13,11 @@ import { usePolling } from "../hooks/usePolling";
 import { useToast } from "../hooks/useToast";
 import { Upload } from "./Upload";
 import { FlagBoard } from "./FlagBoard";
+import { BridgePanel } from "./BridgePanel";
 import { DealQA } from "./DealQA";
 import { EvidencePanel } from "./EvidencePanel";
-import { fetchEvidencePagePng } from "../lib/bff";
+import { ShareManager } from "./ShareManager";
+import { fetchEvidencePagePng, downloadMeetingPack } from "../lib/bff";
 
 interface Props {
   dealId: string;
@@ -137,6 +139,8 @@ export function Workspace({ dealId, clientId }: Props) {
         <h2 className="fany-section-title">Diligence</h2>
         <div className="workspace__diligence">
           <div className="workspace__diligence-main">
+            <h3 className="fany-section-title">EBITDA bridge</h3>
+            <BridgePanel dealId={dealId} onSelectAdjustment={setEvidenceId} />
             <h3 className="fany-section-title">Flags</h3>
             <FlagBoard dealId={dealId} onSelectFlag={setEvidenceId} />
             <h3 className="fany-section-title">Ask the data room</h3>
@@ -164,14 +168,25 @@ export function Workspace({ dealId, clientId }: Props) {
 
       <div className="fany-card fany-stack">
         <h2 className="fany-section-title">Output Pack</h2>
-        <button
-          onClick={() => void buildOutputPack()}
-          disabled={busy === "pack"}
-          className="fany-btn fany-btn--primary"
-          style={{ alignSelf: "flex-start" }}
-        >
-          {busy === "pack" ? "Building…" : "Build pack"}
-        </button>
+        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+          <button
+            onClick={() => void buildOutputPack()}
+            disabled={busy === "pack"}
+            className="fany-btn fany-btn--primary"
+          >
+            {busy === "pack" ? "Building…" : "Build pack"}
+          </button>
+          <button
+            onClick={() =>
+              void downloadMeetingPack(dealId).catch((err) =>
+                handleError(err, "Could not build meeting pack"),
+              )
+            }
+            className="fany-btn"
+          >
+            Generate meeting pack
+          </button>
+        </div>
         {pack && (
           <div className="fany-stack fany-stack--tight" style={{ fontSize: "0.82rem" }}>
             <a href={pack.one_page_pdf_url} target="_blank" rel="noreferrer" className="fany-link">
@@ -188,6 +203,11 @@ export function Workspace({ dealId, clientId }: Props) {
             </span>
           </div>
         )}
+      </div>
+
+      <div className="fany-card fany-stack">
+        <h2 className="fany-section-title">Share links</h2>
+        <ShareManager dealId={dealId} />
       </div>
     </div>
   );

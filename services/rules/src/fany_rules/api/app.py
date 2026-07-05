@@ -26,7 +26,7 @@ from fany_config import (
 from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
-from fany_rules.benchmarks import BenchmarkStore, InMemoryBenchmarkStore
+from fany_rules.benchmarks import BenchmarkStore, get_benchmark_store
 from fany_rules.pack import default_data_root, load_pack
 from fany_rules.rule import (
     FeedbackRecord,
@@ -208,7 +208,10 @@ def create_app(
     app.state.runner = runner
     app.state.seeded = False
     app.state.feedback_consumer = consumer
-    app.state.benchmarks = InMemoryBenchmarkStore()
+    # Persist the benchmark corpus to postgres when RULES_DATABASE_URL is set
+    # (Fable review P0 #1: the moat must accumulate across restarts + replicas);
+    # in-memory otherwise. Dedicated env var keeps hermetic tests in-memory.
+    app.state.benchmarks = get_benchmark_store(os.environ.get("RULES_DATABASE_URL"))
 
     def _benchmarks() -> BenchmarkStore:
         return app.state.benchmarks  # type: ignore[no-any-return]

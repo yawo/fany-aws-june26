@@ -40,3 +40,23 @@ CREATE TRIGGER trg_agent_runs_updated_at
     BEFORE UPDATE ON agent_runs
     FOR EACH ROW
     EXECUTE FUNCTION touch_agent_runs_updated_at();
+
+-- AGENTS_23 living-deal analysis versions (Fable review P0 #1).
+-- Append-only per-deal snapshot log: every completed run records one version
+-- (auto-incrementing per deal, parent = the prior version). Two versions diff
+-- into the delta memo. ``payload`` holds the full AnalysisVersion JSON so the
+-- HTTP contract is the row; (deal_id, version) is the immutable key.
+CREATE TABLE IF NOT EXISTS analysis_versions (
+    deal_id            TEXT NOT NULL,
+    version            INTEGER NOT NULL,
+    parent_version     INTEGER,
+    run_id             CHAR(26) NOT NULL,
+    document_set_hash  TEXT NOT NULL,
+    status             TEXT NOT NULL DEFAULT 'completed',
+    payload            JSONB NOT NULL,
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (deal_id, version)
+);
+
+CREATE INDEX IF NOT EXISTS idx_analysis_versions_deal
+    ON analysis_versions (deal_id, version DESC);

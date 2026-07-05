@@ -34,7 +34,7 @@ from fany_agents.harness.runner import AgentsRunner as _Runner  # noqa: F401  (r
 from fany_agents.incremental import blast_radius, filter_slice_to_specialists
 from fany_agents.signal import compute_signal
 from fany_agents.specialists import default_registry
-from fany_agents.versions import ProgressTracker, VersionStore
+from fany_agents.versions import ProgressTracker, VersionStore, get_version_store
 
 # --------------------------------------------------------------------------- models
 
@@ -140,7 +140,10 @@ def create_app(
     base = build_health_app("agents", ready_fn=lambda: True)
     app = base
     app.state.runner = runner
-    app.state.versions = VersionStore()
+    # Persist the append-only version log to postgres when AGENTS_DATABASE_URL
+    # is set (Fable review P0 #1: version history must survive a restart);
+    # in-memory otherwise (hermetic tests + dev).
+    app.state.versions = get_version_store(os.environ.get("AGENTS_DATABASE_URL"))
     app.state.progress = ProgressTracker()
     # AGENTS_25 write-on-completion: a callable that receives the completed
     # analysis payload and records benchmark observations (production = an HTTP
@@ -216,12 +219,18 @@ def create_app(
                         or id(n) in keep
                     ],
                 }
+        # AGENTS_24 upgrade credit note: a screening→full upgrade credits back the
+        # 0.1 already spent, so the deal pays 1.0 in total, not 1.1.
+        credit_fraction = policy.deal_credit_fraction
+        if parent_mode is DealMode.SCREENING and not policy.is_screening:
+            credit_fraction = ScreeningPolicy.upgrade_credit_fraction()
         return _runner().start_run(
             deal_id,
             graph_slice=graph_slice,
             rule_adjustments=body.rule_adjustments,
             rule_flags=body.rule_flags,
             organization_id=body.organization_id,
+            deal_credit_fraction=credit_fraction,
         )
 
     def _record_benchmarks(state: Any, body: RunRequest) -> None:
@@ -322,7 +331,7 @@ def create_app(
             started_at=state.started_at,
             finished_at=state.finished_at,
             mode="full",
-            deal_credit_fraction=1.0,
+            deal_credit_fraction=ScreeningPolicy.upgrade_credit_fraction(),
         )
 
     @app.get("/agents/runs/{run_id}", response_model=RunDetailResponse)

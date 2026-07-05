@@ -78,7 +78,10 @@ def test_gate_agents20_pack_carries_source_footnotes(wirecard_run) -> None:
     text = _flatten_pdf_text(wirecard_run["rendered"].analysis_pack_pdf)
     ref = next((r for row in ctx.adjustments for r in row.source_refs), None)
     if ref is not None:
-        assert f"[{ref}]" in text
+        # Chaseable short code inline; the raw ULID lives only in the legend.
+        assert "[D1]" in text
+        assert f"[{ref}]" not in text
+        assert ref in text  # resolvable audit entity in the source-document legend
 
 
 # ---- AGENTS_22: management meeting pack -----------------------------------

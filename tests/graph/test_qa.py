@@ -131,7 +131,40 @@ def test_qa_emits_audit_envelope() -> None:
     assert env["deal_id"] == DEAL_A
     assert env["question"] == "exposure?"
     assert env["citations"]
-    assert env["model"] == "judgment"
+    # The envelope records the model that actually ran. This test wires a
+    # custom synthesizer, so "custom" — not a hardcoded "judgment".
+    assert env["model"] == "custom"
+
+
+def test_qa_default_sink_posts_to_audit_service(monkeypatch) -> None:
+    """The unwired synthesizer reports an honest model and the default sink
+    ships the envelope to the audit service as a real AuditEvent."""
+    import fany_graph.api.app as app_mod
+    from fany_graph.api.app import create_app
+    from fastapi.testclient import TestClient
+
+    posted: list[dict] = []
+
+    class _FakeHttpx:
+        @staticmethod
+        def post(url, json, timeout):
+            posted.append({"url": url, "json": json})
+
+    monkeypatch.setattr(app_mod, "httpx", _FakeHttpx, raising=False)
+    monkeypatch.setenv("AUDIT_BASE_URL", "http://audit:8087")
+
+    app = create_app(qa_retrieve=_deal_scoped_retriever)  # no synthesizer wired
+    client = TestClient(app)
+    client.post(f"/deals/{DEAL_A}/qa", json={"question": "exposure?"})
+
+    assert app.state.qa_audit[0]["model"] == "extractive-quotes"
+    assert len(posted) == 1
+    assert posted[0]["url"].endswith("/audit/events")
+    event = posted[0]["json"]["event"]
+    assert event["event"] == "deal.qa"
+    assert event["actor"] == "graph"
+    assert event["deal_id"] == DEAL_A
+    assert event["extra"]["model"] == "extractive-quotes"
 
 
 def test_qa_endpoint_binds_vector_store_by_default(registry) -> None:

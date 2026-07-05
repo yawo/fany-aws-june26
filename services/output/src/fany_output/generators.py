@@ -64,6 +64,7 @@ LABELS: dict[str, dict[str, str]] = {
         "none": "None",
         "q_regarding": "Regarding",
         "q_confirm": "Please confirm the treatment and provide supporting documentation.",
+        "sources": "Source documents",
     },
     "fr": {
         "meeting_title": "Dossier de réunion de direction",
@@ -87,6 +88,7 @@ LABELS: dict[str, dict[str, str]] = {
         "none": "Aucun",
         "q_regarding": "Concernant",
         "q_confirm": "Merci de confirmer le traitement et de fournir les justificatifs.",
+        "sources": "Documents sources",
     },
 }
 
@@ -95,10 +97,30 @@ def _labels(language: str) -> dict[str, str]:
     return LABELS.get(language, LABELS["en"])
 
 
-def _footnote(flag: RedFlagRow) -> str:
-    """AGENTS_20-style source ref (falls back to rule/entity id when no citation)."""
-    doc = (flag.citation.entity_ulid if flag.citation else None) or flag.rule_id or flag.ulid
-    return f"[{doc}]"
+def _footnote(flag: RedFlagRow, codes: dict[str, str]) -> str:
+    """AGENTS_20 source ref as a short, chaseable code ``[D#]``.
+
+    ``codes`` is a per-pack registry mapping each audit entity to a stable
+    short code (D1, D2, ...); the pack's legend maps the code back to the
+    entity so a printed ``[D3]`` is chaseable, not a raw 26-char ULID.
+    """
+    ref = (flag.citation.entity_ulid if flag.citation else None) or flag.rule_id or flag.ulid
+    code = codes.get(ref)
+    if code is None:
+        code = f"D{len(codes) + 1}"
+        codes[ref] = code
+    return f"[{code}]"
+
+
+def _doc_legend(codes: dict[str, str], lab: dict[str, str], s: dict[str, Any]) -> list[Any]:
+    """Footer legend mapping each ``[D#]`` back to its audit entity."""
+    if not codes:
+        return []
+    lines = "<br/>".join(f"[{code}] audit entity {ref}" for ref, code in codes.items())
+    return [
+        Spacer(1, 10),
+        Paragraph(f"{lab['sources']} (GET /audit/trace/{{entity_ulid}}):<br/>{lines}", s["small"]),
+    ]
 
 
 def _materiality_sort(flags: list[RedFlagRow]) -> list[RedFlagRow]:
@@ -142,6 +164,7 @@ def meeting_pack_pdf(
     flags = _materiality_sort(
         [f for f in ctx.red_flags if (f.impact_estimate or 0) >= materiality_threshold]
     )
+    codes: dict[str, str] = {}
     story: list[Any] = [
         Paragraph(f"{lab['meeting_title']} — {ctx.deal_id}", s["title"]),
         Paragraph(ctx.generated_at, s["small"]),
@@ -153,7 +176,7 @@ def meeting_pack_pdf(
              Paragraph(_question_for(f, lab), s["body"])],
             [Paragraph(lab["why"], s["small"]), Paragraph(f.rationale, s["body"])],
             [Paragraph(lab["impact"], s["small"]),
-             Paragraph(f"{_eur(f.impact_estimate)} · {lab['source']} {_footnote(f)}", s["body"])],
+             Paragraph(f"{_eur(f.impact_estimate)} · {lab['source']} {_footnote(f, codes)}", s["body"])],
             [Paragraph(lab["response"], s["small"]), Paragraph("&nbsp;" * 2, s["body"])],
         ]
         t = Table(rows, colWidths=[38 * mm, None])
@@ -167,6 +190,7 @@ def meeting_pack_pdf(
         ]))
         story.append(t)
         story.append(Spacer(1, 8))
+    story.extend(_doc_legend(codes, lab, s))
     return _build(story, title=f"{lab['meeting_title']} — {ctx.deal_id}")
 
 
@@ -225,14 +249,16 @@ def screening_pdf(
                   f"{lab['adj_ebitda']} {_eur(sig.adjusted_ebitda)}", s["body"]),
         Paragraph(lab["top_flags"], s["h2"]),
     ]
+    codes: dict[str, str] = {}
     for i, f in enumerate(_materiality_sort(ctx.red_flags)[:5], start=1):
         story.append(Paragraph(
             f"{i}. [{f.materiality}] {f.category} — {_eur(f.impact_estimate)} "
-            f"{_footnote(f)}", s["body"]))
+            f"{_footnote(f, codes)}", s["body"]))
     story.append(Paragraph(lab["coverage"], s["h2"]))
     missing = ctx.coverage.missing or []
     story.append(Paragraph(
         ", ".join(str(m.get("doc_type", m)) for m in missing) or lab["none"], s["body"]))
+    story.extend(_doc_legend(codes, lab, s))
     return _build(story, title=f"{lab['screening_title']} — {ctx.deal_id}")
 
 

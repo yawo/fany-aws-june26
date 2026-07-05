@@ -116,8 +116,13 @@ class InMemoryBillingStore:
         self._invoices: dict[str, InvoiceRow] = {}
         self._invoices_by_account: dict[str, list[str]] = {}
         # org_id -> {"used": deals run, "remaining": deal_credits_remaining}
-        self._credits: dict[str, dict[str, int]] = {}
+        # ``used`` is a float: a screening pass costs 0.1 of a deal credit
+        # (AGENTS_24), so ten screenings burn one credit.
+        self._credits: dict[str, dict[str, float]] = {}
         self._engagements: list[DealEngagement] = []
+        # run_id -> already debited (durable idempotency for the deal-completion
+        # consumer; the persistence upgrade is the ``deal_debits`` table).
+        self._debited_runs: set[str] = set()
         self._seed()
 
     def _seed(self) -> None:
@@ -302,12 +307,12 @@ class InMemoryBillingStore:
         tier_row = self._tiers.get(self._accounts[account].tier)
         return tier_row.included_deals if tier_row else 3
 
-    def get_credits(self, organization_id: str) -> tuple[int, int]:
+    def get_credits(self, organization_id: str) -> tuple[float, int]:
         with self._lock:
             entry = self._credits.get(organization_id, {"used": 0, "remaining": 0})
             return entry["used"], self._included_for_org(organization_id)
 
-    def set_credits(self, organization_id: str, *, used: int, included: int) -> None:
+    def set_credits(self, organization_id: str, *, used: float, included: int) -> None:
         with self._lock:
             # ``included`` is derived from the org's tier; a set resets the
             # remaining counter to ``included - used`` (a fresh allocation).
@@ -320,7 +325,16 @@ class InMemoryBillingStore:
         with self._lock:
             entry = self._credits.setdefault(organization_id, {"used": 0, "remaining": 0})
             entry["remaining"] += amount
-            return entry["remaining"]
+            return int(entry["remaining"])  # allocations are whole credits
+
+    def mark_deal_debited(self, run_id: str) -> bool:
+        """Record a run's credit debit; return True on first sight, False if
+        already debited (durable idempotency across a consumer restart)."""
+        with self._lock:
+            if run_id in self._debited_runs:
+                return False
+            self._debited_runs.add(run_id)
+            return True
 
     def set_tier_for_org(self, organization_id: str, tier: Tier) -> None:
         with self._lock:
@@ -699,7 +713,7 @@ class PostgresBillingStore:  # pragma: no cover - integration only
             )
             return int(cur.fetchone()[0])
 
-    def get_credits(self, organization_id: str) -> tuple[int, int]:
+    def get_credits(self, organization_id: str) -> tuple[float, int]:
         # Production: the admin service owns ``organizations.deal_credits_remaining``.
         # v1 returns (0, included_deals_for_tier) — the billing service does
         # not query the admin store directly; the portal BFF joins the two.
@@ -709,7 +723,7 @@ class PostgresBillingStore:  # pragma: no cover - integration only
         t = self.get_tier(tier.tier)
         return 0, t.included_deals if t else 3
 
-    def set_credits(self, organization_id: str, *, used: int, included: int) -> None:
+    def set_credits(self, organization_id: str, *, used: float, included: int) -> None:
         # v1: credits mirror is admin-service-owned; the billing service only
         # fans the allocation out via ``add_credits`` (which calls the admin
         # service in production). A direct set is a no-op here.
@@ -732,6 +746,20 @@ class PostgresBillingStore:  # pragma: no cover - integration only
         if account is None:
             return
         self.update_account(account.id, BillingAccountUpdate(tier=tier))
+
+    def mark_deal_debited(self, run_id: str) -> bool:
+        # Durable idempotency: the run_id primary key rejects a redelivery, so
+        # a debit survives a consumer restart without double-charging.
+        conn = self._connect()
+        with conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO deal_debits (run_id, organization_id, amount) "
+                "VALUES (%s, '', 0) ON CONFLICT (run_id) DO NOTHING RETURNING run_id",
+                (run_id,),
+            )
+            inserted = cur.fetchone() is not None
+        conn.commit()
+        return inserted
 
     def close(self) -> None:
         if self._conn is not None:

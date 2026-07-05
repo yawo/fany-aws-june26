@@ -172,15 +172,29 @@ class RedisDealCompletionConsumer:
             return False
         run_id = str(payload.get("run_id") or "")
         if run_id and run_id in self._seen_runs:
-            return False
+            return False  # cheap in-process fast path (avoids a store round-trip)
         org_id = self._resolve_org(payload)
         if not org_id:
             log.debug("run.finished %s has no owning org; skipping debit", run_id)
             return False
-        self._credits.consume(organization_id=org_id, amount=1)
+        # AGENTS_24: a screening pass bills 0.1 of a deal credit, a full deal 1.0.
+        # The agents harness stamps ``deal_credit_fraction`` on run.finished.
+        try:
+            amount = float(payload.get("deal_credit_fraction", 1.0))
+        except (TypeError, ValueError):
+            amount = 1.0
+        if amount <= 0:
+            return False
+        # Durable idempotency: the store's run_id ledger rejects a redelivery
+        # even after a consumer restart, so a completed run is never
+        # double-charged (the in-process set is only the fast path above).
+        if run_id and not self._store.mark_deal_debited(run_id):
+            self._seen_runs.add(run_id)
+            return False
+        self._credits.consume(organization_id=org_id, amount=amount)
         if run_id:
             self._seen_runs.add(run_id)
-        log.info("debited 1 deal credit for org %s (run %s)", org_id, run_id)
+        log.info("debited %.2f deal credit for org %s (run %s)", amount, org_id, run_id)
         return True
 
     def _resolve_org(self, payload: dict[str, Any]) -> str | None:

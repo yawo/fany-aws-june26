@@ -273,10 +273,42 @@ class OutputClient:
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())
 
+    def ebitda_bridge(self, deal_id: str) -> dict[str, Any]:
+        """AGENTS_20: the reported→adjusted waterfall; each adjustment step
+        carries its ``adjustment_id`` for evidence click-through."""
+        resp = self._client.get(f"/output/ebitda-bridge/{deal_id}")
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
     def fetch_pdf(self, deal_id: str, kind: str) -> bytes:
         resp = self._client.get(f"/output/{deal_id}/{kind}.pdf")
         resp.raise_for_status()
         return resp.content
+
+    def meeting_pack(
+        self, deal_id: str, *, language: str = "en", organization_id: str | None = None
+    ) -> bytes:
+        """AGENTS_22 materiality-ranked management-meeting pack PDF."""
+        params: dict[str, Any] = {"language": language}
+        if organization_id:
+            params["organization_id"] = organization_id
+        resp = self._client.post(f"/deals/{deal_id}/meeting-pack", params=params)
+        resp.raise_for_status()
+        return resp.content
+
+    def create_share(self, deal_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        resp = self._client.post(f"/deals/{deal_id}/shares", json=body)
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
+    def list_shares(self, deal_id: str) -> list[dict[str, Any]]:
+        resp = self._client.get(f"/deals/{deal_id}/shares")
+        resp.raise_for_status()
+        return cast(list[dict[str, Any]], resp.json())
+
+    def revoke_share(self, deal_id: str, share_id: str) -> None:
+        resp = self._client.delete(f"/deals/{deal_id}/shares/{share_id}")
+        resp.raise_for_status()
 
     def close(self) -> None:
         self._client.close()

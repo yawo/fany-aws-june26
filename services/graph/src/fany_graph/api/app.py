@@ -14,8 +14,10 @@ AGENTS_03 surface (mounted on the same graph service):
 from __future__ import annotations
 
 import os
+from datetime import UTC
 from typing import Annotated, Any, cast
 
+import httpx
 from fastapi import FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
@@ -191,7 +193,12 @@ def create_app(
     # "not found in the data room" rather than a fabricated answer.
     app.state.qa_retrieve = qa_retrieve
     app.state.qa_synthesize = qa_synthesize
-    app.state.qa_history = {}  # deal_id -> list[QAAnswer]
+    # Persist the Q&A transcript to postgres when GRAPH_DATABASE_URL is set
+    # (Fable review P0 #1: the deal conversation must survive a restart);
+    # in-memory otherwise. Dedicated env var keeps hermetic tests in-memory.
+    from fany_graph.qa_history import get_qa_history_store
+
+    app.state.qa_history = get_qa_history_store(os.environ.get("GRAPH_DATABASE_URL"))
     app.state.qa_audit = []  # in-process audit envelopes (EU AI Act Art. 13)
     # FULL_REVIEW_1 D3: mount /metrics/llm so the linker's LLM judgment spend
     # is observable. In-process tracker in dev; production wires a
@@ -234,8 +241,42 @@ def create_app(
         app.state._qa_default_retriever = retriever
         return retriever
 
+    def _default_qa_audit_sink(envelope: dict[str, Any]) -> None:
+        """Persist the Q&A envelope to the audit service (EU AI Act Art. 13).
+
+        Best-effort POST of a proper ``AuditEvent`` to ``AUDIT_BASE_URL``; when
+        the service is unset/unreachable the in-process record is still kept so
+        dev stays hermetic.
+        """
+        base = os.environ.get("AUDIT_BASE_URL")
+        if not base:
+            return
+        from datetime import datetime
+
+        event = {
+            "ts": datetime.now(UTC).isoformat(),
+            "event": "deal.qa",
+            "actor": "graph",
+            "deal_id": envelope["deal_id"],
+            "confidence": envelope["confidence"],
+            "source_refs": [c["document_id"] for c in envelope["citations"]],
+            "extra": {
+                "question": envelope["question"],
+                "answer": envelope["answer"],
+                "model": envelope["model"],
+                "found": envelope["found"],
+                "citations": envelope["citations"],
+            },
+        }
+        httpx.post(f"{base}/audit/events", json={"event": event}, timeout=5.0)
+
     def _emit_qa_audit(deal_id: str, answer: QAAnswer) -> None:
-        sink = getattr(app.state, "qa_audit_sink", None)
+        # Record the model that actually ran, not a hardcoded string: the
+        # unwired default synthesizer just stitches quotes (no LLM), so calling
+        # it "judgment" would be a lie in a compliance record.
+        model = getattr(app.state, "qa_model", None) or (
+            "extractive-quotes" if app.state.qa_synthesize is None else "custom"
+        )
         envelope = {
             "event": "deal.qa",
             "deal_id": deal_id,
@@ -244,10 +285,13 @@ def create_app(
             "citations": [c.model_dump(mode="json") for c in answer.citations],
             "confidence": answer.confidence,
             "found": answer.found,
-            "model": "judgment",
+            "model": model,
         }
-        if sink is not None:
+        sink = getattr(app.state, "qa_audit_sink", None) or _default_qa_audit_sink
+        try:
             sink(envelope)
+        except Exception:  # pragma: no cover - audit must never break the answer
+            pass
         # Always keep an in-process record so the trail is queryable in dev.
         app.state.qa_audit.append(envelope)
 
@@ -273,7 +317,7 @@ def create_app(
         answer = answer_question(
             body.question, deal_id, retrieve=retrieve, synthesize=synthesize
         )
-        app.state.qa_history.setdefault(deal_id, []).append(answer)
+        app.state.qa_history.add(deal_id, answer)
         # AGENTS_21: every Q&A emits an audit envelope (question, answer,
         # citations, model, prompt version) — EU AI Act Art. 13 gold, and it
         # accumulates into the data moat.
@@ -282,7 +326,7 @@ def create_app(
 
     @app.get("/deals/{deal_id}/qa/history", response_model=list[QAAnswer])
     async def deal_qa_history(deal_id: str) -> list[QAAnswer]:
-        return app.state.qa_history.get(deal_id, [])  # type: ignore[no-any-return]
+        return app.state.qa_history.list(deal_id)  # type: ignore[no-any-return]
 
     @app.get("/schema")
     async def schema() -> dict[str, Any]:
