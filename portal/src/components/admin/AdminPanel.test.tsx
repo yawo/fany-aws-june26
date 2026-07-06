@@ -121,6 +121,14 @@ vi.mock("../../lib/bff", async () => {
       updated_at: "2026-06-28T00:00:00+00:00",
     })),
     adminListSso: vi.fn(async () => ({ configurations: [] })),
+    adminMetrics: vi.fn(async () => ({
+      conversion: { screened: 4, converted: 2, conversion_rate: 0.5 },
+      corpus: {
+        total_observations: 23,
+        buckets: 3,
+        by_source: { public: 18, engagement: 5 },
+      },
+    })),
   };
 });
 
@@ -176,4 +184,20 @@ it("renders the SSO section when navigated to", async () => {
   );
   expect(screen.getByText("No SSO configurations yet.")).toBeInTheDocument();
   expect(adminListSso).toHaveBeenCalled();
+});
+
+// MetricsSection: the screened→full conversion and corpus-growth stats
+// (AGENTS_24/25 admin dashboard — the plan's sales + moat metrics).
+it("renders the Metrics section with conversion and corpus stats", async () => {
+  const user = userEvent.setup();
+  renderPanel();
+  await user.click(screen.getByRole("tab", { name: "Metrics" }));
+  await waitFor(() =>
+    expect(screen.getByRole("heading", { name: "Growth metrics" })).toBeInTheDocument(),
+  );
+  expect(screen.getByText("50%")).toBeInTheDocument();
+  expect(screen.getByText(/2 of 4 screened/)).toBeInTheDocument();
+  expect(screen.getByText("23")).toBeInTheDocument();
+  expect(screen.getByText(/3 sector buckets/)).toBeInTheDocument();
+  expect(screen.getByText("public: 18")).toBeInTheDocument();
 });

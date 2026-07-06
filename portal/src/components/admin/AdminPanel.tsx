@@ -26,6 +26,7 @@ import {
   adminUpdateUserRole,
   adminUpdateUserStatus,
   adminUsers,
+  adminMetrics,
   adminBillingAccounts,
   adminCreateSso,
   adminDeleteSso,
@@ -37,6 +38,7 @@ import {
   type AdminLicenseTier,
   type AdminLLMProvider,
   type AdminMaintenanceState,
+  type AdminMetrics,
   type AdminOrganization,
   type AdminServiceHealth,
   type AdminSsoList,
@@ -52,7 +54,8 @@ type Section =
   | "audit"
   | "billing"
   | "sso"
-  | "system";
+  | "system"
+  | "metrics";
 
 const NAV: { id: Section; label: string }[] = [
   { id: "users", label: "Users" },
@@ -63,6 +66,7 @@ const NAV: { id: Section; label: string }[] = [
   { id: "billing", label: "Billing" },
   { id: "sso", label: "SSO" },
   { id: "system", label: "System" },
+  { id: "metrics", label: "Metrics" },
 ];
 
 function ErrorBanner({ error }: { error: string }) {
@@ -525,6 +529,7 @@ export function AdminPanel() {
       {section === "billing" && <AdminBillingSection />}
       {section === "sso" && <AdminSsoSection />}
       {section === "system" && <SystemSection />}
+      {section === "metrics" && <MetricsSection />}
     </div>
   );
 }
@@ -723,6 +728,70 @@ function AdminSsoSection() {
           </div>
         </form>
       </details>
+    </section>
+  );
+}
+
+function MetricsSection() {
+  // AGENTS_24/25: the screened→full conversion funnel (the sales metric) and
+  // benchmark corpus growth (the moat metric). Each stat is null when its
+  // service was unreachable — render the one that loaded.
+  const [metrics, setMetrics] = useState<AdminMetrics | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void adminMetrics()
+      .then(setMetrics)
+      .catch((err) => setError(err instanceof BffError && err.status === 403
+        ? "Admin role required to view metrics."
+        : err instanceof Error ? err.message : "Failed to load metrics"));
+  }, []);
+
+  return (
+    <section aria-label="Admin metrics" className="space-y-4">
+      <h2 className="font-semibold">Growth metrics</h2>
+      {error ? <ErrorBanner error={error} /> : !metrics ? (
+        <p className="text-gray-500">Loading…</p>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="border border-gray-200 rounded p-4">
+            <h3 className="text-sm font-semibold">Screening → full conversion</h3>
+            {metrics.conversion ? (
+              <>
+                <p className="text-3xl font-bold mt-2">
+                  {Math.round(metrics.conversion.conversion_rate * 100)}%
+                </p>
+                <p className="text-sm text-gray-600">
+                  {metrics.conversion.converted} of {metrics.conversion.screened} screened
+                  deals upgraded to full diligence
+                </p>
+              </>
+            ) : (
+              <p className="text-sm text-gray-500 mt-2">Unavailable (agents service unreachable)</p>
+            )}
+          </div>
+          <div className="border border-gray-200 rounded p-4">
+            <h3 className="text-sm font-semibold">Benchmark corpus</h3>
+            {metrics.corpus ? (
+              <>
+                <p className="text-3xl font-bold mt-2">
+                  {metrics.corpus.total_observations.toLocaleString()}
+                </p>
+                <p className="text-sm text-gray-600">
+                  anonymous observations across {metrics.corpus.buckets} sector buckets
+                </p>
+                <ul className="text-xs text-gray-500 mt-2">
+                  {Object.entries(metrics.corpus.by_source).map(([source, n]) => (
+                    <li key={source}>{source}: {n}</li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="text-sm text-gray-500 mt-2">Unavailable (rules service unreachable)</p>
+            )}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

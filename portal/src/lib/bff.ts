@@ -904,6 +904,27 @@ export function adminLLMProviders(): Promise<AdminLLMProviders> {
   return request("/bff/admin/system/llm-providers");
 }
 
+export interface AdminConversionStat {
+  screened: number;
+  converted: number;
+  conversion_rate: number;
+}
+
+export interface AdminCorpusStat {
+  total_observations: number;
+  buckets: number;
+  by_source: Record<string, number>;
+}
+
+export interface AdminMetrics {
+  conversion: AdminConversionStat | null;
+  corpus: AdminCorpusStat | null;
+}
+
+export function adminMetrics(): Promise<AdminMetrics> {
+  return request("/bff/admin/metrics");
+}
+
 // ---- Billing (AGENTS_16) ---------------------------------------------------
 
 export type Tier = "starter" | "professional" | "enterprise";

@@ -33,6 +33,7 @@ class PortalSettings:
     integrations_base_url: str = os.environ.get("INTEGRATIONS_BASE_URL", "http://integrations:8096")
     branding_base_url: str = os.environ.get("BRANDING_BASE_URL", "http://branding:8097")
     notifications_base_url: str = os.environ.get("NOTIFICATIONS_BASE_URL", "http://notifications:8098")
+    rules_base_url: str = os.environ.get("RULES_BASE_URL", "http://rules:8084")
     auth_key: str = os.environ.get("FANY_PORTAL_AUTH_KEY", "fany-portal-dev-auth-key")
     portal_dist_dir: str = os.environ.get("FANY_PORTAL_DIST", "")
 
@@ -54,6 +55,7 @@ class PortalSettings:
         integrations_base_url: str | None = None,
         branding_base_url: str | None = None,
         notifications_base_url: str | None = None,
+        rules_base_url: str | None = None,
        auth_key: str | None = None,
        portal_dist_dir: str | None = None,
    ) -> None:
@@ -87,6 +89,8 @@ class PortalSettings:
             self.branding_base_url = branding_base_url
         if notifications_base_url is not None:
             self.notifications_base_url = notifications_base_url
+        if rules_base_url is not None:
+            self.rules_base_url = rules_base_url
         if auth_key is not None:
             self.auth_key = auth_key
         if portal_dist_dir is not None:

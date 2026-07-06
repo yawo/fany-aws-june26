@@ -495,9 +495,13 @@ PRELIMINARY→FINAL badge honesty. Tests are behavioural, not mock-echoes
     — **Done (corpus-growth metric):** `GET /benchmarks/corpus` →
     `{total_observations, buckets, by_source}` (`BenchmarkStore.corpus_summary`,
     both impls) — the founder/investor moat-size stat. Test asserts the source mix.
-    **Still open (pure UI):** the React admin dashboard *page* that renders the
-    two metrics above — the endpoints it consumes are ready; skipped as YAGNI
-    until the screen is actually wanted (ponytail).
+    — **Done (admin metrics page, 2026-07-07):** the Admin panel gained a
+    "Metrics" section rendering the two stats (conversion % + corpus size with
+    source mix). New BFF `GET /bff/admin/metrics` (admin-gated at the BFF since
+    agents/rules enforce no roles; each stat degrades to null on a fan-out
+    failure so one service's hiccup never blanks the other), minimal
+    `RulesClient` + `AgentsClient.screening_conversion`, `RULES_BASE_URL` on
+    the portal. 4 BFF tests + 1 vitest.
 12. ✅ Harness actually honouring `ScreeningPolicy.llm_category` /
     `run_financial_models`; upgrade path asserting no re-extraction.
     — **Done (llm_category):** `_run_and_record` threads `policy.llm_category`
@@ -710,3 +714,32 @@ Tests: +12 across agents/graph/output/audit suites. Full pytest suite green
 (exit 0); ruff clean on all touched files (incl. one pre-existing F401 removed
 in `test_page_render.py`); `mypy --strict` clean on touched files except the
 documented pre-existing `return coro` error in `router/graph.py`.
+
+## 6e. Session log — 2026-07-07 (admin metrics page + review)
+
+Closed the last deliberate skip that was actually tractable: the React admin
+dashboard page for the #11 metrics (the endpoints were already live). The
+Admin panel's new **Metrics** section renders the screened→full conversion
+funnel and the benchmark corpus-growth stat; `GET /bff/admin/metrics`
+aggregates both upstreams, gated on the admin role at the BFF (neither the
+agents nor the rules service enforces roles), with per-metric null degradation
+on fan-out failure. New minimal `RulesClient` (first portal→rules seam,
+`RULES_BASE_URL`, compose wired), `AgentsClient.screening_conversion()`.
+
+Files: `services/portal/src/fany_portal/{settings,clients,api/app}.py`,
+`portal/src/lib/bff.ts`, `portal/src/components/admin/AdminPanel{,.test}.tsx`,
+`infra/docker-compose.yml`, `tests/portal/test_admin_metrics_bff.py` (new).
+Verification: full pytest suite exit 0; portal vitest green + `tsc --noEmit`
+clean; ruff clean on touched files (pre-existing settings.py format drift and
+the `clients.py:1683` mypy error predate this pass — confirmed on stash).
+
+Code review of the diff: one PLAUSIBLE low-severity finding — the route makes
+two sequential sync httpx calls (30s timeout each) inside an `async def`,
+worst-case 60s of event-loop blocking if an upstream hangs. Left as-is: the
+sync-client-in-async-route pattern is this BFF's pervasive idiom; patching one
+route would be a special case where the real fix is a codebase-wide
+async-client migration (tracked as a known ceiling, not a regression).
+
+**Remaining deliberate skips (both genuinely infra-bound):** the live Stripe
+SKU object for the screening one-off price, and the assembled-17-service
+browser E2E. The punch list is otherwise fully ✅.

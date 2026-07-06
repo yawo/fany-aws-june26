@@ -64,6 +64,7 @@ from fany_portal.clients import (
     ModelsClient,
     NotificationsClient,
     OutputClient,
+    RulesClient,
     SettingsClient,
     TeamsClient,
 )
@@ -149,6 +150,7 @@ def create_app(
     integrations_client: IntegrationsClient | None = None,
     branding_client: BrandingClient | None = None,
     notifications_client: NotificationsClient | None = None,
+    rules_client: RulesClient | None = None,
 ) -> FastAPI:
     from fany_obs import API_VERSION, build_health_app
 
@@ -223,6 +225,7 @@ def create_app(
     app.state.integrations_client = integrations_client
     app.state.branding_client = branding_client
     app.state.notifications_client = notifications_client
+    app.state.rules_client = rules_client
 
     def _settings() -> PortalSettings:
         return app.state.settings  # type: ignore[no-any-return]
@@ -301,6 +304,11 @@ def create_app(
         if app.state.notifications_client is None:
             app.state.notifications_client = NotificationsClient(_settings().notifications_base_url)
         return app.state.notifications_client  # type: ignore[no-any-return]
+
+    def _rules() -> RulesClient:
+        if app.state.rules_client is None:
+            app.state.rules_client = RulesClient(_settings().rules_base_url)
+        return app.state.rules_client  # type: ignore[no-any-return]
 
     def _admin_role(principal: Principal) -> str:
         """Resolve the principal's role from the admin store (AGENTS_14 §3).
@@ -1046,6 +1054,30 @@ def create_app(
     # it as X-User-Role so the admin service enforces RBAC server-side (the
     # admin service is never exposed to the browser). Non-admin callers get 403
     # from the admin service; the BFF returns that 403 to the browser.
+
+    @app.get("/bff/admin/metrics")
+    async def admin_metrics(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        """AGENTS_24/25 admin dashboard: screened→full conversion + benchmark
+        corpus growth. Gated at the BFF (agents/rules enforce no roles); each
+        metric degrades to null on a fan-out failure so one service's hiccup
+        never blanks the other."""
+        if _admin_role(principal) != "admin":
+            raise HTTPException(status_code=403, detail="admin role required")
+        conversion: dict[str, Any] | None
+        corpus: dict[str, Any] | None
+        try:
+            conversion = _agents().screening_conversion()
+        except Exception as exc:
+            log.warning("screening-conversion fetch failed: %s", exc)
+            conversion = None
+        try:
+            corpus = _rules().corpus_summary()
+        except Exception as exc:
+            log.warning("benchmark corpus fetch failed: %s", exc)
+            corpus = None
+        return {"conversion": conversion, "corpus": corpus}
 
     @app.get("/bff/admin/users")
     async def admin_users(

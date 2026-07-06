@@ -158,6 +158,28 @@ class AgentsClient:
         resp.raise_for_status()
         return cast(str, resp.json().get("mode", "full"))
 
+    def screening_conversion(self) -> dict[str, Any]:
+        """AGENTS_24/25 funnel metric: screened→full conversion stats."""
+        resp = self._client.get("/stats/screening-conversion")
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
+    def close(self) -> None:
+        self._client.close()
+
+
+class RulesClient:
+    """AGENTS_25 admin surface: benchmark corpus-growth metric."""
+
+    def __init__(self, base_url: str, *, transport: httpx.BaseTransport | None = None) -> None:
+        self.base_url = base_url.rstrip("/")
+        self._client = _client(base_url, transport=transport)
+
+    def corpus_summary(self) -> dict[str, Any]:
+        resp = self._client.get("/benchmarks/corpus")
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
     def close(self) -> None:
         self._client.close()
 
@@ -349,6 +371,7 @@ __all__ = [
     "IngestionClient",
     "ModelsClient",
     "OutputClient",
+    "RulesClient",
     "UpstreamClient",
     "BrandingClient",
     "NotificationsClient",
