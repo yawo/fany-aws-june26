@@ -790,10 +790,51 @@ function MetricsSection() {
               <p className="text-sm text-gray-500 mt-2">Unavailable (rules service unreachable)</p>
             )}
           </div>
+          <div className="border border-gray-200 rounded p-4 md:col-span-2">
+            <h3 className="text-sm font-semibold">Unit economics (gross margin per product)</h3>
+            {metrics.economics && Object.keys(metrics.economics.products).length > 0 ? (
+              <table className="w-full text-sm mt-2">
+                <thead>
+                  <tr className="text-left text-gray-500 text-xs">
+                    <th>Product</th>
+                    <th>Runs</th>
+                    <th>Mean cost</th>
+                    <th>Price</th>
+                    <th>Gross margin</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(metrics.economics.products).map(([product, p]) => (
+                    <tr key={product} className="border-t border-gray-100">
+                      <td className="capitalize">{product}</td>
+                      <td>{p.runs}</td>
+                      <td>{eurCents(p.mean_cost_eur_cents)}</td>
+                      <td>{p.price_eur_cents != null ? eurCents(p.price_eur_cents) : "—"}</td>
+                      <td className="font-semibold">
+                        {p.gross_margin_pct != null ? `${Math.round(p.gross_margin_pct * 100)}%` : "—"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="text-sm text-gray-500 mt-2">
+                Unavailable (no runs recorded yet, or agents service unreachable)
+              </p>
+            )}
+          </div>
         </div>
       )}
     </section>
   );
+}
+
+function eurCents(cents: number): string {
+  return (cents / 100).toLocaleString("en", {
+    style: "currency",
+    currency: "EUR",
+    maximumFractionDigits: 2,
+  });
 }
 
 function AdminBillingSection() {

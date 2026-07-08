@@ -128,6 +128,20 @@ vi.mock("../../lib/bff", async () => {
         buckets: 3,
         by_source: { public: 18, engagement: 5 },
       },
+      economics: {
+        products: {
+          screening: {
+            runs: 10,
+            mean_cost_eur_cents: 4500,
+            total_cost_eur_cents: 45000,
+            price_eur_cents: 75000,
+            gross_margin_pct: 0.94,
+          },
+        },
+        cost_by_run_eur_cents: {},
+        spend_by_org_eur_cents: {},
+        reference_full_price_eur_cents: 900000,
+      },
     })),
   };
 });
@@ -200,4 +214,7 @@ it("renders the Metrics section with conversion and corpus stats", async () => {
   expect(screen.getByText("23")).toBeInTheDocument();
   expect(screen.getByText(/3 sector buckets/)).toBeInTheDocument();
   expect(screen.getByText("public: 18")).toBeInTheDocument();
+  // AGENTS_28 unit economics: gross margin per product (the CFO stat).
+  expect(screen.getByText("94%")).toBeInTheDocument();
+  expect(screen.getByText(/Unit economics/)).toBeInTheDocument();
 });

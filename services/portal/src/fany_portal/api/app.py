@@ -1109,7 +1109,13 @@ def create_app(
         except Exception as exc:
             log.warning("benchmark corpus fetch failed: %s", exc)
             corpus = None
-        return {"conversion": conversion, "corpus": corpus}
+        economics: dict[str, Any] | None
+        try:
+            economics = _agents().unit_economics()
+        except Exception as exc:
+            log.warning("unit-economics fetch failed: %s", exc)
+            economics = None
+        return {"conversion": conversion, "corpus": corpus, "economics": economics}
 
     @app.get("/bff/admin/users")
     async def admin_users(

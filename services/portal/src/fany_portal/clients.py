@@ -164,6 +164,12 @@ class AgentsClient:
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())
 
+    def unit_economics(self) -> dict[str, Any]:
+        """AGENTS_28: cost-per-run + gross margin per product line (the CFO stat)."""
+        resp = self._client.get("/stats/unit-economics")
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
     def close(self) -> None:
         self._client.close()
 

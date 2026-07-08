@@ -37,6 +37,21 @@ def _admin_handler(request: httpx.Request) -> httpx.Response:
 def _agents_handler(request: httpx.Request) -> httpx.Response:
     if request.url.path == "/stats/screening-conversion":
         return httpx.Response(200, json={"screened": 4, "converted": 2, "conversion_rate": 0.5})
+    if request.url.path == "/stats/unit-economics":
+        return httpx.Response(
+            200,
+            json={
+                "products": {
+                    "screening": {
+                        "runs": 10, "mean_cost_eur_cents": 4500, "total_cost_eur_cents": 45000,
+                        "price_eur_cents": 75000, "gross_margin_pct": 0.94,
+                    }
+                },
+                "cost_by_run_eur_cents": {},
+                "spend_by_org_eur_cents": {},
+                "reference_full_price_eur_cents": 900000,
+            },
+        )
     return httpx.Response(404, json={"error": "unmocked"})
 
 
@@ -93,6 +108,7 @@ def test_admin_metrics_returns_both_stats(bff: TestClient) -> None:
     assert data["conversion"] == {"screened": 4, "converted": 2, "conversion_rate": 0.5}
     assert data["corpus"]["total_observations"] == 23
     assert data["corpus"]["by_source"] == {"public": 18, "engagement": 5}
+    assert data["economics"]["products"]["screening"]["gross_margin_pct"] == 0.94
 
 
 def test_admin_metrics_degrades_per_metric_on_fanout_failure() -> None:

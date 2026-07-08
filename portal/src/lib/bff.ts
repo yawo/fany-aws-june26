@@ -974,9 +974,25 @@ export interface AdminCorpusStat {
   by_source: Record<string, number>;
 }
 
+export interface UnitEconomicsProduct {
+  runs: number;
+  mean_cost_eur_cents: number;
+  total_cost_eur_cents: number;
+  price_eur_cents: number | null;
+  gross_margin_pct: number | null;
+}
+
+export interface AdminEconomicsStat {
+  products: Record<string, UnitEconomicsProduct>;
+  cost_by_run_eur_cents: Record<string, number>;
+  spend_by_org_eur_cents: Record<string, number>;
+  reference_full_price_eur_cents: number;
+}
+
 export interface AdminMetrics {
   conversion: AdminConversionStat | null;
   corpus: AdminCorpusStat | null;
+  economics: AdminEconomicsStat | null;
 }
 
 export function adminMetrics(): Promise<AdminMetrics> {
