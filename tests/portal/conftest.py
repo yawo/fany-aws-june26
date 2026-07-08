@@ -571,6 +571,8 @@ def _handler(request: httpx.Request) -> httpx.Response:
             200,
             json={"deal_id": url.split("/")[2], "documents_purged": 3, "audit_retained": True},
         )
+    if url.endswith("/request-list") and request.method == "POST":
+        return httpx.Response(200, content=b"%PDF-req", headers={"content-type": "application/pdf"})
     if url.endswith("/disclosure-annex") and request.method == "POST":
         return httpx.Response(200, content=b"%PDF-annex", headers={"content-type": "application/pdf"})
     if url == "/compliance/vendor-security-pack":

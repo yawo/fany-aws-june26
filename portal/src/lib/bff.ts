@@ -589,6 +589,14 @@ export async function downloadRequestList(dealId: string): Promise<void> {
   URL.revokeObjectURL(url);
 }
 
+/** AGENTS_31: download the request list as a letterhead PDF (for the seller's advisor). */
+export function downloadRequestListPdf(dealId: string, language = "en"): Promise<void> {
+  return downloadFile(
+    `/bff/documents/${encodeURIComponent(dealId)}/request-list.pdf?language=${encodeURIComponent(language)}`,
+    `fany_${dealId}_request_list.pdf`,
+  );
+}
+
 /** AGENTS_27: upload a quarterly monitoring snapshot for a portfolio company. */
 export function uploadSnapshot(
   companyId: string,

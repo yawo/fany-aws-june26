@@ -389,6 +389,24 @@ class OutputClient:
         resp.raise_for_status()
         return resp.content
 
+    def request_list_pdf(
+        self,
+        deal_id: str,
+        items: list[dict[str, Any]],
+        *,
+        language: str = "en",
+        organization_id: str | None = None,
+    ) -> bytes:
+        """AGENTS_31: the document request list as a letterhead PDF."""
+        params: dict[str, Any] = {"language": language}
+        if organization_id:
+            params["organization_id"] = organization_id
+        resp = self._client.post(
+            f"/deals/{deal_id}/request-list", params=params, json={"items": items}
+        )
+        resp.raise_for_status()
+        return resp.content
+
     def vendor_security_pack(
         self, *, language: str = "en", organization_id: str | None = None
     ) -> bytes:
@@ -1832,7 +1850,7 @@ class AuthClient:
         if not loc:
             resp.raise_for_status()
             raise httpx.HTTPError("auth service did not return a Google redirect")
-        return loc
+        return str(loc)
 
     def google_callback(self, *, code: str, state: str | None = None) -> dict[str, Any]:
         params: dict[str, Any] = {"code": code}

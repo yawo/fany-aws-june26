@@ -182,6 +182,29 @@ class LLMCostTracker:
             agg["mean_cost_usd"] = agg["total_usd"] / agg["runs"] if agg["runs"] else 0.0
         return out
 
+    def models_by_category(
+        self, *, run_id: str | None = None, deal_id: str | None = None
+    ) -> dict[str, str]:
+        """{category: model_id} — the real LLM model that ran per category.
+
+        The literal model strings the EU AI Act disclosure annex (AGENTS_30)
+        wants: audit rows carry component *versions*, not model IDs, so the
+        annex falls back to those unless a run's actual models are recorded.
+        This is that source of truth. Scoped to a run (or a deal) so the annex
+        names exactly what ran for *this* deal. Last write wins if a category
+        somehow used two models (unusual; the most recent call is authoritative).
+        """
+        out: dict[str, str] = {}
+        for row in self.rows():
+            if run_id is not None and str(row.get("run_id")) != run_id:
+                continue
+            if deal_id is not None and str(row.get("deal_id")) != deal_id:
+                continue
+            model = row.get("model")
+            if model:
+                out[str(row["category"])] = str(model)
+        return out
+
     def spend_by_org(self) -> dict[str, float]:
         """{org_id: total_usd} — monthly LLM spend by client (AGENTS_28)."""
         totals: dict[str, float] = {}

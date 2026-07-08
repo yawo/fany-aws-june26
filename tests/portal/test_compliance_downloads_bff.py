@@ -26,6 +26,15 @@ def test_request_list_download(bff) -> None:
     assert "annual_report" in resp.json()["text"]
 
 
+def test_request_list_pdf_download(bff) -> None:
+    token = token_for(bff, deal_ids=[DEAL])
+    resp = bff.get(f"/bff/documents/{DEAL}/request-list.pdf", headers=auth_headers(token))
+    assert resp.status_code == 200, resp.text
+    assert resp.content[:4] == b"%PDF"
+    assert resp.headers["content-type"] == "application/pdf"
+    assert resp.headers["content-disposition"].endswith('request_list.pdf"')
+
+
 def test_disclosure_annex_body_assembled_from_audit_trail(bff) -> None:
     token = token_for(bff, deal_ids=[DEAL])
     resp = bff.post(f"/bff/deals/{DEAL}/disclosure-annex", headers=auth_headers(token))
@@ -48,6 +57,20 @@ def test_annex_body_helper_pulls_real_versions_from_trail() -> None:
     assert body["rule_versions"] == ["cfi-1.4.0", "cfi.expense-1.2.1"]
     # Per-call model strings win when the trail carries them.
     assert body["models_by_category"] == {"judgment": "gpt-judge-1"}
+
+
+def test_annex_body_reads_models_by_category_dict() -> None:
+    from fany_portal.api.app import _annex_body_from_trail
+
+    # AGENTS_30: the harness records the run's real models as a dict in extra.
+    export = {
+        "events": [
+            {"rules_version": "cfi-1.4.0", "extractor_version": "x-2", "agent_version": "a-3"},
+            {"extra": {"models_by_category": {"judgment": "gpt-judge-1", "fast_extract": "gpt-fast-2"}}},
+        ]
+    }
+    body = _annex_body_from_trail(export)
+    assert body["models_by_category"] == {"judgment": "gpt-judge-1", "fast_extract": "gpt-fast-2"}
 
 
 def test_annex_body_falls_back_to_component_versions() -> None:

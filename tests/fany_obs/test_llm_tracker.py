@@ -19,6 +19,36 @@ def test_record_and_get_spend_in_memory() -> None:
     assert spend["critical_flag"] == 0.0
 
 
+def test_models_by_category_scopes_to_run_and_deal() -> None:
+    tracker = LLMCostTracker()
+    tracker.record(
+        "fast_extract", input_tokens=10, output_tokens=5,
+        model="fast-2", run_id="r1", deal_id="d1",
+    )
+    tracker.record(
+        "judgment", input_tokens=10, output_tokens=5,
+        model="judge-1", run_id="r1", deal_id="d1",
+    )
+    tracker.record(
+        "judgment", input_tokens=10, output_tokens=5,
+        model="other-run-model", run_id="r2", deal_id="d2",
+    )
+    # scoped to run r1: only its two models, keyed by category
+    assert tracker.models_by_category(run_id="r1") == {
+        "fast_extract": "fast-2",
+        "judgment": "judge-1",
+    }
+    # scoping by deal works too, and never leaks r2's model
+    assert tracker.models_by_category(deal_id="d1") == {
+        "fast_extract": "fast-2",
+        "judgment": "judge-1",
+    }
+    assert tracker.models_by_category(run_id="r2") == {"judgment": "other-run-model"}
+    # calls with no model recorded are skipped
+    tracker.record("critical_flag", input_tokens=1, output_tokens=1, run_id="r3")
+    assert tracker.models_by_category(run_id="r3") == {}
+
+
 def test_record_unknown_category_raises() -> None:
     tracker = LLMCostTracker()
     import pytest

@@ -166,6 +166,7 @@ class AgentsRunner:
                     "deal_credit_fraction": deal_credit_fraction,
                 }
             )
+            self._emit_models_used(run_id=run_id, deal_id=deal_id)
             state.status = status
             if finished is not None:
                 state.finished_at = finished.finished_at
@@ -184,6 +185,39 @@ class AgentsRunner:
             state.status = "interrupted"
             raise
         return state
+
+    def _emit_models_used(self, *, run_id: str, deal_id: str | None) -> None:
+        """Record the run's real LLM model IDs into the audit trail (AGENTS_30).
+
+        The cost tracker knows exactly which model ran per category; audit rows
+        carry component *versions*, not model strings. Emitting one canonical
+        AuditEvent with the literal ``models_by_category`` lets the EU AI Act
+        disclosure annex name what actually ran instead of falling back to
+        versions. No-op when cost tracking is off (tracker unset) — the annex
+        fallback still produces a defensible answer.
+        """
+        try:
+            from datetime import UTC, datetime
+
+            from fany_config import AuditEvent, AuditEventType
+            from fany_llm import get_tracker
+
+            tracker = get_tracker()
+            if tracker is None:
+                return
+            models = tracker.models_by_category(run_id=run_id)
+            if not models:
+                return
+            event = AuditEvent(
+                ts=datetime.now(UTC).isoformat(),
+                event=AuditEventType.AGENT_COMPLETED,
+                actor="fany.agents.harness",
+                deal_id=deal_id,
+                extra={"run_id": run_id, "models_by_category": models},
+            )
+            self.audit_bus.publish(event.to_audit_row())
+        except Exception as exc:  # never fail a run over an audit annotation
+            log.warning("model-usage audit emit failed for run %s: %s", run_id, exc)
 
     def get_run(self, run_id: str) -> RunState | None:
         return self.run_store.get(run_id)

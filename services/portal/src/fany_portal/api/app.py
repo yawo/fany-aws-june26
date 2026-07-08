@@ -43,6 +43,7 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, model_validator
+from starlette.middleware.base import RequestResponseEndpoint
 
 from fany_portal.auth import (
     Principal,
@@ -152,19 +153,21 @@ def _annex_body_from_trail(export: dict[str, Any]) -> dict[str, Any]:
     """Assemble the AI-disclosure-annex body from the deal's own audit trail.
 
     ``rule_versions`` are the distinct rule versions that actually fed the run.
-    ``models_by_category`` prefers per-call model strings if the trail carries
-    them in ``extra`` (``{model, llm_category}``); otherwise it falls back to the
-    versioned components the trail does record.
-
-    ponytail: audit rows carry component versions, not raw LLM model IDs today —
-    the fallback names those. Push exact model IDs into audit ``extra`` when a
-    regulator asks for the literal strings.
+    ``models_by_category`` prefers the run's real LLM model IDs when the trail
+    carries them — the harness records them post-run (AGENTS_30) as either an
+    ``extra.models_by_category`` dict or per-call ``{model, llm_category}`` rows.
+    It falls back to the versioned components the trail always records when cost
+    tracking was off and no model strings were captured.
     """
     events = export.get("events", [])
     rule_versions = sorted({e["rules_version"] for e in events if e.get("rules_version")})
     models: dict[str, str] = {}
     for e in events:
         extra = e.get("extra") or {}
+        # AGENTS_30: the harness records the run's real models here per category.
+        by_cat = extra.get("models_by_category")
+        if isinstance(by_cat, dict):
+            models.update({str(k): str(v) for k, v in by_cat.items() if v})
         if extra.get("model") and extra.get("llm_category"):
             models[str(extra["llm_category"])] = str(extra["model"])
     if not models:
@@ -204,7 +207,9 @@ def create_app(
 
     # Q6: deprecation header middleware for unversioned /bff/ routes
     @app.middleware("http")
-    async def deprecation_header_middleware(request: Request, call_next):
+    async def deprecation_header_middleware(
+        request: Request, call_next: RequestResponseEndpoint
+    ) -> Response:
         """Add Deprecation header to unversioned BFF routes (Q6)."""
         response = await call_next(request)
         path = request.url.path
@@ -217,10 +222,12 @@ def create_app(
     # Q7: general rate limiter for all BFF endpoints (100 req/min)
     _portal_rl_enabled = os.environ.get("PORTAL_RATE_LIMIT_ENABLED", "1") == "1"
     _portal_rl_max = int(os.environ.get("PORTAL_RATE_LIMIT_MAX", "100"))
-    _portal_rl_hits: dict[str, deque] = {}
+    _portal_rl_hits: dict[str, deque[float]] = {}
 
     @app.middleware("http")
-    async def portal_rate_limit_middleware(request: Request, call_next):
+    async def portal_rate_limit_middleware(
+        request: Request, call_next: RequestResponseEndpoint
+    ) -> Response:
         """Per-IP rate limiting on BFF routes (Q7, 100 req/min default)."""
         if not _portal_rl_enabled:
             return await call_next(request)
@@ -627,6 +634,26 @@ def create_app(
         """AGENTS_31: ranked document request list for the checklist download."""
         _deal_scoped(principal, deal_id)
         return _ingestion().request_list(deal_id, language=language)
+
+    @app.get("/bff/documents/{deal_id}/request-list.pdf")
+    async def request_list_pdf(
+        principal: Annotated[Principal, Depends(_principal)],
+        deal_id: str,
+        language: Annotated[str, Query()] = "en",
+    ) -> Response:
+        """AGENTS_31: the same request list as a letterhead PDF for the seller's
+        advisor. The items come from ingestion (the derived list); the output
+        service renders them under the org's brand."""
+        _deal_scoped(principal, deal_id)
+        items = _ingestion().request_list(deal_id, language=language).get("items", [])
+        content = _output().request_list_pdf(
+            deal_id, items, language=language, organization_id=_org_id_for(principal)
+        )
+        return Response(
+            content=content,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="fany_{deal_id}_request_list.pdf"'},
+        )
 
     # ------------------------------------------------------------- graph
 

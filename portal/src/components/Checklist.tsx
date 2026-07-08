@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import {
   BffError,
   downloadRequestList,
+  downloadRequestListPdf,
   getCoverage,
   patchChecklist,
   setChecklist,
@@ -75,6 +76,14 @@ export function Checklist({ dealId }: Props) {
     }
   };
 
+  const downloadRequestsPdf = async () => {
+    try {
+      await downloadRequestListPdf(dealId);
+    } catch (err) {
+      handleError(err);
+    }
+  };
+
   const handleError = (err: unknown) => {
     if (err instanceof BffError && err.status === 401) {
       push("error", "Sign in to edit the checklist.");
@@ -127,6 +136,12 @@ export function Checklist({ dealId }: Props) {
             className="text-xs px-2 py-1 border border-gray-300 rounded hover:bg-gray-50"
           >
             Download request list
+          </button>
+          <button
+            onClick={() => void downloadRequestsPdf()}
+            className="text-xs px-2 py-1 border border-gray-300 rounded hover:bg-gray-50"
+          >
+            PDF
           </button>
         </span>
       </header>
