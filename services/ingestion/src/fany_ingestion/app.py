@@ -184,6 +184,27 @@ def create_app(registry: DocumentRegistry | None = None) -> FastAPI:
 
     _rate_limit_decorator(app)
 
+    @app.post("/recall/{org_id}", status_code=200)
+    async def vendor_recall(org_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        """Org-scoped vendor recall (AGENTS_29): surface prior deals on a target.
+
+        Body ``{target_name, deal_id?}``. Returns the org's prior deals matching
+        the target (before this one is registered); when ``deal_id`` is given
+        the new deal is registered so future re-screens recall it. Strictly
+        org-scoped — never returns another org's deals.
+        """
+        from fany_ingestion.vendor_recall import get_index
+
+        target_name = body.get("target_name")
+        if not target_name:
+            raise HTTPException(422, "target_name is required")
+        index = get_index()
+        prior = index.recall(org_id, str(target_name))
+        deal_id = body.get("deal_id")
+        if deal_id:
+            index.register(org_id, str(target_name), str(deal_id))
+        return {"org_id": org_id, "target_name": target_name, "prior_deal_ids": prior}
+
     @app.get("/documents")
     async def list_documents(
         deal_id: str | None = None,
@@ -414,6 +435,53 @@ def create_app(registry: DocumentRegistry | None = None) -> FastAPI:
         if reg is None:
             reg = app.state.registry = _build_registry()
         return dict(reg.coverage(deal_id))
+
+    @app.get("/documents/{deal_id}/request-list")
+    async def get_request_list(deal_id: str, language: str = "en") -> dict[str, Any]:
+        """AGENTS_31: ranked document request list derived from the coverage map.
+
+        Returns structured items (what, why, which analysis it blocks) plus a
+        copyable plain-text block for the advisor email. Derived each call, so
+        marking an item received drops it on the next request.
+        """
+        from fany_ingestion.request_list import build_request_list, request_list_text
+
+        reg = app.state.registry
+        if reg is None:
+            reg = app.state.registry = _build_registry()
+        coverage = reg.coverage(deal_id)
+        items = build_request_list(coverage, language)
+        return {"deal_id": deal_id, "items": items, "text": request_list_text(items, language)}
+
+    @app.post("/documents/{deal_id}/coverage/request", status_code=201)
+    async def request_coverage_item(deal_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        """AGENTS_30.4: record a not-found Q&A as a requested-not-received item.
+
+        A Q&A that can't be answered from the data room marks the document
+        ``kind`` it needs as ``requested`` on the coverage map (created if the
+        checklist has no such row), closing the loop the plan specified.
+        """
+        kind = body.get("kind")
+        if not kind:
+            raise HTTPException(422, "kind is required")
+        reg = app.state.registry
+        if reg is None:
+            reg = app.state.registry = _build_registry()
+        row = reg.patch_checklist(deal_id, str(kind), "requested")
+        return {"deal_id": deal_id, "kind": row.kind, "status": row.status}
+
+    @app.post("/deals/{deal_id}/offboard")
+    async def offboard_deal(deal_id: str) -> dict[str, Any]:
+        """AGENTS_30 deal offboarding: purge documents, retain audit + benchmark.
+
+        Deletes the deal's raw document blobs (right to erasure) and returns a
+        manifest confirming the audit trail and anonymised benchmark aggregates
+        are retained — the carve-out a DPA negotiation asks about.
+        """
+        reg = app.state.registry
+        if reg is None:
+            reg = app.state.registry = _build_registry()
+        return dict(reg.offboard_deal(deal_id))
 
     # ---- year-two data-room placeholders (always 503 in year one) ----------
     @app.get("/data-room/providers")

@@ -63,6 +63,11 @@ from fany_config.flag_lifecycle import (
     FlagStatusUpdate,
 )
 from fany_config.ids import ULID, new_id
+from fany_config.portfolio_pricing import (
+    PORTFOLIO_MONITORING_PRICE_CENTS,
+    monitoring_charge_cents,
+    prorate_month,
+)
 from fany_config.provenance import (
     Evidence,
     EvidenceSourceRef,
@@ -79,6 +84,14 @@ from fany_config.screening import (
 from fany_config.secrets import EnvSecretProvider, SecretProvider
 from fany_config.settings import LLM_CATEGORIES, LLMCategorySettings, Settings, get_settings
 from fany_config.storage import Storage
+from fany_config.unit_economics import (
+    QUOTE_MAX_CENTS,
+    QUOTE_MIN_CENTS,
+    gross_margin_pct,
+    margin_guard_breached,
+    quote_cents,
+    usd_to_eur_cents,
+)
 
 __all__ = [
     "AUDIT_SCHEMA_VERSION",
@@ -111,6 +124,9 @@ __all__ = [
     "LLM_CATEGORIES",
     "LLMCategorySettings",
     "MetricDelta",
+    "PORTFOLIO_MONITORING_PRICE_CENTS",
+    "QUOTE_MAX_CENTS",
+    "QUOTE_MIN_CENTS",
     "PageProvenance",
     "Evidence",
     "EvidenceSourceRef",
@@ -125,6 +141,12 @@ __all__ = [
     "benchmark_observations",
     "diff_analyses",
     "distribution",
+    "gross_margin_pct",
+    "margin_guard_breached",
+    "monitoring_charge_cents",
+    "prorate_month",
+    "quote_cents",
+    "usd_to_eur_cents",
     "document_set_hash",
     "document_type_hashes",
     "get_settings",

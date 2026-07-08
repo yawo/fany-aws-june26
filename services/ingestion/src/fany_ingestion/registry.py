@@ -269,6 +269,29 @@ class DocumentRegistry:
                 session.delete(existing)
                 session.commit()
 
+    def offboard_deal(self, deal_id: str) -> dict[str, Any]:
+        """Deal-level offboarding (AGENTS_30): purge raw documents for a deal.
+
+        Deletes every document blob + extraction for the deal (reusing the
+        per-document right-to-erasure path). The audit trail (owned by the audit
+        service) and the anonymised benchmark aggregates (owned by the rules
+        service) are **not** touched here — the carve-out that protects the moat
+        is that this flow only ever deletes documents. Returns a manifest a DPA
+        negotiation can point at.
+        """
+        with self._sessionmaker() as session:
+            ulids = list(
+                session.scalars(select(Document.ulid).where(Document.deal_id == deal_id))
+            )
+        for ulid in ulids:
+            self.delete_document(ulid)
+        return {
+            "deal_id": deal_id,
+            "documents_purged": len(ulids),
+            "audit_trail_retained": True,
+            "benchmark_observations_retained": True,
+        }
+
     def signed_url(self, document_ulid: str, expires_seconds: int = 900) -> str:
         doc = self.get_document(document_ulid)
         if doc is None:

@@ -123,10 +123,22 @@ class AgentsRunner:
             for stage in ("ingested", "extracted", "linked"):
                 progress_sink(run_id, stage, deal_id=deal_id)
 
+        # AGENTS_28: tag every LLM call this run makes (specialists, output,
+        # graph, Q&A) with the run/deal/org/product so gross margin per deal is
+        # measurable. Product = the priced line: screening vs full.
+        from fany_llm import bind_run
+
+        product = "screening" if llm_category == "fast_extract" else "full"
         try:
-            final_state = self._run_router(
-                state, llm_category=llm_category, progress_sink=progress_sink
-            )
+            with bind_run(
+                run_id=run_id,
+                deal_id=deal_id,
+                org_id=organization_id,
+                product=product,
+            ):
+                final_state = self._run_router(
+                    state, llm_category=llm_category, progress_sink=progress_sink
+                )
             adjusted = final_state.get("adjusted_financials") or {}
             confidence = float(final_state.get("confidence", 0.0))
             status = str(final_state.get("status", "completed"))

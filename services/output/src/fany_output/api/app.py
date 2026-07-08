@@ -453,6 +453,73 @@ def create_app(
         pdf = delta_memo_pdf(diff, language=language, brand=_resolve_brand(organization_id))
         return _pdf_response(pdf, f"fany_{deal_id}_delta_memo")
 
+    @app.post("/deals/{deal_id}/disclosure-annex")
+    async def disclosure_annex(
+        deal_id: str,
+        body: dict[str, Any],
+        language: Annotated[str, Query()] = "en",
+        organization_id: Annotated[str | None, Query()] = None,
+    ) -> Response:
+        """AGENTS_30: per-deal EU AI Act Art. 13 disclosure annex PDF.
+
+        Body carries what actually ran (assembled by the caller from the deal's
+        audit trail): ``models_by_category``, ``rule_versions`` and any
+        overrides to the confidence/human-review/data-handling defaults.
+        """
+        from fany_output.compliance import DisclosureAnnex
+        from fany_output.generators import disclosure_annex_pdf
+
+        annex = DisclosureAnnex(
+            deal_id=deal_id,
+            models_by_category=body.get("models_by_category", {}),
+            rule_versions=body.get("rule_versions", []),
+            **{
+                k: body[k]
+                for k in ("confidence_method", "human_review_points", "data_handling")
+                if k in body
+            },
+        )
+        pdf = disclosure_annex_pdf(
+            annex, language=language, brand=_resolve_brand(organization_id)
+        )
+        return _pdf_response(pdf, f"fany_{deal_id}_disclosure_annex")
+
+    @app.get("/compliance/vendor-security-pack")
+    async def vendor_security_pack_route(
+        format: Annotated[str, Query()] = "json",
+        organization_id: Annotated[str | None, Query()] = None,
+        language: Annotated[str, Query()] = "en",
+    ) -> Response:
+        """AGENTS_30: config-driven CISO/DORA answers (JSON, or ?format=pdf)."""
+        from fany_output.compliance import vendor_security_pack
+        from fany_output.generators import vendor_security_pack_pdf
+
+        pack = vendor_security_pack()
+        if format == "pdf":
+            pdf = vendor_security_pack_pdf(
+                pack, language=language, brand=_resolve_brand(organization_id)
+            )
+            return _pdf_response(pdf, "fany_vendor_security_pack")
+        import json
+
+        return Response(content=json.dumps(pack), media_type="application/json")
+
+    @app.post("/deals/{deal_id}/request-list")
+    async def request_list_pdf(
+        deal_id: str,
+        body: dict[str, Any],
+        language: Annotated[str, Query()] = "en",
+        organization_id: Annotated[str | None, Query()] = None,
+    ) -> Response:
+        """AGENTS_31: render a document request list (caller passes the items)."""
+        from fany_output.generators import document_request_list_pdf
+
+        items = body.get("items", [])
+        pdf = document_request_list_pdf(
+            deal_id, items, language=language, brand=_resolve_brand(organization_id)
+        )
+        return _pdf_response(pdf, f"fany_{deal_id}_request_list")
+
     return app
 
 

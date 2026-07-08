@@ -185,11 +185,16 @@ def create_app(
     # keeps the harness self-contained.
     app.state.benchmark_sink = benchmark_sink or _default_benchmark_sink()
     # FULL_REVIEW_1 D3: mount /metrics/llm on every LLM-calling service so the
-    # cost moat is observable per service. In-process tracker (no DB) so the
-    # endpoint is available in dev; production wires a postgres-backed tracker
-    # at startup via fany_llm.set_tracker.
+    # cost moat is observable per service. AGENTS_28: the same in-process
+    # tracker is registered via fany_llm.set_tracker so per-run spend recorded
+    # during a bound run lands here and feeds /stats/unit-economics (production
+    # swaps in a postgres-backed tracker the same way).
+    app.state.cost_tracker = LLMCostTracker()
     try:
-        mount_llm_metrics(app, LLMCostTracker())
+        from fany_llm import set_tracker
+
+        set_tracker(app.state.cost_tracker)
+        mount_llm_metrics(app, app.state.cost_tracker)
     except Exception:  # pragma: no cover - mount must never break boot
         pass
 
@@ -463,6 +468,50 @@ def create_app(
         """AGENTS_24/25 funnel metric: screened→full conversion (the sales stat)."""
         stats: dict[str, Any] = app.state.versions.conversion_stats()
         return stats
+
+    @app.get("/stats/unit-economics")
+    async def unit_economics() -> dict[str, Any]:
+        """AGENTS_28: cost-per-run + gross margin per product line.
+
+        Margin per product is ``1 - mean_cost / price`` in EUR: the screening
+        line is priced at ``SCREENING_PRICE_CENTS`` (EUR 750); the full line's
+        price is deal-scoped so its margin is reported against a reference
+        quote (mid-band, standard depth). Monthly LLM spend by org rides along.
+        """
+        from fany_config import (
+            SCREENING_PRICE_CENTS,
+            gross_margin_pct,
+            quote_cents,
+            usd_to_eur_cents,
+        )
+
+        tracker = app.state.cost_tracker
+        by_product = tracker.cost_by_product()
+        reference_full_price = quote_cents("10-50m", 12, "standard")
+        prices = {"screening": SCREENING_PRICE_CENTS, "full": reference_full_price}
+        lines: dict[str, Any] = {}
+        for product, agg in by_product.items():
+            price = prices.get(product)
+            mean_cost_cents = usd_to_eur_cents(agg["mean_cost_usd"])
+            lines[product] = {
+                "runs": int(agg["runs"]),
+                "mean_cost_eur_cents": mean_cost_cents,
+                "total_cost_eur_cents": usd_to_eur_cents(agg["total_usd"]),
+                "price_eur_cents": price,
+                "gross_margin_pct": (
+                    gross_margin_pct(price, mean_cost_cents) if price else None
+                ),
+            }
+        return {
+            "products": lines,
+            "cost_by_run_eur_cents": {
+                run: usd_to_eur_cents(usd) for run, usd in tracker.cost_by_run().items()
+            },
+            "spend_by_org_eur_cents": {
+                org: usd_to_eur_cents(usd) for org, usd in tracker.spend_by_org().items()
+            },
+            "reference_full_price_eur_cents": reference_full_price,
+        }
 
     @app.get("/deals/{deal_id}/diff")
     async def deal_diff(

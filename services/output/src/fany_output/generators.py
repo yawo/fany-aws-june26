@@ -359,4 +359,119 @@ def screening_pdf(
     return _build(story, title=f"{lab['screening_title']} — {ctx.deal_id}")
 
 
-__all__ = ["LABELS", "delta_memo_pdf", "meeting_pack_pdf", "screening_pdf"]
+_COMPLIANCE_LABELS = {
+    "en": {
+        "annex_title": "AI Disclosure Annex (EU AI Act Art. 13)",
+        "models": "Models used (per category)",
+        "rules": "Rules engine version",
+        "confidence": "Confidence methodology",
+        "human": "Human review points",
+        "data": "Data handling & retention",
+        "retention": "Audit retention",
+        "years": "years",
+        "sec_title": "Vendor Security Pack",
+        "version": "Version",
+        "none": "—",
+    },
+    "fr": {
+        "annex_title": "Annexe de divulgation IA (Règlement IA, art. 13)",
+        "models": "Modèles utilisés (par catégorie)",
+        "rules": "Version du moteur de règles",
+        "confidence": "Méthodologie de confiance",
+        "human": "Points de revue humaine",
+        "data": "Traitement des données et conservation",
+        "retention": "Conservation de l'audit",
+        "years": "ans",
+        "sec_title": "Dossier de sécurité fournisseur",
+        "version": "Version",
+        "none": "—",
+    },
+}
+
+
+def disclosure_annex_pdf(
+    annex: Any, *, language: str = "en", brand: BrandConfig | None = None
+) -> bytes:
+    """AGENTS_30 per-deal AI disclosure annex from a :class:`DisclosureAnnex`.
+
+    Names the real models + rule versions the run recorded — Article 13 as a
+    deliverable, not a claim.
+    """
+    lab = _COMPLIANCE_LABELS.get(language, _COMPLIANCE_LABELS["en"])
+    s = _styles(brand)
+    data = annex.as_dict()
+    story: list[Any] = [
+        Paragraph(f"{lab['annex_title']} — {data['deal_id']}", s["title"]),
+        Spacer(1, 8),
+        Paragraph(lab["models"], s["h2"]),
+    ]
+    models = data["models_by_category"]
+    story.append(Paragraph(
+        "; ".join(f"{cat}: {model}" for cat, model in sorted(models.items())) or lab["none"],
+        s["body"],
+    ))
+    story.append(Paragraph(lab["rules"], s["h2"]))
+    story.append(Paragraph(", ".join(data["rule_versions"]) or lab["none"], s["body"]))
+    story.append(Paragraph(lab["confidence"], s["h2"]))
+    story.append(Paragraph(str(data["confidence_method"]), s["body"]))
+    story.append(Paragraph(lab["human"], s["h2"]))
+    for point in data["human_review_points"]:
+        story.append(Paragraph(f"• {point}", s["body"]))
+    story.append(Paragraph(lab["data"], s["h2"]))
+    story.append(Paragraph(str(data["data_handling"]), s["body"]))
+    story.append(Paragraph(
+        f"{lab['retention']}: {data['retention_years']} {lab['years']}.", s["small"]))
+    return _build(story, title=f"{lab['annex_title']} — {data['deal_id']}")
+
+
+def vendor_security_pack_pdf(
+    pack: dict[str, Any], *, language: str = "en", brand: BrandConfig | None = None
+) -> bytes:
+    """AGENTS_30 vendor security pack PDF from :func:`compliance.vendor_security_pack`."""
+    lab = _COMPLIANCE_LABELS.get(language, _COMPLIANCE_LABELS["en"])
+    s = _styles(brand)
+    story: list[Any] = [
+        Paragraph(lab["sec_title"], s["title"]),
+        Paragraph(f"{lab['version']} {pack['version']}", s["small"]),
+        Spacer(1, 8),
+    ]
+    for question, answer in pack["answers"].items():
+        story.append(Paragraph(question.replace("_", " ").title(), s["h2"]))
+        story.append(Paragraph(str(answer), s["body"]))
+    return _build(story, title=lab["sec_title"])
+
+
+def document_request_list_pdf(
+    deal_id: str,
+    items: list[dict[str, Any]],
+    *,
+    language: str = "en",
+    brand: BrandConfig | None = None,
+) -> bytes:
+    """AGENTS_31 ranked document request list PDF (en/fr)."""
+    labels = {
+        "en": {"title": "Document request list", "why": "Why", "blocks": "Blocks"},
+        "fr": {"title": "Liste de documents demandés", "why": "Pourquoi", "blocks": "Bloque"},
+    }
+    lab = labels.get(language, labels["en"])
+    s = _styles(brand)
+    story: list[Any] = [
+        Paragraph(f"{lab['title']} — {deal_id}", s["title"]),
+        Spacer(1, 8),
+    ]
+    for i, item in enumerate(items, start=1):
+        story.append(Paragraph(f"{i}. {item['kind']}", s["h2"]))
+        story.append(Paragraph(f"{lab['why']}: {item['why']}", s["body"]))
+        story.append(Paragraph(f"{lab['blocks']}: {item['blocks']}", s["body"]))
+    return _build(story, title=f"{lab['title']} — {deal_id}")
+
+
+__all__ = [
+    "LABELS",
+    "delta_memo_pdf",
+    "disclosure_annex_pdf",
+    "document_request_list_pdf",
+    "meeting_pack_pdf",
+    "screening_pdf",
+    "vendor_security_pack_pdf",
+]

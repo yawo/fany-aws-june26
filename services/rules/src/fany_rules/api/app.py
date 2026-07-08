@@ -386,6 +386,24 @@ def create_app(
         runner = _runner()
         return runner.store.list_feedback(rule_id=rule_id)
 
+    @app.get("/rules/changelog")
+    async def rules_changelog(deal_ids: str | None = None) -> dict[str, Any]:
+        """Client-facing changelog (AGENTS_29): validations behind the engine.
+
+        ``deal_ids`` (comma-joined, set by the BFF from the org's own deals)
+        attributes "your fund"'s contribution; omit for the anonymous total.
+        """
+        from fany_rules.changelog import rule_changelog
+
+        runner = _runner()
+        release = runner.store.current_release()
+        own = {d.strip() for d in (deal_ids or "").split(",") if d.strip()}
+        return rule_changelog(
+            runner.store.list_feedback(),
+            release_version=release.version if release else None,
+            own_deal_ids=own,
+        )
+
     @app.post("/rules/feedback/poll")
     async def poll_feedback() -> dict[str, Any]:
         """Drain one batch from the ``fany:feedback`` Redis stream into the store.

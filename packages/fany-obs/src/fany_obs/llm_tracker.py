@@ -57,6 +57,13 @@ def _ensure_table(metadata: Any) -> Any:
         Column("cost_usd", Float, nullable=False),
         Column("latency_ms", Integer, nullable=False),
         Column("model", String(128), nullable=True),
+        # AGENTS_28 per-run attribution: which run/deal/org/product this call
+        # belongs to, so gross margin per deal is measurable. Nullable so calls
+        # made outside a bound run (dev, one-off) still record.
+        Column("run_id", String(64), nullable=True, index=True),
+        Column("deal_id", String(64), nullable=True, index=True),
+        Column("org_id", String(64), nullable=True, index=True),
+        Column("product", String(32), nullable=True),
         Column("created_at", DateTime, nullable=False, default=lambda: datetime.now(UTC)),
     )
     return _TABLE
@@ -87,8 +94,17 @@ class LLMCostTracker:
         *,
         latency_ms: int | None = None,
         model: str | None = None,
+        run_id: str | None = None,
+        deal_id: str | None = None,
+        org_id: str | None = None,
+        product: str | None = None,
     ) -> dict[str, Any]:
-        """Record one LLM call and return the persisted row dict."""
+        """Record one LLM call and return the persisted row dict.
+
+        ``run_id``/``deal_id``/``org_id``/``product`` (AGENTS_28) attribute the
+        spend to a run so per-deal gross margin is computable; they are set by
+        ``fany_llm.bind_run`` around the harness execution.
+        """
         if category not in LLM_CATEGORIES:
             raise ValueError(f"Unknown LLM category {category!r}; expected one of {LLM_CATEGORIES}")
         settings = get_settings()
@@ -103,6 +119,10 @@ class LLMCostTracker:
             "cost_usd": float(cost_usd),
             "latency_ms": int(latency_ms),
             "model": model,
+            "run_id": run_id,
+            "deal_id": deal_id,
+            "org_id": org_id,
+            "product": product,
             "created_at": datetime.now(UTC),
         }
         self._rows.append(row)
@@ -130,6 +150,45 @@ class LLMCostTracker:
             return totals
         for row in self._rows:
             totals[row["category"]] += row["cost_usd"]
+        return totals
+
+    def cost_by_run(self) -> dict[str, float]:
+        """{run_id: total_usd} for every run that has attributed spend (AGENTS_28)."""
+        totals: dict[str, float] = {}
+        for row in self.rows():
+            run_id = row.get("run_id")
+            if run_id:
+                totals[str(run_id)] = totals.get(str(run_id), 0.0) + float(row["cost_usd"])
+        return totals
+
+    def cost_by_product(self) -> dict[str, dict[str, float]]:
+        """Per priced line: {product: {total_usd, runs, mean_cost_usd}} (AGENTS_28).
+
+        ``mean_cost_usd`` is the COGS number the margin conversation turns on —
+        "gross margin per screening" is ``1 - mean_cost / price``.
+        """
+        by_run: dict[tuple[str, str], float] = {}
+        for row in self.rows():
+            product, run_id = row.get("product"), row.get("run_id")
+            if product and run_id:
+                key = (str(product), str(run_id))
+                by_run[key] = by_run.get(key, 0.0) + float(row["cost_usd"])
+        out: dict[str, dict[str, float]] = {}
+        for (product, _run), cost in by_run.items():
+            agg = out.setdefault(product, {"total_usd": 0.0, "runs": 0.0, "mean_cost_usd": 0.0})
+            agg["total_usd"] += cost
+            agg["runs"] += 1
+        for agg in out.values():
+            agg["mean_cost_usd"] = agg["total_usd"] / agg["runs"] if agg["runs"] else 0.0
+        return out
+
+    def spend_by_org(self) -> dict[str, float]:
+        """{org_id: total_usd} — monthly LLM spend by client (AGENTS_28)."""
+        totals: dict[str, float] = {}
+        for row in self.rows():
+            org_id = row.get("org_id")
+            if org_id:
+                totals[str(org_id)] = totals.get(str(org_id), 0.0) + float(row["cost_usd"])
         return totals
 
     def rows(self) -> Iterable[dict[str, Any]]:

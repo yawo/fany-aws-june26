@@ -6,8 +6,12 @@ Exposes the dashboard aggregation surface:
     GET  /dashboard/pipeline             Deal pipeline grouped by status.
     GET  /dashboard/recent-analyses      Last N runs with signal + one-page URL.
     GET  /dashboard/usage                Credit consumption for the quarter.
-    POST /portfolio/{company_id}/snapshot  Record a Fany-normalised baseline (year-2 stub).
-    GET  /portfolio/{company_id}/snapshots List recurring snapshots (year-2 stub).
+    POST /portfolio/companies             Register a portfolio company (AGENTS_27).
+    GET  /portfolio/companies             Portfolio grid: sparklines + drift flags.
+    POST /portfolio/{company_id}/snapshot  Record a Fany-normalised quarterly baseline.
+    GET  /portfolio/{company_id}/snapshots List recurring snapshots.
+    GET  /portfolio/{company_id}/delta     Quarterly delta memo (AGENTS_23 engine).
+    GET  /portfolio/billing               Monitoring bill (EUR 800/company-month).
 
 The dashboard service is a pure aggregator: it fans out to ingestion, agents,
 audit, and output (see :mod:`fany_dashboard.service`) and owns no database
@@ -33,6 +37,12 @@ from fany_dashboard.service import (
     DashboardService,
     PrincipalContext,
 )
+
+
+def _new_company_id() -> str:
+    from fany_config.ids import new_id
+
+    return new_id()
 
 
 def _principal_from_headers(
@@ -127,52 +137,105 @@ def create_app(service: DashboardService | None = None) -> FastAPI:
         resp = _service().usage(ctx)
         return _to_dict(resp)
 
-    @app.post("/portfolio/{company_id}/snapshot", status_code=503)
-    async def portfolio_snapshot(company_id: str) -> dict[str, Any]:
-        """Record a Fany-normalised baseline for a portfolio company (FULL_REVIEW_1 A1).
+    # -- Portfolio monitoring (AGENTS_27): the ARR product ------------------
+    # A portfolio company is a drip-fed data room; each quarter's snapshot
+    # re-uses the AGENTS_23 delta engine. See fany_dashboard.portfolio.
 
-        The PRD's year-2 recurring revenue line + Moat 3 (workflow lock-in)
-        depend on a recurring-snapshot data model that did not exist. The
-        schema is scaffolded in ``infra/init/portfolio_schema.sql``; this
-        endpoint returns 503 Not Implemented until the snapshot writer lands
-        (the year-2 migration is a config change, not a schema rewrite).
-        """
-        raise HTTPException(
-            503,
-            "portfolio monitoring snapshot writer is not implemented (year-2); "
-            "schema is in infra/init/portfolio_schema.sql",
+    @app.post("/portfolio/companies", response_model=None, status_code=201)
+    async def register_company(body: dict[str, Any]) -> dict[str, Any]:
+        """Register a portfolio company (fund_id, name[, currency, status])."""
+        from fany_dashboard.portfolio import PortfolioCompany, get_store
+
+        fund_id, name = body.get("fund_id"), body.get("name")
+        if not fund_id or not name:
+            raise HTTPException(422, "fund_id and name are required")
+        company = get_store().add_company(
+            PortfolioCompany(
+                id=body.get("id") or _new_company_id(),
+                fund_id=str(fund_id),
+                name=str(name),
+                currency=body.get("currency", "EUR"),
+                status=body.get("status", "active"),
+            )
         )
+        return asdict(company)
+
+    @app.get("/portfolio/companies", response_model=None)
+    async def list_companies(fund_id: Annotated[str, Query()]) -> dict[str, Any]:
+        """Portfolio grid: companies × quarters, EBITDA sparkline, drift flags."""
+        from fany_dashboard.portfolio import get_store
+
+        store = get_store()
+        rows = []
+        for company in store.list_companies(fund_id):
+            delta = store.quarter_delta(company.id)
+            rows.append(
+                {
+                    **asdict(company),
+                    "sparkline": store.ebitda_sparkline(company.id),
+                    "drift_flags": store.drift_flags(company.id),
+                    "latest_delta": delta.model_dump() if delta is not None else None,
+                }
+            )
+        return {"fund_id": fund_id, "companies": rows}
+
+    @app.post("/portfolio/{company_id}/snapshot", response_model=None, status_code=201)
+    async def portfolio_snapshot(company_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        """Record a Fany-normalised baseline for a portfolio company.
+
+        Body: ``{period, adjusted_financials, deal_id?}``. Re-uploading a
+        period replaces its snapshot (a corrected file is not a new quarter).
+        """
+        from fany_dashboard.portfolio import get_store
+
+        period = body.get("period")
+        adjusted = body.get("adjusted_financials")
+        if not period or not isinstance(adjusted, dict):
+            raise HTTPException(422, "period and adjusted_financials are required")
+        snap = get_store().record_snapshot(
+            company_id,
+            period=str(period),
+            adjusted_financials=adjusted,
+            deal_id=body.get("deal_id"),
+        )
+        return asdict(snap)
 
     @app.get("/portfolio/{company_id}/snapshots", response_model=None)
     async def list_portfolio_snapshots(company_id: str) -> dict[str, Any]:
-        """List recurring snapshots for a portfolio company (FULL_REVIEW_1 A1).
+        """List recurring snapshots for a portfolio company (oldest first)."""
+        from fany_dashboard.portfolio import get_store
 
-        Returns an empty list until the snapshot writer lands; the contract is
-        stable so the portal BFF can wire the surface today.
+        snaps = get_store().list_snapshots(company_id)
+        return {"company_id": company_id, "snapshots": [asdict(s) for s in snaps]}
+
+    @app.get("/portfolio/{company_id}/delta", response_model=None)
+    async def portfolio_delta(company_id: str) -> dict[str, Any]:
+        """Quarterly delta memo between the two most recent snapshots."""
+        from fany_dashboard.portfolio import get_store
+
+        delta = get_store().quarter_delta(company_id)
+        if delta is None:
+            raise HTTPException(404, "need at least two snapshots for a delta")
+        return delta.model_dump()
+
+    @app.get("/portfolio/billing", response_model=None)
+    async def portfolio_billing(fund_id: Annotated[str, Query()]) -> dict[str, Any]:
+        """Monitoring bill for a fund: active companies × EUR 800/company-month.
+
+        A pure function of state, so recomputing a period's bill is idempotent
+        (the billing service turns ``charge_cents`` into a Stripe line item).
         """
-        return {"company_id": company_id, "snapshots": [], "status": "not_implemented"}
+        from fany_config import monitoring_charge_cents
 
-    # ponytail: stub for Year 2 — portfolio monitoring via dedicated module
-    @app.get("/dashboard/portfolio/{company_id}", response_model=None)
-    async def dashboard_portfolio(company_id: str) -> dict[str, Any]:
-        """Portfolio monitoring endpoint (Year 2).
+        from fany_dashboard.portfolio import get_store
 
-        Returns stored metric snapshots for a portfolio company.
-        """
-        from fany_dashboard.portfolio import get_snapshots
-
-        snapshots = get_snapshots(company_id)
+        companies = [c for c in get_store().list_companies(fund_id) if c.status == "active"]
+        company_months = float(len(companies))  # full-month default; prorate at billing time
         return {
-            "company_id": company_id,
-            "snapshots": [
-                {
-                    "company_id": s.company_id,
-                    "deal_id": s.deal_id,
-                    "metrics": s.metrics,
-                    "captured_at": s.captured_at,
-                }
-                for s in snapshots
-            ],
+            "fund_id": fund_id,
+            "active_companies": len(companies),
+            "company_months": company_months,
+            "charge_cents": monitoring_charge_cents(company_months),
         }
 
     # ponytail: stub for Year 2 — comparative deal analytics

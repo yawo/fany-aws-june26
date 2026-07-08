@@ -14,8 +14,12 @@ it via :func:`set_tracker` at startup (after building the engine).
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import threading
+from collections.abc import Iterator
+from contextvars import ContextVar
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -25,6 +29,54 @@ log = logging.getLogger("fany_llm.cost")
 
 _tracker: LLMCostTracker | None = None
 _lock = threading.Lock()
+
+
+@dataclass(frozen=True)
+class RunCostContext:
+    """Attribution for the LLM spend of the currently-executing run (AGENTS_28).
+
+    Set once per run by the agents harness (:func:`bind_run`); read by
+    :func:`record_call` so every LLM call — specialist, output, graph, Q&A —
+    is tagged with the deal it belongs to. Without this the cost tracker knows
+    only *category*, so gross margin per deal is unmeasurable.
+    """
+
+    run_id: str | None = None
+    deal_id: str | None = None
+    org_id: str | None = None
+    product: str | None = None  # 'screening' | 'full' | ... (the priced line)
+
+
+_run_ctx: ContextVar[RunCostContext] = ContextVar(
+    "fany_llm_run_ctx", default=RunCostContext()
+)
+
+
+def current_run_context() -> RunCostContext:
+    """The attribution in effect for the current context (empty by default)."""
+    return _run_ctx.get()
+
+
+@contextlib.contextmanager
+def bind_run(
+    *,
+    run_id: str | None = None,
+    deal_id: str | None = None,
+    org_id: str | None = None,
+    product: str | None = None,
+) -> Iterator[None]:
+    """Tag every LLM call made inside the block with this run's attribution.
+
+    ContextVar-scoped, so it is safe across the harness's threads/tasks and
+    resets cleanly on exit — no leakage between runs.
+    """
+    token = _run_ctx.set(
+        RunCostContext(run_id=run_id, deal_id=deal_id, org_id=org_id, product=product)
+    )
+    try:
+        yield
+    finally:
+        _run_ctx.reset(token)
 
 
 def get_tracker() -> LLMCostTracker | None:
@@ -69,6 +121,7 @@ def record_call(
             return
     except Exception:  # pragma: no cover - settings must be loadable in-prod
         return
+    ctx = _run_ctx.get()
     try:
         _tracker.record(
             category,
@@ -76,6 +129,10 @@ def record_call(
             output_tokens=output_tokens,
             latency_ms=latency_ms,
             model=model,
+            run_id=ctx.run_id,
+            deal_id=ctx.deal_id,
+            org_id=ctx.org_id,
+            product=ctx.product,
         )
     except Exception as exc:
         log.warning("LLM cost record failed for %s: %s", category, exc)
@@ -91,4 +148,11 @@ def _usage_tokens(usage: Any, attr: str) -> int:
         return 0
 
 
-__all__ = ["get_tracker", "record_call", "set_tracker"]
+__all__ = [
+    "RunCostContext",
+    "bind_run",
+    "current_run_context",
+    "get_tracker",
+    "record_call",
+    "set_tracker",
+]
