@@ -88,6 +88,14 @@ class TokenRequest(BaseModel):
     deal_ids: list[str] = Field(default_factory=list)
 
 
+class PortfolioCompanyCreate(BaseModel):
+    """Register a portfolio company (AGENTS_27). fund_id is derived server-side
+    from the principal, never trusted from the browser."""
+
+    name: str = Field(..., min_length=1)
+    status: str = "active"
+
+
 class LoginRequest(BaseModel):
     """Email + password login (P1-1/P1-2).
 
@@ -1005,6 +1013,30 @@ def create_app(
             principal_id=principal.user_id,
             client_id=principal.client_id,
             deal_ids=sorted(principal.deal_ids),
+        )
+
+    # ------------------------------------------------------------- portfolio (AGENTS_27)
+
+    @app.get("/bff/portfolio")
+    async def portfolio_companies(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        # fund_id = the principal's org; the browser never supplies it.
+        return _dashboard().portfolio_companies(fund_id=principal.client_id)
+
+    @app.get("/bff/portfolio/billing")
+    async def portfolio_billing(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        return _dashboard().portfolio_billing(fund_id=principal.client_id)
+
+    @app.post("/bff/portfolio/companies", status_code=201)
+    async def register_portfolio_company(
+        principal: Annotated[Principal, Depends(_principal)],
+        body: PortfolioCompanyCreate,
+    ) -> dict[str, Any]:
+        return _dashboard().register_portfolio_company(
+            fund_id=principal.client_id, name=body.name, status=body.status
         )
 
     # ------------------------------------------------------------- settings (AGENTS_13)

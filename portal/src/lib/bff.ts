@@ -479,6 +479,64 @@ export function dashboardUsage(): Promise<DashboardUsage> {
   return request("/bff/dashboard/usage");
 }
 
+// ---- Portfolio monitoring (AGENTS_27) -------------------------------------
+
+export interface PortfolioDriftFlag {
+  kind: string;
+  identity: string;
+  rationale: string;
+  quarters: number;
+  periods: string[];
+  materiality: string;
+}
+
+export interface PortfolioSparklinePoint {
+  period: string;
+  adjusted_ebitda: number;
+}
+
+export interface PortfolioCompany {
+  id: string;
+  fund_id: string;
+  name: string;
+  currency: string;
+  status: string;
+  sparkline: PortfolioSparklinePoint[];
+  drift_flags: PortfolioDriftFlag[];
+  latest_delta: { summary?: string; [k: string]: unknown } | null;
+}
+
+export interface PortfolioGrid {
+  fund_id: string;
+  companies: PortfolioCompany[];
+}
+
+export interface PortfolioBilling {
+  fund_id: string;
+  active_companies: number;
+  company_months: number;
+  charge_cents: number;
+}
+
+export function portfolioCompanies(): Promise<PortfolioGrid> {
+  return request("/bff/portfolio");
+}
+
+export function portfolioBilling(): Promise<PortfolioBilling> {
+  return request("/bff/portfolio/billing");
+}
+
+export function registerPortfolioCompany(
+  name: string,
+  status = "active",
+): Promise<PortfolioCompany> {
+  return request("/bff/portfolio/companies", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, status }),
+  });
+}
+
 // ---- Settings (AGENTS_13) -------------------------------------------------
 
 export type FlagThreshold = "low" | "medium" | "high";

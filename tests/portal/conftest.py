@@ -476,6 +476,45 @@ def _handler(request: httpx.Request) -> httpx.Response:
                 "degraded": [],
             },
         )
+    # --- portfolio monitoring (AGENTS_27) ---
+    if url == "/portfolio/companies" and request.method == "POST":
+        body = json.loads(request.content.decode("utf-8") or "{}")
+        return httpx.Response(
+            201,
+            json={
+                "id": "c-new", "fund_id": body.get("fund_id"), "name": body.get("name"),
+                "currency": "EUR", "status": body.get("status", "active"),
+            },
+        )
+    if url == "/portfolio/companies" and request.method == "GET":
+        return httpx.Response(
+            200,
+            json={
+                "fund_id": request.url.params.get("fund_id"),
+                "companies": [{
+                    "id": "c1", "fund_id": request.url.params.get("fund_id"), "name": "Acme",
+                    "currency": "EUR", "status": "active",
+                    "sparkline": [
+                        {"period": "2026-Q1", "adjusted_ebitda": 100},
+                        {"period": "2026-Q2", "adjusted_ebitda": 120},
+                    ],
+                    "drift_flags": [{
+                        "kind": "recurring_one_off", "identity": "restructuring",
+                        "rationale": "One-off restructuring", "quarters": 3,
+                        "periods": ["2026-Q1", "2026-Q2", "2026-Q3"], "materiality": "high",
+                    }],
+                    "latest_delta": None,
+                }],
+            },
+        )
+    if url == "/portfolio/billing":
+        return httpx.Response(
+            200,
+            json={
+                "fund_id": request.url.params.get("fund_id"),
+                "active_companies": 12, "company_months": 12.0, "charge_cents": 960000,
+            },
+        )
     # --- auth (AGENTS_15) ---
     if url == "/auth/login" and request.method == "POST":
         body = json.loads(request.content.decode("utf-8") or "{}")

@@ -11,6 +11,7 @@ import { Simulator } from "./components/Simulator";
 import { RedFlags } from "./components/RedFlags";
 import { AuditTrail } from "./components/AuditTrail";
 import { Dashboard } from "./components/Dashboard";
+import { Portfolio } from "./components/Portfolio";
 import { Settings } from "./components/Settings";
 import { Admin } from "./components/Admin";
 import { Teams } from "./components/Teams";
@@ -29,6 +30,7 @@ type Tab =
   | "audit"
   | "admin"
   | "teams"
+  | "portfolio"
   | "notifications";
 
 const TABS: { id: Tab; label: string; tip: string }[] = [
@@ -40,6 +42,7 @@ const TABS: { id: Tab; label: string; tip: string }[] = [
   { id: "flags", label: "Red Flags", tip: "AI-detected anomalies and risk signals" },
   { id: "audit", label: "Audit", tip: "Full event trail and provenance tracking" },
   { id: "teams", label: "Teams", tip: "Manage team members and deal assignments" },
+  { id: "portfolio", label: "Portfolio", tip: "Monitor portfolio companies: EBITDA trend, drift flags, monthly bill" },
   { id: "notifications", label: "Notifications", tip: "System alerts and activity updates" },
   { id: "settings", label: "Settings", tip: "Preferences, appearance, and integrations" },
   { id: "admin", label: "Admin", tip: "Organization management and system controls" },
@@ -48,7 +51,7 @@ const TABS: { id: Tab; label: string; tip: string }[] = [
 const TAB_GROUPS: { label: string; tabs: Tab[]; requiresDeal?: boolean }[] = [
   { label: "Overview", tabs: ["dashboard"] },
   { label: "Deal", tabs: ["workspace", "checklist", "graph", "simulator", "flags", "audit"], requiresDeal: true },
-  { label: "Org", tabs: ["teams", "notifications", "settings", "admin"] },
+  { label: "Org", tabs: ["teams", "portfolio", "notifications", "settings", "admin"] },
 ];
 
 function Shell() {
@@ -220,6 +223,8 @@ function Shell() {
             <section role="tabpanel" id="panel-admin" aria-labelledby="tab-admin" aria-label="Admin"><Admin /></section>
           ) : tab === "teams" ? (
             <section role="tabpanel" id="panel-teams" aria-labelledby="tab-teams" aria-label="Teams"><Teams /></section>
+          ) : tab === "portfolio" ? (
+            <section role="tabpanel" id="panel-portfolio" aria-labelledby="tab-portfolio" aria-label="Portfolio"><Portfolio /></section>
           ) : tab === "notifications" ? (
             <section role="tabpanel" id="panel-notifications" aria-labelledby="tab-notifications" aria-label="Notifications"><Notifications /></section>
           ) : activeDeal ? (

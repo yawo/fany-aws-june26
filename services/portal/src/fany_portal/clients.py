@@ -469,6 +469,29 @@ class DashboardClient:
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())
 
+    # -- portfolio monitoring (AGENTS_27) ---------------------------------
+    # ``fund_id`` is the org; the BFF passes the principal's ``client_id`` so
+    # the browser can never read another fund's portfolio.
+    def portfolio_companies(self, *, fund_id: str) -> dict[str, Any]:
+        resp = self._client.get("/portfolio/companies", params={"fund_id": fund_id})
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
+    def portfolio_billing(self, *, fund_id: str) -> dict[str, Any]:
+        resp = self._client.get("/portfolio/billing", params={"fund_id": fund_id})
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
+    def register_portfolio_company(
+        self, *, fund_id: str, name: str, status: str = "active"
+    ) -> dict[str, Any]:
+        resp = self._client.post(
+            "/portfolio/companies",
+            json={"fund_id": fund_id, "name": name, "status": status},
+        )
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
     def close(self) -> None:
         self._client.close()
 
