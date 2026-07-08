@@ -164,6 +164,11 @@ class AgentsRunner:
                     "confidence": confidence,
                     "organization_id": organization_id,
                     "deal_credit_fraction": deal_credit_fraction,
+                    # AGENTS_28 margin guard: the run's attributed LLM spend
+                    # (None when cost tracking is off) + its priced line, so
+                    # the billing consumer can alert on a margin breach.
+                    "product": product,
+                    "llm_cost_usd": self._run_llm_cost(run_id),
                 }
             )
             self._emit_models_used(run_id=run_id, deal_id=deal_id)
@@ -185,6 +190,19 @@ class AgentsRunner:
             state.status = "interrupted"
             raise
         return state
+
+    def _run_llm_cost(self, run_id: str) -> float | None:
+        """The run's attributed LLM spend in USD (None when tracking is off)."""
+        try:
+            from fany_llm import get_tracker
+
+            tracker = get_tracker()
+            if tracker is None:
+                return None
+            return tracker.cost_by_run().get(run_id)
+        except Exception as exc:  # never fail a run over a billing annotation
+            log.warning("run cost lookup failed for run %s: %s", run_id, exc)
+            return None
 
     def _emit_models_used(self, *, run_id: str, deal_id: str | None) -> None:
         """Record the run's real LLM model IDs into the audit trail (AGENTS_30).

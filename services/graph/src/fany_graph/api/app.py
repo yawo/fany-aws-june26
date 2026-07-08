@@ -14,6 +14,7 @@ AGENTS_03 surface (mounted on the same graph service):
 from __future__ import annotations
 
 import os
+import re
 from datetime import UTC
 from typing import Annotated, Any, cast
 
@@ -39,6 +40,14 @@ from fany_graph.run import (
 from fany_graph.schema import SCHEMA_VERSION, STATEMENT_KINDS, NodeLabel
 
 # --------------------------------------------------------------------------- models
+
+
+def _qa_request_kind(question: str) -> str:
+    """Coverage-map kind for a not-found Q&A (AGENTS_30.4), e.g.
+    ``qa:covenant_headroom_2025``. Unknown kinds render on the request list
+    under the generic "complete the data room" rationale."""
+    slug = re.sub(r"[^a-z0-9]+", "_", question.lower()).strip("_")
+    return "qa:" + (slug[:48] or "unanswered")
 
 
 class QARequest(BaseModel):
@@ -289,6 +298,22 @@ def create_app(
         }
         httpx.post(f"{base}/audit/events", json={"event": event}, timeout=5.0)
 
+    def _default_coverage_sink(deal_id: str, question: str) -> None:
+        """AGENTS_30.4: a not-found Q&A becomes a requested-not-received row on
+        the deal's coverage map, so the document request list picks it up.
+
+        Best-effort POST to ``INGESTION_BASE_URL``; unset/unreachable keeps dev
+        hermetic and the answer is never blocked on it.
+        """
+        base = os.environ.get("INGESTION_BASE_URL")
+        if not base:
+            return
+        httpx.post(
+            f"{base}/documents/{deal_id}/coverage/request",
+            json={"kind": _qa_request_kind(question)},
+            timeout=5.0,
+        )
+
     def _emit_qa_audit(deal_id: str, answer: QAAnswer, synthesize: Any) -> None:
         # Record the model that actually ran, not a hardcoded string: the
         # unwired default synthesizer just stitches quotes (no LLM), so calling
@@ -351,6 +376,16 @@ def create_app(
         # citations, model, prompt version) — EU AI Act Art. 13 gold, and it
         # accumulates into the data moat.
         _emit_qa_audit(deal_id, answer, synthesize)
+        if not answer.found:
+            # AGENTS_30.4: close the loop — the unanswerable question lands on
+            # the coverage map as a requested-not-received candidate.
+            coverage_sink = (
+                getattr(app.state, "qa_coverage_sink", None) or _default_coverage_sink
+            )
+            try:
+                coverage_sink(deal_id, answer.question)
+            except Exception:  # pragma: no cover - never break the answer
+                pass
         return answer
 
     @app.get("/deals/{deal_id}/qa/history", response_model=list[QAAnswer])

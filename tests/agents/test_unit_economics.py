@@ -44,3 +44,23 @@ def test_unit_economics_reports_margin_per_product(runner) -> None:
     assert set(body["cost_by_run_eur_cents"]) == {"s1", "s2", "f1"}
     assert body["spend_by_org_eur_cents"]["org-1"] > 0
     assert body["reference_full_price_eur_cents"] > 0
+
+
+def test_quote_endpoint_is_the_sales_tool(runner) -> None:
+    """AGENTS_28.4: revenue band × docs × depth → a clamped deterministic price."""
+    client = TestClient(create_app(runner=runner))
+    body = client.get(
+        "/stats/quote", params={"revenue_band": "10-50m", "doc_count": 12}
+    ).json()
+    assert body["quote_cents"] == 1_140_000  # 900k base + 12 × 20k docs
+    # Clamped to the PRD's published band on both ends.
+    low = client.get(
+        "/stats/quote", params={"revenue_band": "<10m", "doc_count": 0, "depth": "screening"}
+    ).json()
+    assert low["quote_cents"] == 450_000
+    high = client.get(
+        "/stats/quote", params={"revenue_band": ">250m", "doc_count": 100, "depth": "deep"}
+    ).json()
+    assert high["quote_cents"] == 3_800_000
+    # Unknown band is a 422, not a 500.
+    assert client.get("/stats/quote", params={"revenue_band": "1b+"}).status_code == 422

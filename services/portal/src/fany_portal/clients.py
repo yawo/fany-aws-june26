@@ -184,6 +184,23 @@ class AgentsClient:
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())
 
+    def usage_rollup(self, deal_ids: list[str]) -> dict[str, Any]:
+        """AGENTS_29.1: runs by mode + QoQ over the given deals (renewal view)."""
+        resp = self._client.get(
+            "/stats/usage-rollup", params={"deal_ids": ",".join(deal_ids)}
+        )
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
+    def quote(self, revenue_band: str, doc_count: int, depth: str) -> dict[str, Any]:
+        """AGENTS_28.4: deterministic engagement quote (the sales tool)."""
+        resp = self._client.get(
+            "/stats/quote",
+            params={"revenue_band": revenue_band, "doc_count": doc_count, "depth": depth},
+        )
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
     def close(self) -> None:
         self._client.close()
 

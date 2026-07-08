@@ -142,6 +142,21 @@ vi.mock("../../lib/bff", async () => {
         spend_by_org_eur_cents: {},
         reference_full_price_eur_cents: 900000,
       },
+      usage: {
+        deals: 3,
+        runs: 7,
+        screening_runs: 4,
+        full_runs: 3,
+        runs_this_quarter: 5,
+        runs_prev_quarter: 2,
+        qoq_delta: 3,
+      },
+    })),
+    adminQuote: vi.fn(async (band: string, docs: number, depth: string) => ({
+      revenue_band: band,
+      doc_count: docs,
+      depth,
+      quote_cents: 1_140_000,
     })),
   };
 });
@@ -217,4 +232,23 @@ it("renders the Metrics section with conversion and corpus stats", async () => {
   // AGENTS_28 unit economics: gross margin per product (the CFO stat).
   expect(screen.getByText("94%")).toBeInTheDocument();
   expect(screen.getByText(/Unit economics/)).toBeInTheDocument();
+  // AGENTS_29.1 usage rollup: runs by mode + QoQ (the renewal view).
+  expect(screen.getByText(/Usage \(renewal view\)/)).toBeInTheDocument();
+  expect(screen.getByText("deals touched")).toBeInTheDocument();
+  expect(screen.getByText(/4 screening \/ 3 full/)).toBeInTheDocument();
+  expect(screen.getByText("+3")).toBeInTheDocument();
+});
+
+// QuoteTool (AGENTS_28.4): band × docs × depth → the deterministic quote.
+it("quotes an engagement from the sales tool", async () => {
+  const user = userEvent.setup();
+  renderPanel();
+  await user.click(screen.getByRole("tab", { name: "Metrics" }));
+  await waitFor(() =>
+    expect(screen.getByRole("heading", { name: "Growth metrics" })).toBeInTheDocument(),
+  );
+  await user.click(screen.getByRole("button", { name: "Quote" }));
+  await waitFor(() =>
+    expect(screen.getByTestId("quote-result")).toHaveTextContent("€11,400"),
+  );
 });

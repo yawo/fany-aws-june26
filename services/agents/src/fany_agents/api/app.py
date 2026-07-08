@@ -480,6 +480,28 @@ def create_app(
         rollup: dict[str, Any] = app.state.versions.usage_rollup([d.strip() for d in ids])
         return rollup
 
+    @app.get("/stats/quote")
+    async def quote(
+        revenue_band: str, doc_count: int = 0, depth: str = "standard"
+    ) -> dict[str, Any]:
+        """AGENTS_28.4: deterministic engagement quote (the sales tool).
+
+        Revenue band × doc volume × depth → EUR price, clamped to the PRD's
+        published EUR 4.5–38k band. Pure function, no Stripe dependency.
+        """
+        from fany_config import quote_cents
+
+        try:
+            price = quote_cents(revenue_band, doc_count, depth)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return {
+            "revenue_band": revenue_band,
+            "doc_count": doc_count,
+            "depth": depth,
+            "quote_cents": price,
+        }
+
     @app.get("/stats/unit-economics")
     async def unit_economics() -> dict[str, Any]:
         """AGENTS_28: cost-per-run + gross margin per product line.

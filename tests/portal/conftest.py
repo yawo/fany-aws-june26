@@ -18,6 +18,7 @@ import httpx
 import pytest
 from fany_portal import PortalSettings, create_app
 from fany_portal.clients import (
+    AdminClient,
     AgentsClient,
     AuditClient,
     AuthClient,
@@ -30,6 +31,7 @@ from fany_portal.clients import (
 from fastapi.testclient import TestClient
 
 DEAL = "01J0DEAL000000000000000001"
+ADMIN_USER = "admin-1"
 SCREENING_DEAL = "01J0DEAL000000000000000009"
 DOC_ULID = "01J0DOC0000000000000000001"
 RUN_ID = "01J0RUN0000000000000000001"
@@ -579,6 +581,17 @@ def _handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, content=b"%PDF-pack", headers={"content-type": "application/pdf"})
     if url.endswith("/diff/memo") and request.method == "POST":
         return httpx.Response(200, content=b"%PDF-memo", headers={"content-type": "application/pdf"})
+    # --- admin role lookup (RBAC): ADMIN_USER is admin, everyone else analyst
+    if url == "/admin/users" and request.method == "GET":
+        return httpx.Response(
+            200,
+            json={
+                "users": [{"id": ADMIN_USER, "role": "admin"}],
+                "total": 1,
+                "page": 1,
+                "limit": 200,
+            },
+        )
     # --- auth (AGENTS_15) ---
     if url == "/auth/login" and request.method == "POST":
         body = json.loads(request.content.decode("utf-8") or "{}")
@@ -687,6 +700,7 @@ def bff(
     output: OutputClient,
     dashboard: DashboardClient,
     auth: AuthClient,
+    transport: httpx.MockTransport,
 ) -> TestClient:
     app = create_app(
         ingestion=ingestion,
@@ -697,6 +711,7 @@ def bff(
         output=output,
         dashboard=dashboard,
         auth_client=auth,
+        admin_client=AdminClient("http://admin", transport=transport),
     )
     return TestClient(app)
 

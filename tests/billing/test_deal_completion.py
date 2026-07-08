@@ -168,3 +168,82 @@ def test_consume_emits_credit_low_notification() -> None:
     for _ in range(5):
         credits.consume(organization_id="01HK153X000000000000000009")
     assert any(e["type"] == "credit.low" for e in sink.emitted)
+
+
+def test_margin_guard_fires_on_expensive_run(monkeypatch) -> None:
+    """AGENTS_28 gate: an artificially low margin threshold fires the alert."""
+    from fany_billing import BillingAccountCreate
+    from fany_billing.services.notifications import NullNotificationSink
+
+    class CapturingSink(NullNotificationSink):
+        def __init__(self) -> None:
+            self.emitted: list[dict[str, object]] = []
+
+        def emit(self, *, user_id, type, title, body) -> None:  # type: ignore[no-untyped-def]
+            self.emitted.append({"user_id": user_id, "type": type, "body": body})
+
+    monkeypatch.setenv("MARGIN_GUARD_MAX_COST_FRACTION", "0.001")
+    store = InMemoryBillingStore()
+    sink = CapturingSink()
+    credits = CreditService(store, sink=NullNotificationSink())
+    store.create_account(
+        BillingAccountCreate(
+            organization_id="01HK153X000000000000000009",
+            stripe_customer_id="cust-1",
+        )
+    )
+    store.add_credits("01HK153X000000000000000009", 5)
+    consumer = RedisDealCompletionConsumer(credits, store, redis_url=None, sink=sink)
+    payload = {
+        "event": "run.finished",
+        "run_id": "01J0RUN00000000000000MARGIN",
+        "status": "completed",
+        "deal_credit_fraction": 0.1,
+        "product": "screening",
+        "llm_cost_usd": 40.0,  # ~EUR 37 > 0.1% of the EUR 750 screening price
+        "extra": {"organization_id": "01HK153X000000000000000009"},
+    }
+    assert consumer._handle_event(payload) is True
+    breaches = [e for e in sink.emitted if e["type"] == "margin.guard_breached"]
+    assert len(breaches) == 1
+    assert breaches[0]["user_id"] == "01HK153X000000000000000009"
+    assert "screening" in str(breaches[0]["body"])
+    # A redelivery never re-alerts (rides the debit's idempotency).
+    assert consumer._handle_event(payload) is False
+    assert len([e for e in sink.emitted if e["type"] == "margin.guard_breached"]) == 1
+
+
+def test_margin_guard_quiet_on_healthy_run(monkeypatch) -> None:
+    """A run whose cost sits inside the threshold emits nothing."""
+    from fany_billing import BillingAccountCreate
+    from fany_billing.services.notifications import NullNotificationSink
+
+    class CapturingSink(NullNotificationSink):
+        def __init__(self) -> None:
+            self.emitted: list[dict[str, object]] = []
+
+        def emit(self, *, user_id, type, title, body) -> None:  # type: ignore[no-untyped-def]
+            self.emitted.append({"type": type})
+
+    monkeypatch.setenv("MARGIN_GUARD_MAX_COST_FRACTION", "0.2")
+    store = InMemoryBillingStore()
+    sink = CapturingSink()
+    credits = CreditService(store, sink=NullNotificationSink())
+    store.create_account(
+        BillingAccountCreate(
+            organization_id="01HK153X000000000000000009",
+            stripe_customer_id="cust-1",
+        )
+    )
+    store.add_credits("01HK153X000000000000000009", 5)
+    consumer = RedisDealCompletionConsumer(credits, store, redis_url=None, sink=sink)
+    payload = {
+        "event": "run.finished",
+        "run_id": "01J0RUN0000000000000HEALTHY",
+        "status": "completed",
+        "product": "full",
+        "llm_cost_usd": 30.0,  # ~EUR 28 vs a EUR 9,000+ full reference price
+        "extra": {"organization_id": "01HK153X000000000000000009"},
+    }
+    assert consumer._handle_event(payload) is True
+    assert sink.emitted == []

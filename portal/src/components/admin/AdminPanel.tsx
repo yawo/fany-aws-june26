@@ -27,6 +27,7 @@ import {
   adminUpdateUserStatus,
   adminUsers,
   adminMetrics,
+  adminQuote,
   adminBillingAccounts,
   adminCreateSso,
   adminDeleteSso,
@@ -40,6 +41,7 @@ import {
   type AdminMaintenanceState,
   type AdminMetrics,
   type AdminOrganization,
+  type AdminQuote,
   type AdminServiceHealth,
   type AdminSsoList,
   type AdminUser,
@@ -791,6 +793,41 @@ function MetricsSection() {
             )}
           </div>
           <div className="border border-gray-200 rounded p-4 md:col-span-2">
+            <h3 className="text-sm font-semibold">Usage (renewal view)</h3>
+            {metrics.usage ? (
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-2 text-sm">
+                <div>
+                  <p className="text-2xl font-bold">{metrics.usage.deals}</p>
+                  <p className="text-gray-600">deals touched</p>
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">{metrics.usage.runs}</p>
+                  <p className="text-gray-600">
+                    runs ({metrics.usage.screening_runs} screening / {metrics.usage.full_runs} full)
+                  </p>
+                </div>
+                <div>
+                  <p className="text-2xl font-bold">{metrics.usage.runs_this_quarter}</p>
+                  <p className="text-gray-600">runs this quarter</p>
+                </div>
+                <div>
+                  <p className={"text-2xl font-bold " +
+                    (metrics.usage.qoq_delta >= 0 ? "text-green-700" : "text-red-700")}>
+                    {metrics.usage.qoq_delta >= 0 ? "+" : ""}{metrics.usage.qoq_delta}
+                  </p>
+                  <p className="text-gray-600">
+                    QoQ (prev: {metrics.usage.runs_prev_quarter})
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm text-gray-500 mt-2">Unavailable (agents service unreachable)</p>
+            )}
+          </div>
+          <div className="border border-gray-200 rounded p-4 md:col-span-2">
+            <QuoteTool />
+          </div>
+          <div className="border border-gray-200 rounded p-4 md:col-span-2">
             <h3 className="text-sm font-semibold">Unit economics (gross margin per product)</h3>
             {metrics.economics && Object.keys(metrics.economics.products).length > 0 ? (
               <table className="w-full text-sm mt-2">
@@ -826,6 +863,70 @@ function MetricsSection() {
         </div>
       )}
     </section>
+  );
+}
+
+function QuoteTool() {
+  // AGENTS_28.4: revenue band × doc volume × depth → the deterministic quote
+  // (clamped to the PRD's published EUR 4.5–38k band). A sales call tool.
+  const [band, setBand] = useState("10-50m");
+  const [docs, setDocs] = useState(12);
+  const [depth, setDepth] = useState("standard");
+  const [quote, setQuote] = useState<AdminQuote | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError(null);
+    try {
+      setQuote(await adminQuote(band, docs, depth));
+    } catch (err) {
+      setQuote(null);
+      setError(err instanceof Error ? err.message : "Quote failed");
+    }
+  };
+
+  return (
+    <>
+      <h3 className="text-sm font-semibold">Engagement quote (sales tool)</h3>
+      <form onSubmit={run} className="flex flex-wrap items-end gap-3 mt-2 text-sm">
+        <label className="block">
+          Target revenue
+          <select value={band} onChange={(e) => setBand(e.target.value)}
+            className="block border border-gray-300 rounded px-2 py-1">
+            <option value="<10m">&lt; EUR 10m</option>
+            <option value="10-50m">EUR 10–50m</option>
+            <option value="50-250m">EUR 50–250m</option>
+            <option value=">250m">&gt; EUR 250m</option>
+          </select>
+        </label>
+        <label className="block">
+          Documents
+          <input type="number" min={0} value={docs}
+            onChange={(e) => setDocs(Number(e.target.value))}
+            className="block w-24 border border-gray-300 rounded px-2 py-1" />
+        </label>
+        <label className="block">
+          Depth
+          <select value={depth} onChange={(e) => setDepth(e.target.value)}
+            className="block border border-gray-300 rounded px-2 py-1">
+            <option value="screening">Screening</option>
+            <option value="standard">Standard</option>
+            <option value="deep">Deep</option>
+          </select>
+        </label>
+        <button type="submit"
+          className="px-3 py-1 bg-blue-600 text-white rounded text-sm">
+          Quote
+        </button>
+        {quote && (
+          <p className="text-2xl font-bold ml-2" data-testid="quote-result">
+            {eurCents(quote.quote_cents)}
+          </p>
+        )}
+      </form>
+      {error && <ErrorBanner error={error} />}
+    </>
   );
 }
 

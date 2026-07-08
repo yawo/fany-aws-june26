@@ -1092,14 +1092,45 @@ export interface AdminEconomicsStat {
   reference_full_price_eur_cents: number;
 }
 
+export interface AdminUsageStat {
+  deals: number;
+  runs: number;
+  screening_runs: number;
+  full_runs: number;
+  runs_this_quarter: number;
+  runs_prev_quarter: number;
+  qoq_delta: number;
+}
+
 export interface AdminMetrics {
   conversion: AdminConversionStat | null;
   corpus: AdminCorpusStat | null;
   economics: AdminEconomicsStat | null;
+  usage: AdminUsageStat | null;
 }
 
 export function adminMetrics(): Promise<AdminMetrics> {
   return request("/bff/admin/metrics");
+}
+
+export interface AdminQuote {
+  revenue_band: string;
+  doc_count: number;
+  depth: string;
+  quote_cents: number;
+}
+
+export function adminQuote(
+  revenueBand: string,
+  docCount: number,
+  depth: string,
+): Promise<AdminQuote> {
+  const params = new URLSearchParams({
+    revenue_band: revenueBand,
+    doc_count: String(docCount),
+    depth,
+  });
+  return request(`/bff/admin/quote?${params.toString()}`);
 }
 
 // ---- Billing (AGENTS_16) ---------------------------------------------------

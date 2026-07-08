@@ -278,3 +278,52 @@ def test_qa_envelope_records_llm_model_and_prompt_version() -> None:
     env = app.state.qa_audit[0]
     assert env["model"] == "judgment"  # what actually ran, not hardcoded
     assert env["prompt_version"] == "qa-synth-v1"
+
+
+# ---- Q&A not-found → coverage map (AGENTS_30.4) ----------------------------
+
+
+def test_not_found_qa_lands_on_coverage_map(monkeypatch) -> None:
+    """A not-found answer posts a requested-not-received candidate to the
+    ingestion coverage map (the AGENTS_30.4 loop), via the default sink."""
+    import fany_graph.api.app as app_mod
+    from fany_graph.api.app import create_app
+    from fastapi.testclient import TestClient
+
+    posted: list[dict] = []
+
+    class _FakeHttpx:
+        @staticmethod
+        def post(url, json, timeout):
+            posted.append({"url": url, "json": json})
+
+    monkeypatch.setattr(app_mod, "httpx", _FakeHttpx, raising=False)
+    monkeypatch.delenv("AUDIT_BASE_URL", raising=False)
+    monkeypatch.setenv("INGESTION_BASE_URL", "http://ingestion:8081")
+
+    client = TestClient(create_app())  # no retriever wired → not found
+    r = client.post(f"/deals/{DEAL_A}/qa", json={"question": "Covenant headroom for 2025?"})
+    assert r.json()["found"] is False
+    assert len(posted) == 1
+    assert posted[0]["url"] == f"http://ingestion:8081/documents/{DEAL_A}/coverage/request"
+    assert posted[0]["json"]["kind"] == "qa:covenant_headroom_for_2025"
+
+
+def test_found_qa_does_not_touch_coverage_map() -> None:
+    """An answered question must not pollute the request list."""
+    from fany_graph.api.app import create_app
+    from fastapi.testclient import TestClient
+
+    requested: list[tuple[str, str]] = []
+    app = create_app(qa_retrieve=_deal_scoped_retriever, qa_synthesize=_synth)
+    app.state.qa_coverage_sink = lambda deal_id, question: requested.append((deal_id, question))
+    client = TestClient(app)
+
+    client.post(f"/deals/{DEAL_A}/qa", json={"question": "exposure?"})
+    assert requested == []
+
+    # And an injected sink fires for a not-found question (no retriever wired).
+    app2 = create_app()
+    app2.state.qa_coverage_sink = lambda deal_id, question: requested.append((deal_id, question))
+    TestClient(app2).post(f"/deals/{DEAL_A}/qa", json={"question": "unanswerable thing?"})
+    assert requested == [(DEAL_A, "unanswerable thing?")]

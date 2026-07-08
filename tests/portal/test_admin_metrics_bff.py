@@ -37,6 +37,28 @@ def _admin_handler(request: httpx.Request) -> httpx.Response:
 def _agents_handler(request: httpx.Request) -> httpx.Response:
     if request.url.path == "/stats/screening-conversion":
         return httpx.Response(200, json={"screened": 4, "converted": 2, "conversion_rate": 0.5})
+    if request.url.path == "/stats/usage-rollup":
+        # Echo the forwarded scope so the test can assert the BFF passed the
+        # principal's deals.
+        return httpx.Response(
+            200,
+            json={
+                "deals": 3, "runs": 7, "screening_runs": 4, "full_runs": 3,
+                "runs_this_quarter": 5, "runs_prev_quarter": 2, "qoq_delta": 3,
+                "echo_deal_ids": request.url.params.get("deal_ids", ""),
+            },
+        )
+    if request.url.path == "/stats/quote":
+        p = request.url.params
+        return httpx.Response(
+            200,
+            json={
+                "revenue_band": p.get("revenue_band"),
+                "doc_count": int(p.get("doc_count", "0")),
+                "depth": p.get("depth"),
+                "quote_cents": 1_140_000,
+            },
+        )
     if request.url.path == "/stats/unit-economics":
         return httpx.Response(
             200,
@@ -109,6 +131,19 @@ def test_admin_metrics_returns_both_stats(bff: TestClient) -> None:
     assert data["corpus"]["total_observations"] == 23
     assert data["corpus"]["by_source"] == {"public": 18, "engagement": 5}
     assert data["economics"]["products"]["screening"]["gross_margin_pct"] == 0.94
+    # AGENTS_29.1: the usage rollup rides the same fan-out.
+    assert data["usage"]["runs"] == 7
+    assert data["usage"]["qoq_delta"] == 3
+
+
+def test_admin_metrics_usage_scoped_to_principal_deals(bff: TestClient) -> None:
+    """The BFF forwards the principal's deal ids — the agents service owns no
+    deal→org map, so the BFF is the scoping boundary."""
+    token = token_for(
+        bff, user_id=ADMIN_USER, client_id="fany", deal_ids=["deal-b", "deal-a"]
+    )
+    resp = bff.get("/bff/admin/metrics", headers=auth_headers(token))
+    assert resp.json()["usage"]["echo_deal_ids"] == "deal-a,deal-b"
 
 
 def test_admin_metrics_degrades_per_metric_on_fanout_failure() -> None:
@@ -119,3 +154,29 @@ def test_admin_metrics_degrades_per_metric_on_fanout_failure() -> None:
     data = resp.json()
     assert data["conversion"]["screened"] == 4
     assert data["corpus"] is None
+
+
+def test_admin_quote_requires_admin(bff: TestClient) -> None:
+    token = token_for(bff, user_id="analyst-1", client_id="fany")
+    resp = bff.get(
+        "/bff/admin/quote",
+        params={"revenue_band": "10-50m"},
+        headers=auth_headers(token),
+    )
+    assert resp.status_code == 403
+
+
+def test_admin_quote_forwards_scope_params(bff: TestClient) -> None:
+    """AGENTS_28.4: the sales tool proxies band × docs × depth to agents."""
+    token = token_for(bff, user_id=ADMIN_USER, client_id="fany")
+    resp = bff.get(
+        "/bff/admin/quote",
+        params={"revenue_band": "10-50m", "doc_count": 12, "depth": "deep"},
+        headers=auth_headers(token),
+    )
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["revenue_band"] == "10-50m"
+    assert data["doc_count"] == 12
+    assert data["depth"] == "deep"
+    assert data["quote_cents"] == 1_140_000

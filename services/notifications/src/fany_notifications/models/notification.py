@@ -25,6 +25,7 @@ NotificationType = Literal[
     "team.invited",
     "credit.low",
     "credit.expiring",  # AGENTS_29.2: unused retainer credits expire at period end
+    "margin.guard_breached",  # AGENTS_28: a run's LLM spend ate too much of its price
     "billing.payment_failed",
     "billing.renewal",
     "system.maintenance",
@@ -40,6 +41,7 @@ NOTIFICATION_CHANNELS: dict[NotificationType, tuple[bool, bool]] = {
     "team.invited": (True, True),
     "credit.low": (True, True),
     "credit.expiring": (True, True),
+    "margin.guard_breached": (True, True),
     "billing.payment_failed": (True, True),
     "billing.renewal": (True, True),
     "system.maintenance": (True, True),

@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import time
 from typing import Any, Protocol, runtime_checkable
 
@@ -195,7 +196,56 @@ class RedisDealCompletionConsumer:
         if run_id:
             self._seen_runs.add(run_id)
         log.info("debited %.2f deal credit for org %s (run %s)", amount, org_id, run_id)
+        self._check_margin_guard(payload, org_id)
         return True
+
+    def _check_margin_guard(self, payload: dict[str, Any], org_id: str) -> None:
+        """AGENTS_28 margin guard: alert when a run's LLM spend exceeds a
+        configurable fraction (``MARGIN_GUARD_MAX_COST_FRACTION``, default 0.2)
+        of its product price. Catches runaway prompts and underpriced scopes;
+        evaluated once per run (rides the debit's idempotency), best-effort.
+        """
+        if self._sink is None:
+            return
+        try:
+            cost_usd = payload.get("llm_cost_usd")
+            if not cost_usd:
+                return
+            from fany_config import (
+                SCREENING_PRICE_CENTS,
+                margin_guard_breached,
+                quote_cents,
+                usd_to_eur_cents,
+            )
+
+            product = str(payload.get("product") or "full")
+            price_cents = (
+                SCREENING_PRICE_CENTS
+                if product == "screening"
+                # Same mid-band reference quote the unit-economics stats use.
+                else quote_cents("10-50m", 12, "standard")
+            )
+            fraction = float(os.environ.get("MARGIN_GUARD_MAX_COST_FRACTION", "0.2"))
+            cost_cents = usd_to_eur_cents(float(cost_usd))
+            if not margin_guard_breached(cost_cents, price_cents, fraction):
+                return
+            emit_notification(
+                self._sink,
+                user_id=org_id,
+                type="margin.guard_breached",
+                title="Margin guard: run cost exceeded threshold",
+                body=(
+                    f"Run {payload.get('run_id')} spent EUR {cost_cents / 100:.2f} on LLM "
+                    f"calls — over {fraction:.0%} of the EUR {price_cents / 100:.0f} "
+                    f"{product} price."
+                ),
+            )
+            log.warning(
+                "margin guard breached for run %s (org %s): %d cents vs %d cents price",
+                payload.get("run_id"), org_id, cost_cents, price_cents,
+            )
+        except Exception as exc:  # the alert must never break the debit
+            log.warning("margin guard check failed: %s", exc)
 
     def _resolve_org(self, payload: dict[str, Any]) -> str | None:
         """Resolve the owning org for a run.finished event.

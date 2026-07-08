@@ -8,7 +8,7 @@ Covers the frontend-wiring leftovers for AGENTS_27/30/31:
 
 from __future__ import annotations
 
-from tests.portal.conftest import DEAL, auth_headers, token_for
+from tests.portal.conftest import ADMIN_USER, DEAL, auth_headers, token_for
 
 
 def test_downloads_require_auth(bff) -> None:
@@ -89,8 +89,15 @@ def test_vendor_security_pack_download(bff) -> None:
     assert resp.content[:4] == b"%PDF"
 
 
-def test_offboard_deal(bff) -> None:
+def test_offboard_deal_requires_admin(bff) -> None:
+    # Destructive purge: an analyst on the deal must not be able to trigger it.
     token = token_for(bff, deal_ids=[DEAL])
+    resp = bff.post(f"/bff/deals/{DEAL}/offboard", headers=auth_headers(token))
+    assert resp.status_code == 403
+
+
+def test_offboard_deal(bff) -> None:
+    token = token_for(bff, user_id=ADMIN_USER, deal_ids=[DEAL])
     resp = bff.post(f"/bff/deals/{DEAL}/offboard", headers=auth_headers(token))
     assert resp.status_code == 200, resp.text
     assert resp.json()["documents_purged"] == 3

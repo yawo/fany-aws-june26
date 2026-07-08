@@ -925,8 +925,14 @@ def create_app(
         principal: Annotated[Principal, Depends(_principal)],
         deal_id: str,
     ) -> dict[str, Any]:
-        """AGENTS_30: purge the deal's raw documents (audit + benchmark retained)."""
+        """AGENTS_30: purge the deal's raw documents (audit + benchmark retained).
+
+        Destructive and irreversible, so it takes the admin role on top of deal
+        scope — an analyst on the deal must not be able to purge the data room.
+        """
         _deal_scoped(principal, deal_id)
+        if _admin_role(principal) != "admin":
+            raise HTTPException(status_code=403, detail="offboarding requires the admin role")
         return _ingestion().offboard(deal_id)
 
     # ------------------------------------------------------------- red flags / feedback
@@ -1292,7 +1298,39 @@ def create_app(
         except Exception as exc:
             log.warning("unit-economics fetch failed: %s", exc)
             economics = None
-        return {"conversion": conversion, "corpus": corpus, "economics": economics}
+        # AGENTS_29.1 renewal view: runs by mode + QoQ over the principal's
+        # deals (the agents service owns no deal→org map, so the BFF scopes).
+        usage: dict[str, Any] | None
+        try:
+            usage = _agents().usage_rollup(sorted(principal.deal_ids))
+        except Exception as exc:
+            log.warning("usage-rollup fetch failed: %s", exc)
+            usage = None
+        return {
+            "conversion": conversion,
+            "corpus": corpus,
+            "economics": economics,
+            "usage": usage,
+        }
+
+    @app.get("/bff/admin/quote")
+    async def admin_quote(
+        principal: Annotated[Principal, Depends(_principal)],
+        revenue_band: Annotated[str, Query()],
+        doc_count: Annotated[int, Query()] = 0,
+        depth: Annotated[str, Query()] = "standard",
+    ) -> dict[str, Any]:
+        """AGENTS_28.4: the deterministic engagement quote (sales tool).
+
+        Admin-gated like the metrics page — pricing scopes are internal."""
+        if _admin_role(principal) != "admin":
+            raise HTTPException(status_code=403, detail="admin role required")
+        try:
+            return _agents().quote(revenue_band, doc_count, depth)
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 422:
+                raise HTTPException(status_code=422, detail=exc.response.text) from exc
+            raise
 
     @app.get("/bff/admin/users")
     async def admin_users(
