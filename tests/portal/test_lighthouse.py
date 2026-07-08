@@ -32,7 +32,7 @@ def _has(bin_name: str) -> bool:
     try:
         subprocess.run(["which", bin_name], check=True, capture_output=True, timeout=5)
         return True
-    except Exception:  # noqa: BLE001
+    except Exception:
         return False
 
 
@@ -52,7 +52,7 @@ def _wait_up(url: str, timeout: float = 15.0) -> None:
     deadline = time.time() + timeout
     while time.time() < deadline:
         try:
-            with urllib.request.urlopen(url, timeout=2) as resp:  # noqa: S310
+            with urllib.request.urlopen(url, timeout=2) as resp:
                 if resp.status == 200:
                     return
         except OSError:

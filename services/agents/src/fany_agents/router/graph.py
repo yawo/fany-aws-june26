@@ -18,7 +18,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-from typing import Any, TypedDict
+from typing import Any, TypedDict, cast
 
 from langgraph.graph import END, START, StateGraph
 
@@ -269,8 +269,11 @@ class RouterGraph:
                 context=context,
             )
             if asyncio.iscoroutine(coro):
-                return asyncio.get_event_loop().run_until_complete(
-                    asyncio.wait_for(coro, timeout=SPECIALIST_TIMEOUT_SECONDS)
+                return cast(
+                    AgentResult,
+                    asyncio.get_event_loop().run_until_complete(
+                        asyncio.wait_for(coro, timeout=SPECIALIST_TIMEOUT_SECONDS)
+                    ),
                 )
             return coro
         except TimeoutError:

@@ -22,6 +22,7 @@ from typing import Annotated, Any
 from fany_config import get_settings
 from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
+from starlette.middleware.base import RequestResponseEndpoint
 
 from fany_ingestion.classifier import classify
 from fany_ingestion.extractor import extract
@@ -81,7 +82,9 @@ def _rate_limit_decorator(app: FastAPI) -> None:
     rate_item = RateLimitItemPerMinute(limit_per_minute)
 
     @app.middleware("http")
-    async def rate_limit_middleware(request: Request, call_next):
+    async def rate_limit_middleware(
+        request: Request, call_next: RequestResponseEndpoint
+    ) -> Response:
         if request.url.path == "/documents" and request.method == "POST":
             client_ip = _get_client_ip(request)
             # slowapi 0.1.10 has no ``Limiter.test``; the underlying limits

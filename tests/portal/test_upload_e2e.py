@@ -40,7 +40,7 @@ def _browser_installed() -> bool:
         with sync_playwright() as p:
             p.chromium.executable_path  # noqa: B018
         return True
-    except Exception:  # noqa: BLE001
+    except Exception:
         try:
             subprocess.run(
                 ["python", "-m", "playwright", "install", "chromium"],
@@ -48,7 +48,7 @@ def _browser_installed() -> bool:
                 timeout=1,
                 capture_output=True,
             )
-        except Exception:  # noqa: BLE001
+        except Exception:
             pass
         return False
 
@@ -69,7 +69,7 @@ def _wait_up(url: str, timeout: float = 15.0) -> None:
     deadline = time.time() + timeout
     while time.time() < deadline:
         try:
-            with urllib.request.urlopen(url, timeout=2) as resp:  # noqa: S310
+            with urllib.request.urlopen(url, timeout=2) as resp:
                 if resp.status == 200:
                     return
         except OSError:

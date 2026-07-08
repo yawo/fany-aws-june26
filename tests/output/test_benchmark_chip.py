@@ -103,9 +103,8 @@ def test_production_factory_wires_benchmark_loader_when_configured(monkeypatch) 
     # Regression: the prod factory used to construct OutputPackService without a
     # benchmark_loader, leaving the chip permanently inert. With sector/size_band
     # configured it now wires a real HttpBenchmarkLoader.
-    from fany_output.pack_service import HttpBenchmarkLoader
-
     import fany_output.api.app as appmod
+    from fany_output.pack_service import HttpBenchmarkLoader
 
     monkeypatch.setenv("FANY_BENCHMARK_SECTOR", "payments")
     monkeypatch.setenv("FANY_BENCHMARK_SIZE_BAND", "1b+")
