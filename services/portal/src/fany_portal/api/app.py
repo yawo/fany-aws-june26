@@ -1015,6 +1015,14 @@ def create_app(
             deal_ids=sorted(principal.deal_ids),
         )
 
+    @app.get("/bff/rules/changelog")
+    async def rules_changelog(
+        principal: Annotated[Principal, Depends(_principal)],
+    ) -> dict[str, Any]:
+        """AGENTS_29.3: client-facing rules changelog. The BFF passes the org's
+        own deals so the fund sees its own contribution count ("4 from you")."""
+        return _rules().changelog(deal_ids=sorted(principal.deal_ids))
+
     # ------------------------------------------------------------- portfolio (AGENTS_27)
 
     @app.get("/bff/portfolio")

@@ -518,6 +518,18 @@ export interface PortfolioBilling {
   charge_cents: number;
 }
 
+export interface RulesChangelog {
+  release_version: string | null;
+  total_validations: number;
+  your_validations: number;
+  engine_updates: number;
+  entries: { rule_id: string; decision: string; new_rule_version: string | null; ts: string; yours: boolean }[];
+}
+
+export function rulesChangelog(): Promise<RulesChangelog> {
+  return request("/bff/rules/changelog");
+}
+
 export function portfolioCompanies(): Promise<PortfolioGrid> {
   return request("/bff/portfolio");
 }

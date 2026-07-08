@@ -186,6 +186,14 @@ class RulesClient:
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())
 
+    def changelog(self, *, deal_ids: list[str] | None = None) -> dict[str, Any]:
+        """AGENTS_29.3 client-facing rules changelog. ``deal_ids`` (the org's own
+        deals, set by the BFF) attributes the fund's own contribution count."""
+        params = {"deal_ids": ",".join(deal_ids)} if deal_ids else None
+        resp = self._client.get("/rules/changelog", params=params)
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
     def close(self) -> None:
         self._client.close()
 
