@@ -549,6 +549,89 @@ export function registerPortfolioCompany(
   });
 }
 
+// Fetch a binary body (PDF) through the BFF with auth, then save it as a file.
+async function downloadFile(path: string, filename: string, init: RequestInit = {}): Promise<void> {
+  const token = getAccessToken();
+  const headers = new Headers(init.headers);
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const resp = await fetch(path, { ...init, headers });
+  if (!resp.ok) {
+    if (resp.status === 401) {
+      clearAccessToken();
+      window.location.reload();
+    }
+    let detail = resp.statusText;
+    try {
+      detail = (await resp.json())?.detail ?? detail;
+    } catch {
+      /* non-JSON error body */
+    }
+    throw new BffError(detail, resp.status);
+  }
+  const url = URL.createObjectURL(await resp.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** AGENTS_31: download the ranked document request list as a copyable text file. */
+export async function downloadRequestList(dealId: string): Promise<void> {
+  const body = await request<{ text: string }>(
+    `/bff/documents/${encodeURIComponent(dealId)}/request-list`,
+  );
+  const url = URL.createObjectURL(new Blob([body.text], { type: "text/plain" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `fany_${dealId}_request_list.txt`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** AGENTS_27: upload a quarterly monitoring snapshot for a portfolio company. */
+export function uploadSnapshot(
+  companyId: string,
+  period: string,
+  adjustedFinancials: Record<string, unknown>,
+): Promise<{ period: string }> {
+  return request(`/bff/portfolio/companies/${encodeURIComponent(companyId)}/snapshot`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ period, adjusted_financials: adjustedFinancials }),
+  });
+}
+
+/** AGENTS_27: download the quarterly delta-memo PDF (two most recent snapshots). */
+export function downloadDeltaMemo(companyId: string): Promise<void> {
+  return downloadFile(
+    `/bff/portfolio/companies/${encodeURIComponent(companyId)}/delta-memo.pdf`,
+    `fany_${companyId}_delta_memo.pdf`,
+  );
+}
+
+/** AGENTS_30: download the per-deal EU AI Act disclosure annex PDF. */
+export function downloadDisclosureAnnex(dealId: string): Promise<void> {
+  return downloadFile(
+    `/bff/deals/${encodeURIComponent(dealId)}/disclosure-annex`,
+    `fany_${dealId}_disclosure_annex.pdf`,
+    { method: "POST" },
+  );
+}
+
+/** AGENTS_30: download the org-wide vendor security pack PDF. */
+export function downloadVendorSecurityPack(): Promise<void> {
+  return downloadFile(
+    "/bff/compliance/vendor-security-pack.pdf",
+    "fany_vendor_security_pack.pdf",
+  );
+}
+
+/** AGENTS_30: offboard a deal — purge raw documents, keep audit + benchmark. */
+export function offboardDeal(dealId: string): Promise<Record<string, unknown>> {
+  return request(`/bff/deals/${encodeURIComponent(dealId)}/offboard`, { method: "POST" });
+}
+
 // ---- Settings (AGENTS_13) -------------------------------------------------
 
 export type FlagThreshold = "low" | "medium" | "high";

@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import {
   BffError,
+  downloadRequestList,
   getCoverage,
   patchChecklist,
   setChecklist,
@@ -66,6 +67,14 @@ export function Checklist({ dealId }: Props) {
     }
   };
 
+  const downloadRequests = async () => {
+    try {
+      await downloadRequestList(dealId);
+    } catch (err) {
+      handleError(err);
+    }
+  };
+
   const handleError = (err: unknown) => {
     if (err instanceof BffError && err.status === 401) {
       push("error", "Sign in to edit the checklist.");
@@ -105,12 +114,20 @@ export function Checklist({ dealId }: Props) {
 
   return (
     <section aria-label="Data room checklist" className="space-y-2">
-      <header className="flex items-center justify-between">
+      <header className="flex items-center justify-between flex-wrap gap-2">
         <h2 className="font-semibold">Data room checklist</h2>
-        <span className="text-sm text-gray-500">
-          {coverage.counts.analysed ?? 0} analysed ·{" "}
-          {coverage.counts.missing ?? 0} missing ·{" "}
-          {coverage.counts.requested ?? 0} requested
+        <span className="flex items-center gap-3">
+          <span className="text-sm text-gray-500">
+            {coverage.counts.analysed ?? 0} analysed ·{" "}
+            {coverage.counts.missing ?? 0} missing ·{" "}
+            {coverage.counts.requested ?? 0} requested
+          </span>
+          <button
+            onClick={() => void downloadRequests()}
+            className="text-xs px-2 py-1 border border-gray-300 rounded hover:bg-gray-50"
+          >
+            Download request list
+          </button>
         </span>
       </header>
       <ul className="divide-y divide-gray-100 border border-gray-200 rounded">

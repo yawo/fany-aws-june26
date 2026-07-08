@@ -2,12 +2,14 @@
 // with an adjusted-EBITDA sparkline, recurring "one-off" drift flags, and the
 // monthly monitoring bill (EUR 800/company-month) — the last mile from deal
 // tool to subscription.
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import {
   BffError,
+  downloadDeltaMemo,
   portfolioBilling,
   portfolioCompanies,
   registerPortfolioCompany,
+  uploadSnapshot,
   type PortfolioBilling,
   type PortfolioCompany,
   type PortfolioSparklinePoint,
@@ -52,6 +54,9 @@ export function Portfolio() {
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [period, setPeriod] = useState("");
+  const [ebitda, setEbitda] = useState("");
   const { push } = useToast();
 
   const load = useCallback(async () => {
@@ -90,6 +95,52 @@ export function Portfolio() {
       push("error", err instanceof Error ? err.message : "Could not add company");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function addSnapshot(companyId: string) {
+    const value = Number(ebitda);
+    if (!period.trim() || !Number.isFinite(value)) {
+      push("error", "Period and a numeric adjusted EBITDA are required");
+      return;
+    }
+    setBusy(true);
+    try {
+      // The material content of a monitoring snapshot is the adjusted-EBITDA
+      // trend; the BFF/output derive the delta memo from these two numbers.
+      await uploadSnapshot(companyId, period.trim(), {
+        deal_id: companyId,
+        run_id: `monitor-${period.trim()}`,
+        reported: { deal_id: companyId, ebitda: value },
+        adjusted: { deal_id: companyId, ebitda: value },
+        adjustments: [],
+        flags: [],
+        confidence: 1,
+      });
+      push("success", `Snapshot ${period.trim()} recorded`);
+      setPeriod("");
+      setEbitda("");
+      setOpenId(null);
+      await load();
+    } catch (err) {
+      push("error", err instanceof Error ? err.message : "Could not record snapshot");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function memo(companyId: string) {
+    try {
+      await downloadDeltaMemo(companyId);
+    } catch (err) {
+      push(
+        "error",
+        err instanceof BffError && err.status === 404
+          ? "Need at least two snapshots for a delta memo"
+          : err instanceof Error
+            ? err.message
+            : "Could not download delta memo",
+      );
     }
   }
 
@@ -139,35 +190,83 @@ export function Portfolio() {
               <th>Status</th>
               <th>Adj. EBITDA trend</th>
               <th>Drift flags</th>
+              <th>Monitor</th>
             </tr>
           </thead>
           <tbody>
             {companies.map((c) => (
-              <tr key={c.id}>
-                <td>{c.name}</td>
-                <td>
-                  <span className="fany-badge fany-badge--neutral">{c.status}</span>
-                </td>
-                <td>
-                  <Sparkline points={c.sparkline} />
-                </td>
-                <td>
-                  {c.drift_flags.length === 0 ? (
-                    <span style={{ color: "var(--text-tertiary)" }}>—</span>
-                  ) : (
-                    c.drift_flags.map((f) => (
-                      <span
-                        key={f.identity}
-                        className={`fany-badge fany-badge--${f.materiality === "high" ? "danger" : "warning"}`}
-                        title={`${f.rationale} — recurred in ${f.quarters} quarters`}
-                        style={{ marginRight: "0.35rem" }}
-                      >
-                        recurring one-off ×{f.quarters}
-                      </span>
-                    ))
-                  )}
-                </td>
-              </tr>
+              <Fragment key={c.id}>
+                <tr>
+                  <td>{c.name}</td>
+                  <td>
+                    <span className="fany-badge fany-badge--neutral">{c.status}</span>
+                  </td>
+                  <td>
+                    <Sparkline points={c.sparkline} />
+                  </td>
+                  <td>
+                    {c.drift_flags.length === 0 ? (
+                      <span style={{ color: "var(--text-tertiary)" }}>—</span>
+                    ) : (
+                      c.drift_flags.map((f) => (
+                        <span
+                          key={f.identity}
+                          className={`fany-badge fany-badge--${f.materiality === "high" ? "danger" : "warning"}`}
+                          title={`${f.rationale} — recurred in ${f.quarters} quarters`}
+                          style={{ marginRight: "0.35rem" }}
+                        >
+                          recurring one-off ×{f.quarters}
+                        </span>
+                      ))
+                    )}
+                  </td>
+                  <td style={{ whiteSpace: "nowrap" }}>
+                    <button
+                      className="fany-btn fany-btn--ghost"
+                      type="button"
+                      onClick={() => setOpenId(openId === c.id ? null : c.id)}
+                    >
+                      + Snapshot
+                    </button>{" "}
+                    <button
+                      className="fany-btn fany-btn--ghost"
+                      type="button"
+                      onClick={() => void memo(c.id)}
+                    >
+                      Delta memo
+                    </button>
+                  </td>
+                </tr>
+                {openId === c.id && (
+                  <tr>
+                    <td colSpan={5}>
+                      <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", padding: "0.5rem 0" }}>
+                        <input
+                          aria-label="Snapshot period"
+                          placeholder="Period (e.g. 2026-Q2)"
+                          value={period}
+                          onChange={(e) => setPeriod(e.target.value)}
+                        />
+                        <input
+                          aria-label="Adjusted EBITDA"
+                          type="number"
+                          placeholder="Adjusted EBITDA"
+                          value={ebitda}
+                          onChange={(e) => setEbitda(e.target.value)}
+                        />
+                        <button
+                          className="fany-btn fany-btn--primary"
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void addSnapshot(c.id)}
+                        >
+                          Save snapshot
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             ))}
           </tbody>
         </table>

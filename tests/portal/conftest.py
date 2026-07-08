@@ -94,6 +94,14 @@ def _handler(request: httpx.Request) -> httpx.Response:
                 "counts": {"analysed": 1, "missing": 1, "requested": 0, "not_applicable": 0},
             },
         )
+    if url.endswith("/request-list") and request.method == "GET":
+        return httpx.Response(
+            200,
+            json={
+                "deal_id": url.split("/")[2], "items": [{"kind": "annual_report"}],
+                "text": "Requested documents:\n- annual_report",
+            },
+        )
     if url.startswith("/documents/") and request.method == "GET":
         return httpx.Response(
             200,
@@ -391,7 +399,19 @@ def _handler(request: httpx.Request) -> httpx.Response:
                 "deal_id": DEAL,
                 "schema_version": "1.0.0",
                 "exported_at": "2026-01-01T00:00:00Z",
-                "count": 0,
+                "count": 2,
+                "events": [
+                    {
+                        "ulid": "01J0EV000000000000000001",
+                        "rules_version": "cfi-1.4.0",
+                        "extractor_version": "extract-2.1.0",
+                        "agent_version": "agents-3.0.0",
+                    },
+                    {
+                        "ulid": "01J0EV000000000000000002",
+                        "rules_version": "cfi.expense.add_back.one_off-1.2.1",
+                    },
+                ],
                 "signature": "sig",
                 "signed_by": "portal-bff",
                 "download_url": f"/audit/export/{DEAL}/download",
@@ -515,6 +535,48 @@ def _handler(request: httpx.Request) -> httpx.Response:
                 "active_companies": 12, "company_months": 12.0, "charge_cents": 960000,
             },
         )
+    if url.endswith("/snapshot") and request.method == "POST":
+        body = json.loads(request.content.decode("utf-8") or "{}")
+        return httpx.Response(
+            201,
+            json={
+                "company_id": url.split("/")[2], "period": body.get("period"),
+                "deal_id": body.get("deal_id"), "created_at": "2026-01-01T00:00:00Z",
+                "adjusted_financials": body.get("adjusted_financials"),
+            },
+        )
+    if url.endswith("/snapshots") and request.method == "GET":
+        company_id = url.split("/")[2]
+        return httpx.Response(
+            200,
+            json={
+                "company_id": company_id,
+                "snapshots": [
+                    {"company_id": company_id, "period": "2026-Q1",
+                     "adjusted_financials": {"deal_id": "d", "run_id": "r1",
+                        "reported": {"deal_id": "d", "ebitda": 2_000_000.0},
+                        "adjusted": {"deal_id": "d", "ebitda": 2_000_000.0},
+                        "adjustments": [], "flags": [], "confidence": 1.0}},
+                    {"company_id": company_id, "period": "2026-Q2",
+                     "adjusted_financials": {"deal_id": "d", "run_id": "r2",
+                        "reported": {"deal_id": "d", "ebitda": 2_100_000.0},
+                        "adjusted": {"deal_id": "d", "ebitda": 2_100_000.0},
+                        "adjustments": [], "flags": [], "confidence": 1.0}},
+                ],
+            },
+        )
+    # --- compliance (AGENTS_30) ---
+    if url.endswith("/offboard") and request.method == "POST":
+        return httpx.Response(
+            200,
+            json={"deal_id": url.split("/")[2], "documents_purged": 3, "audit_retained": True},
+        )
+    if url.endswith("/disclosure-annex") and request.method == "POST":
+        return httpx.Response(200, content=b"%PDF-annex", headers={"content-type": "application/pdf"})
+    if url == "/compliance/vendor-security-pack":
+        return httpx.Response(200, content=b"%PDF-pack", headers={"content-type": "application/pdf"})
+    if url.endswith("/diff/memo") and request.method == "POST":
+        return httpx.Response(200, content=b"%PDF-memo", headers={"content-type": "application/pdf"})
     # --- auth (AGENTS_15) ---
     if url == "/auth/login" and request.method == "POST":
         body = json.loads(request.content.decode("utf-8") or "{}")

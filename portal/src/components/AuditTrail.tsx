@@ -2,9 +2,13 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   BffError,
+  downloadDisclosureAnnex,
+  downloadVendorSecurityPack,
   listAuditEvents,
+  offboardDeal,
   type AuditEvent,
 } from "../lib/bff";
+import { useToast } from "../hooks/useToast";
 
 interface Props {
   dealId: string;
@@ -19,6 +23,7 @@ export function AuditTrail({ dealId }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [eventType, setEventType] = useState<string>("");
+  const { push } = useToast();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -46,6 +51,31 @@ export function AuditTrail({ dealId }: Props) {
     void load();
   }, [load]);
 
+  const wrap = (fn: () => Promise<unknown>, failMsg: string) => async () => {
+    try {
+      await fn();
+    } catch (err) {
+      push("error", err instanceof Error ? err.message : failMsg);
+    }
+  };
+
+  const offboard = async () => {
+    if (
+      !window.confirm(
+        "Offboard this deal? Raw documents are purged; the audit trail and benchmark aggregates are retained. This cannot be undone.",
+      )
+    ) {
+      return;
+    }
+    try {
+      await offboardDeal(dealId);
+      push("success", "Deal offboarded — raw documents purged");
+      await load();
+    } catch (err) {
+      push("error", err instanceof Error ? err.message : "Offboarding failed");
+    }
+  };
+
   return (
     <section aria-label="Audit trail" className="space-y-3">
       <header className="flex items-center justify-between flex-wrap gap-2">
@@ -61,6 +91,27 @@ export function AuditTrail({ dealId }: Props) {
           className="border border-gray-300 rounded px-2 py-1 text-sm"
         />
       </header>
+      <div className="flex items-center gap-2 flex-wrap text-sm" aria-label="Compliance downloads">
+        <span className="text-gray-500">Compliance:</span>
+        <button
+          onClick={wrap(() => downloadDisclosureAnnex(dealId), "Could not build disclosure annex")}
+          className="px-2 py-1 border border-gray-300 rounded hover:bg-gray-50"
+        >
+          AI disclosure annex
+        </button>
+        <button
+          onClick={wrap(downloadVendorSecurityPack, "Could not download security pack")}
+          className="px-2 py-1 border border-gray-300 rounded hover:bg-gray-50"
+        >
+          Vendor security pack
+        </button>
+        <button
+          onClick={() => void offboard()}
+          className="px-2 py-1 border border-red-300 text-red-700 rounded hover:bg-red-50"
+        >
+          Offboard deal
+        </button>
+      </div>
       {loading && <p className="text-gray-500">Loading…</p>}
       {error && <p className="text-red-600">{error}</p>}
       {!loading && !error && events.length === 0 && (

@@ -96,6 +96,14 @@ class PortfolioCompanyCreate(BaseModel):
     status: str = "active"
 
 
+class PortfolioSnapshotCreate(BaseModel):
+    """A quarterly monitoring snapshot (AGENTS_27)."""
+
+    period: str = Field(..., min_length=1)
+    adjusted_financials: dict[str, Any]
+    deal_id: str | None = None
+
+
 class LoginRequest(BaseModel):
     """Email + password login (P1-1/P1-2).
 
@@ -138,6 +146,34 @@ class FeedbackRequest(BaseModel):
 
 
 # --------------------------------------------------------------------------- app
+
+
+def _annex_body_from_trail(export: dict[str, Any]) -> dict[str, Any]:
+    """Assemble the AI-disclosure-annex body from the deal's own audit trail.
+
+    ``rule_versions`` are the distinct rule versions that actually fed the run.
+    ``models_by_category`` prefers per-call model strings if the trail carries
+    them in ``extra`` (``{model, llm_category}``); otherwise it falls back to the
+    versioned components the trail does record.
+
+    ponytail: audit rows carry component versions, not raw LLM model IDs today —
+    the fallback names those. Push exact model IDs into audit ``extra`` when a
+    regulator asks for the literal strings.
+    """
+    events = export.get("events", [])
+    rule_versions = sorted({e["rules_version"] for e in events if e.get("rules_version")})
+    models: dict[str, str] = {}
+    for e in events:
+        extra = e.get("extra") or {}
+        if extra.get("model") and extra.get("llm_category"):
+            models[str(extra["llm_category"])] = str(extra["model"])
+    if not models:
+        for e in events:
+            if e.get("extractor_version"):
+                models.setdefault("extraction", str(e["extractor_version"]))
+            if e.get("agent_version"):
+                models.setdefault("analysis", str(e["agent_version"]))
+    return {"models_by_category": models, "rule_versions": rule_versions}
 
 
 def create_app(
@@ -388,6 +424,14 @@ def create_app(
             raise HTTPException(status_code=403, detail="principal may not access this deal")
         return principal
 
+    def _portfolio_scoped(principal: Principal, company_id: str) -> None:
+        """Guard the fund trust boundary: a company_id is addressable directly by
+        the dashboard, so verify it belongs to the principal's fund before we
+        write snapshots to it or render its memo (AGENTS_27)."""
+        grid = _dashboard().portfolio_companies(fund_id=principal.client_id)
+        if not any(c.get("id") == company_id for c in grid.get("companies", [])):
+            raise HTTPException(status_code=404, detail="portfolio company not found")
+
     # ------------------------------------------------------------- auth
 
     def _principal_from_login(pair: dict[str, Any]) -> Principal:
@@ -573,6 +617,16 @@ def create_app(
     ) -> dict[str, Any]:
         _deal_scoped(principal, deal_id)
         return _ingestion().coverage(deal_id)
+
+    @app.get("/bff/documents/{deal_id}/request-list")
+    async def request_list(
+        principal: Annotated[Principal, Depends(_principal)],
+        deal_id: str,
+        language: Annotated[str, Query()] = "en",
+    ) -> dict[str, Any]:
+        """AGENTS_31: ranked document request list for the checklist download."""
+        _deal_scoped(principal, deal_id)
+        return _ingestion().request_list(deal_id, language=language)
 
     # ------------------------------------------------------------- graph
 
@@ -802,6 +856,51 @@ def create_app(
             media_type="application/pdf",
             headers={"Content-Disposition": f'attachment; filename="fany_{deal_id}_{kind}.pdf"'},
         )
+
+    # ------------------------------------------------------------- compliance (AGENTS_30)
+
+    @app.post("/bff/deals/{deal_id}/disclosure-annex")
+    async def disclosure_annex(
+        principal: Annotated[Principal, Depends(_principal)],
+        deal_id: str,
+        language: Annotated[str, Query()] = "en",
+    ) -> Response:
+        """AGENTS_30: assemble the EU AI Act Art. 13 disclosure body from the
+        deal's own audit trail, then render the annex PDF."""
+        _deal_scoped(principal, deal_id)
+        body = _annex_body_from_trail(_audit().export(deal_id))
+        content = _output().disclosure_annex(
+            deal_id, body, language=language, organization_id=_org_id_for(principal)
+        )
+        return Response(
+            content=content,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="fany_{deal_id}_disclosure_annex.pdf"'},
+        )
+
+    @app.get("/bff/compliance/vendor-security-pack.pdf")
+    async def vendor_security_pack(
+        principal: Annotated[Principal, Depends(_principal)],
+        language: Annotated[str, Query()] = "en",
+    ) -> Response:
+        """AGENTS_30: the static CISO/DORA answers as a PDF (org-wide)."""
+        content = _output().vendor_security_pack(
+            language=language, organization_id=_org_id_for(principal)
+        )
+        return Response(
+            content=content,
+            media_type="application/pdf",
+            headers={"Content-Disposition": 'attachment; filename="fany_vendor_security_pack.pdf"'},
+        )
+
+    @app.post("/bff/deals/{deal_id}/offboard")
+    async def offboard_deal(
+        principal: Annotated[Principal, Depends(_principal)],
+        deal_id: str,
+    ) -> dict[str, Any]:
+        """AGENTS_30: purge the deal's raw documents (audit + benchmark retained)."""
+        _deal_scoped(principal, deal_id)
+        return _ingestion().offboard(deal_id)
 
     # ------------------------------------------------------------- red flags / feedback
 
@@ -1045,6 +1144,49 @@ def create_app(
     ) -> dict[str, Any]:
         return _dashboard().register_portfolio_company(
             fund_id=principal.client_id, name=body.name, status=body.status
+        )
+
+    @app.post("/bff/portfolio/companies/{company_id}/snapshot", status_code=201)
+    async def portfolio_snapshot(
+        principal: Annotated[Principal, Depends(_principal)],
+        company_id: str,
+        body: PortfolioSnapshotCreate,
+    ) -> dict[str, Any]:
+        """AGENTS_27: upload a quarterly monitoring snapshot for a company."""
+        _portfolio_scoped(principal, company_id)
+        return _dashboard().record_snapshot(
+            company_id,
+            period=body.period,
+            adjusted_financials=body.adjusted_financials,
+            deal_id=body.deal_id,
+        )
+
+    @app.get("/bff/portfolio/companies/{company_id}/delta-memo.pdf")
+    async def portfolio_delta_memo(
+        principal: Annotated[Principal, Depends(_principal)],
+        company_id: str,
+        language: Annotated[str, Query()] = "en",
+    ) -> Response:
+        """AGENTS_27: quarterly delta-memo PDF between a company's two most recent
+        snapshots. Assembled here from the snapshots the dashboard holds."""
+        _portfolio_scoped(principal, company_id)
+        snaps = _dashboard().list_snapshots(company_id).get("snapshots", [])
+        if len(snaps) < 2:
+            raise HTTPException(404, "need at least two snapshots for a delta memo")
+        before, after = snaps[-2], snaps[-1]
+        content = _output().delta_memo(
+            company_id,
+            before=before["adjusted_financials"],
+            after=after["adjusted_financials"],
+            from_version=len(snaps) - 1,
+            to_version=len(snaps),
+            language=language,
+            organization_id=_org_id_for(principal),
+        )
+        return Response(
+            content=content,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="fany_{company_id}_delta_memo.pdf"'},
         )
 
     # ------------------------------------------------------------- settings (AGENTS_13)

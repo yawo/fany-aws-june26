@@ -80,6 +80,20 @@ class IngestionClient:
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())
 
+    def request_list(self, deal_id: str, *, language: str = "en") -> dict[str, Any]:
+        """AGENTS_31: ranked document request list (items + copyable text)."""
+        resp = self._client.get(
+            f"/documents/{deal_id}/request-list", params={"language": language}
+        )
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
+    def offboard(self, deal_id: str) -> dict[str, Any]:
+        """AGENTS_30: purge the deal's raw documents; returns the erasure manifest."""
+        resp = self._client.post(f"/deals/{deal_id}/offboard")
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
     def close(self) -> None:
         self._client.close()
 
@@ -357,6 +371,63 @@ class OutputClient:
         resp.raise_for_status()
         return resp.content
 
+    def disclosure_annex(
+        self,
+        deal_id: str,
+        body: dict[str, Any],
+        *,
+        language: str = "en",
+        organization_id: str | None = None,
+    ) -> bytes:
+        """AGENTS_30: EU AI Act Art. 13 disclosure annex PDF (body from the trail)."""
+        params: dict[str, Any] = {"language": language}
+        if organization_id:
+            params["organization_id"] = organization_id
+        resp = self._client.post(
+            f"/deals/{deal_id}/disclosure-annex", params=params, json=body
+        )
+        resp.raise_for_status()
+        return resp.content
+
+    def vendor_security_pack(
+        self, *, language: str = "en", organization_id: str | None = None
+    ) -> bytes:
+        """AGENTS_30: the static CISO/DORA answers as a PDF."""
+        params: dict[str, Any] = {"format": "pdf", "language": language}
+        if organization_id:
+            params["organization_id"] = organization_id
+        resp = self._client.get("/compliance/vendor-security-pack", params=params)
+        resp.raise_for_status()
+        return resp.content
+
+    def delta_memo(
+        self,
+        deal_id: str,
+        *,
+        before: dict[str, Any],
+        after: dict[str, Any],
+        from_version: int = 1,
+        to_version: int = 2,
+        language: str = "en",
+        organization_id: str | None = None,
+    ) -> bytes:
+        """AGENTS_27: one-page quarterly delta memo PDF between two snapshots."""
+        params: dict[str, Any] = {"language": language}
+        if organization_id:
+            params["organization_id"] = organization_id
+        resp = self._client.post(
+            f"/deals/{deal_id}/diff/memo",
+            params=params,
+            json={
+                "before": before,
+                "after": after,
+                "from_version": from_version,
+                "to_version": to_version,
+            },
+        )
+        resp.raise_for_status()
+        return resp.content
+
     def create_share(self, deal_id: str, body: dict[str, Any]) -> dict[str, Any]:
         resp = self._client.post(f"/deals/{deal_id}/shares", json=body)
         resp.raise_for_status()
@@ -503,6 +574,27 @@ class DashboardClient:
             "/portfolio/companies",
             json={"fund_id": fund_id, "name": name, "status": status},
         )
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
+    def record_snapshot(
+        self,
+        company_id: str,
+        *,
+        period: str,
+        adjusted_financials: dict[str, Any],
+        deal_id: str | None = None,
+    ) -> dict[str, Any]:
+        """AGENTS_27: record a quarterly monitoring snapshot for a company."""
+        body: dict[str, Any] = {"period": period, "adjusted_financials": adjusted_financials}
+        if deal_id:
+            body["deal_id"] = deal_id
+        resp = self._client.post(f"/portfolio/{company_id}/snapshot", json=body)
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
+    def list_snapshots(self, company_id: str) -> dict[str, Any]:
+        resp = self._client.get(f"/portfolio/{company_id}/snapshots")
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())
 
