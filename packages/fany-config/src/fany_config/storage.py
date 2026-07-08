@@ -24,6 +24,10 @@ class Storage(Protocol):
         """Return the raw bytes stored under ``key``."""
         ...
 
+    def delete(self, key: str) -> None:
+        """Delete ``key`` from the store (GDPR right-to-erasure + deal offboarding)."""
+        ...
+
     def exists(self, key: str) -> bool:
         """Return True if ``key`` is present in the store."""
         ...

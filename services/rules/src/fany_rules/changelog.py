@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fany_config import FeedbackRecord
+from fany_rules.rule import FeedbackRecord
 
 # Decisions that actually moved the engine (a staged version bump), vs a plain
 # "accepted" acknowledgement. Both count as validations; only these are updates.
