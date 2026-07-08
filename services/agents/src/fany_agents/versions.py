@@ -27,6 +27,15 @@ def _now() -> str:
     return datetime.now(UTC).isoformat()
 
 
+def _quarter_index(iso: str) -> int | None:
+    """Absolute quarter number (year*4 + q) for an ISO timestamp, or None."""
+    try:
+        dt = datetime.fromisoformat(iso)
+    except ValueError:
+        return None
+    return dt.year * 4 + (dt.month - 1) // 3
+
+
 class VersionStore:
     """Append-only per-deal analysis version log."""
 
@@ -87,6 +96,51 @@ class VersionStore:
                 converted += 1
         rate = round(converted / screened, 4) if screened else 0.0
         return {"screened": screened, "converted": converted, "conversion_rate": rate}
+
+    def usage_rollup(
+        self, deal_ids: list[str], *, now: datetime | None = None
+    ) -> dict[str, int]:
+        """AGENTS_29.1 renewal metric: runs an org executed, by mode, QoQ.
+
+        Org-scoped by the caller-supplied ``deal_ids`` (same posture as the
+        rules changelog — the agents service does not own the deal→org map).
+        Counts distinct deals touched, total runs, screening vs full, and this
+        quarter vs the previous quarter so a renewal deck writes itself.
+
+        # ponytail: version-log slice only. Q&A volume (graph), pack opens
+        # (output) and credits consumed (billing) live in other services — fan
+        # them in at the BFF the day the admin usage page is built.
+        """
+        now = now or datetime.now(UTC)
+        this_q = now.year * 4 + (now.month - 1) // 3
+        prev_q = this_q - 1
+        wanted = set(deal_ids)
+        deals = runs = screening = full = this_quarter = prev_quarter = 0
+        with self._lock:
+            for deal_id, versions in self._by_deal.items():
+                if deal_id not in wanted or not versions:
+                    continue
+                deals += 1
+                for v in versions:
+                    runs += 1
+                    if v.mode == "screening":
+                        screening += 1
+                    elif v.mode == "full":
+                        full += 1
+                    q = _quarter_index(v.created_at)
+                    if q == this_q:
+                        this_quarter += 1
+                    elif q == prev_q:
+                        prev_quarter += 1
+        return {
+            "deals": deals,
+            "runs": runs,
+            "screening_runs": screening,
+            "full_runs": full,
+            "runs_this_quarter": this_quarter,
+            "runs_prev_quarter": prev_quarter,
+            "qoq_delta": this_quarter - prev_quarter,
+        }
 
     def list(self, deal_id: str) -> list[AnalysisVersion]:
         with self._lock:

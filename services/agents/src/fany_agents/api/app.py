@@ -469,6 +469,17 @@ def create_app(
         stats: dict[str, Any] = app.state.versions.conversion_stats()
         return stats
 
+    @app.get("/stats/usage-rollup")
+    async def usage_rollup(deal_ids: str = "") -> dict[str, Any]:
+        """AGENTS_29.1: per-org usage rollup (runs by mode, QoQ) for a renewal deck.
+
+        Org-scoped by the caller-supplied comma-separated ``deal_ids`` (the BFF
+        passes the principal's deals — same posture as the rules changelog).
+        """
+        ids = [d for d in (deal_ids.split(",") if deal_ids else []) if d.strip()]
+        rollup: dict[str, Any] = app.state.versions.usage_rollup([d.strip() for d in ids])
+        return rollup
+
     @app.get("/stats/unit-economics")
     async def unit_economics() -> dict[str, Any]:
         """AGENTS_28: cost-per-run + gross margin per product line.

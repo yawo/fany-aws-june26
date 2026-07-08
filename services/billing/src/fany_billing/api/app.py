@@ -160,6 +160,24 @@ def create_app(
             return {"debited": 0}
         return {"debited": consumer.poll_once()}
 
+    @app.post("/billing/credits/expiry-sweep")
+    async def sweep_credit_expiry() -> dict[str, Any]:
+        """AGENTS_29.2: nudge orgs whose unused deal credits expire soon.
+
+        Operator-triggerable (a scheduler hits this daily). Dedup is per-app
+        in-memory, so repeat calls within a period do not re-nudge.
+        """
+        from fany_billing.services.credit_expiry import sweep_expiring_credits
+
+        seen = getattr(app.state, "credit_expiry_nudged", None)
+        if seen is None:
+            seen = set()
+            app.state.credit_expiry_nudged = seen
+        emitted = sweep_expiring_credits(
+            app.state.store, app.state.sink, already_nudged=seen
+        )
+        return {"nudged": len(emitted)}
+
     register_routes(
         app,
         store=_store(),
