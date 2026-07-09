@@ -17,10 +17,11 @@ v1 ships the simpler signed-token mode (PRD: "pick the simpler for v1,
 justify in docs/portal_auth.md"); OIDC is the documented upgrade path.
 """
 
+import asyncio
 import logging
 import os
 from collections import deque
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 import httpx
 from fany_config import DealMode, ScreeningPolicy
@@ -98,11 +99,26 @@ class PortfolioCompanyCreate(BaseModel):
 
 
 class PortfolioSnapshotCreate(BaseModel):
-    """A quarterly monitoring snapshot (AGENTS_27)."""
+    """A quarterly monitoring snapshot (AGENTS_27).
+
+    Two shapes: a full ``adjusted_financials`` payload (seeded from a real
+    run, where adjustments exist and drift flags can fire), or just the
+    numbers the manual portal form has (``ebitda``[, ``revenue``]) — the BFF
+    builds the canonical payload server-side so the browser never owns the
+    cross-service contract.
+    """
 
     period: str = Field(..., min_length=1)
-    adjusted_financials: dict[str, Any]
+    adjusted_financials: dict[str, Any] | None = None
+    ebitda: float | None = None
+    revenue: float | None = None
     deal_id: str | None = None
+
+    @model_validator(mode="after")
+    def _payload_or_numbers(self) -> "PortfolioSnapshotCreate":
+        if self.adjusted_financials is None and self.ebitda is None:
+            raise ValueError("either adjusted_financials or ebitda is required")
+        return self
 
 
 class LoginRequest(BaseModel):
@@ -149,9 +165,11 @@ class FeedbackRequest(BaseModel):
 # --------------------------------------------------------------------------- app
 
 
-def _annex_body_from_trail(export: dict[str, Any]) -> dict[str, Any]:
+def _annex_body_from_trail(trail: dict[str, Any]) -> dict[str, Any]:
     """Assemble the AI-disclosure-annex body from the deal's own audit trail.
 
+    ``trail`` is the ``GET /audit/events`` response (``{events: [...]}``) —
+    NOT the export manifest, which carries a signature but no event rows.
     ``rule_versions`` are the distinct rule versions that actually fed the run.
     ``models_by_category`` prefers the run's real LLM model IDs when the trail
     carries them — the harness records them post-run (AGENTS_30) as either an
@@ -159,7 +177,7 @@ def _annex_body_from_trail(export: dict[str, Any]) -> dict[str, Any]:
     It falls back to the versioned components the trail always records when cost
     tracking was off and no model strings were captured.
     """
-    events = export.get("events", [])
+    events = trail.get("events", [])
     rule_versions = sorted({e["rules_version"] for e in events if e.get("rules_version")})
     models: dict[str, str] = {}
     for e in events:
@@ -431,13 +449,25 @@ def create_app(
             raise HTTPException(status_code=403, detail="principal may not access this deal")
         return principal
 
-    def _portfolio_scoped(principal: Principal, company_id: str) -> None:
-        """Guard the fund trust boundary: a company_id is addressable directly by
-        the dashboard, so verify it belongs to the principal's fund before we
-        write snapshots to it or render its memo (AGENTS_27)."""
-        grid = _dashboard().portfolio_companies(fund_id=principal.client_id)
-        if not any(c.get("id") == company_id for c in grid.get("companies", [])):
-            raise HTTPException(status_code=404, detail="portfolio company not found")
+    def _pdf_attachment(content: bytes, filename: str) -> Response:
+        """One home for the PDF download response (headers change once, not 6×)."""
+        return Response(
+            content=content,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+
+    def _org_deal_ids(principal: Principal) -> list[str]:
+        """The org's deal scope as a concrete list.
+
+        An explicit allow-list wins; an EMPTY allow-list means all the org's
+        deals (the auth contract) and is resolved from ingestion's document
+        index — forwarding the empty list verbatim would make unrestricted
+        admins read as zero-usage funds.
+        """
+        if principal.deal_ids:
+            return sorted(principal.deal_ids)
+        return _ingestion().deal_ids_for_client(principal.client_id)
 
     # ------------------------------------------------------------- auth
 
@@ -649,11 +679,7 @@ def create_app(
         content = _output().request_list_pdf(
             deal_id, items, language=language, organization_id=_org_id_for(principal)
         )
-        return Response(
-            content=content,
-            media_type="application/pdf",
-            headers={"Content-Disposition": f'attachment; filename="fany_{deal_id}_request_list.pdf"'},
-        )
+        return _pdf_attachment(content, f"fany_{deal_id}_request_list.pdf")
 
     # ------------------------------------------------------------- graph
 
@@ -835,11 +861,7 @@ def create_app(
         content = _output().meeting_pack(
             deal_id, language=language, organization_id=_org_id_for(principal)
         )
-        return Response(
-            content=content,
-            media_type="application/pdf",
-            headers={"Content-Disposition": f'attachment; filename="fany_{deal_id}_meeting_pack.pdf"'},
-        )
+        return _pdf_attachment(content, f"fany_{deal_id}_meeting_pack.pdf")
 
     @app.post("/bff/deals/{deal_id}/shares", status_code=201)
     async def create_share(
@@ -878,11 +900,7 @@ def create_app(
     ) -> Response:
         _deal_scoped(principal, deal_id)
         content = _output().fetch_pdf(deal_id, kind)
-        return Response(
-            content=content,
-            media_type="application/pdf",
-            headers={"Content-Disposition": f'attachment; filename="fany_{deal_id}_{kind}.pdf"'},
-        )
+        return _pdf_attachment(content, f"fany_{deal_id}_{kind}.pdf")
 
     # ------------------------------------------------------------- compliance (AGENTS_30)
 
@@ -895,15 +913,13 @@ def create_app(
         """AGENTS_30: assemble the EU AI Act Art. 13 disclosure body from the
         deal's own audit trail, then render the annex PDF."""
         _deal_scoped(principal, deal_id)
-        body = _annex_body_from_trail(_audit().export(deal_id))
+        # The event ROWS, not the export manifest (which carries a signature
+        # and download URL but no events — the annex would always be empty).
+        body = _annex_body_from_trail(_audit().events(deal_id=deal_id, limit=1000))
         content = _output().disclosure_annex(
             deal_id, body, language=language, organization_id=_org_id_for(principal)
         )
-        return Response(
-            content=content,
-            media_type="application/pdf",
-            headers={"Content-Disposition": f'attachment; filename="fany_{deal_id}_disclosure_annex.pdf"'},
-        )
+        return _pdf_attachment(content, f"fany_{deal_id}_disclosure_annex.pdf")
 
     @app.get("/bff/compliance/vendor-security-pack.pdf")
     async def vendor_security_pack(
@@ -914,11 +930,7 @@ def create_app(
         content = _output().vendor_security_pack(
             language=language, organization_id=_org_id_for(principal)
         )
-        return Response(
-            content=content,
-            media_type="application/pdf",
-            headers={"Content-Disposition": 'attachment; filename="fany_vendor_security_pack.pdf"'},
-        )
+        return _pdf_attachment(content, "fany_vendor_security_pack.pdf")
 
     @app.post("/bff/deals/{deal_id}/offboard")
     async def offboard_deal(
@@ -1153,7 +1165,7 @@ def create_app(
     ) -> dict[str, Any]:
         """AGENTS_29.3: client-facing rules changelog. The BFF passes the org's
         own deals so the fund sees its own contribution count ("4 from you")."""
-        return _rules().changelog(deal_ids=sorted(principal.deal_ids))
+        return _rules().changelog(deal_ids=_org_deal_ids(principal))
 
     # ------------------------------------------------------------- portfolio (AGENTS_27)
 
@@ -1185,14 +1197,38 @@ def create_app(
         company_id: str,
         body: PortfolioSnapshotCreate,
     ) -> dict[str, Any]:
-        """AGENTS_27: upload a quarterly monitoring snapshot for a company."""
-        _portfolio_scoped(principal, company_id)
-        return _dashboard().record_snapshot(
-            company_id,
-            period=body.period,
-            adjusted_financials=body.adjusted_financials,
-            deal_id=body.deal_id,
-        )
+        """AGENTS_27: upload a quarterly monitoring snapshot for a company.
+
+        The dashboard store enforces the fund boundary (404 outside the fund);
+        the BFF only supplies the principal's fund id.
+        """
+        financials = body.adjusted_financials
+        if financials is None:
+            # Manual form path: the BFF owns the canonical payload shape.
+            reported = {"deal_id": company_id, "ebitda": body.ebitda, "revenue": body.revenue}
+            financials = {
+                "deal_id": company_id,
+                "run_id": f"monitor-{body.period}",
+                "reported": reported,
+                "adjusted": dict(reported),
+                "adjustments": [],
+                "flags": [],
+                "confidence": 1.0,
+            }
+        try:
+            return _dashboard().record_snapshot(
+                company_id,
+                fund_id=principal.client_id,
+                period=body.period,
+                adjusted_financials=financials,
+                deal_id=body.deal_id,
+            )
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code in (404, 422):
+                raise HTTPException(
+                    status_code=exc.response.status_code, detail=exc.response.text
+                ) from exc
+            raise
 
     @app.get("/bff/portfolio/companies/{company_id}/delta-memo.pdf")
     async def portfolio_delta_memo(
@@ -1201,9 +1237,16 @@ def create_app(
         language: Annotated[str, Query()] = "en",
     ) -> Response:
         """AGENTS_27: quarterly delta-memo PDF between a company's two most recent
-        snapshots. Assembled here from the snapshots the dashboard holds."""
-        _portfolio_scoped(principal, company_id)
-        snaps = _dashboard().list_snapshots(company_id).get("snapshots", [])
+        snapshots. Assembled here from the snapshots the dashboard holds (which
+        enforces the fund boundary itself — 404 outside the principal's fund)."""
+        try:
+            snaps = _dashboard().list_snapshots(
+                company_id, fund_id=principal.client_id
+            ).get("snapshots", [])
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 404:
+                raise HTTPException(404, "portfolio company not found") from exc
+            raise
         if len(snaps) < 2:
             raise HTTPException(404, "need at least two snapshots for a delta memo")
         before, after = snaps[-2], snaps[-1]
@@ -1216,11 +1259,7 @@ def create_app(
             language=language,
             organization_id=_org_id_for(principal),
         )
-        return Response(
-            content=content,
-            media_type="application/pdf",
-            headers={"Content-Disposition": f'attachment; filename="fany_{company_id}_delta_memo.pdf"'},
-        )
+        return _pdf_attachment(content, f"fany_{company_id}_delta_memo.pdf")
 
     # ------------------------------------------------------------- settings (AGENTS_13)
 
@@ -1280,32 +1319,38 @@ def create_app(
         never blanks the other."""
         if _admin_role(principal) != "admin":
             raise HTTPException(status_code=403, detail="admin role required")
-        conversion: dict[str, Any] | None
-        corpus: dict[str, Any] | None
-        try:
-            conversion = _agents().screening_conversion()
-        except Exception as exc:
-            log.warning("screening-conversion fetch failed: %s", exc)
-            conversion = None
-        try:
-            corpus = _rules().corpus_summary()
-        except Exception as exc:
-            log.warning("benchmark corpus fetch failed: %s", exc)
-            corpus = None
-        economics: dict[str, Any] | None
-        try:
-            economics = _agents().unit_economics()
-        except Exception as exc:
-            log.warning("unit-economics fetch failed: %s", exc)
-            economics = None
-        # AGENTS_29.1 renewal view: runs by mode + QoQ over the principal's
-        # deals (the agents service owns no deal→org map, so the BFF scopes).
-        usage: dict[str, Any] | None
-        try:
-            usage = _agents().usage_rollup(sorted(principal.deal_ids))
-        except Exception as exc:
-            log.warning("usage-rollup fetch failed: %s", exc)
-            usage = None
+
+        def _fetch(name: str, fn: Any) -> dict[str, Any] | None:
+            try:
+                return cast("dict[str, Any]", fn())
+            except Exception as exc:
+                log.warning("%s fetch failed: %s", name, exc)
+                return None
+
+        # AGENTS_29.1 renewal view: runs by mode + QoQ over the org's deals
+        # (the agents service owns no deal→org map, so the BFF scopes; an
+        # empty allow-list resolves to ALL the org's deals, never to zero).
+        def _usage() -> dict[str, Any]:
+            return _agents().usage_rollup(_org_deal_ids(principal))
+
+        # Four independent upstream reads, concurrently and off the event loop
+        # (the clients are sync httpx; serialized they'd sum four timeouts).
+        conversion, corpus, economics, usage = await asyncio.gather(
+            asyncio.to_thread(_fetch, "screening-conversion", _agents().screening_conversion),
+            asyncio.to_thread(_fetch, "benchmark corpus", _rules().corpus_summary),
+            asyncio.to_thread(_fetch, "unit-economics", _agents().unit_economics),
+            asyncio.to_thread(_fetch, "usage-rollup", _usage),
+        )
+        if economics is not None:
+            # Tenant boundary: the admin role is org-scoped, so per-org spend
+            # and per-run costs for OTHER tenants must not leave the BFF.
+            org = principal.client_id
+            spend = economics.get("spend_by_org_eur_cents") or {}
+            economics = {
+                **economics,
+                "spend_by_org_eur_cents": {k: v for k, v in spend.items() if k == org},
+                "cost_by_run_eur_cents": {},  # run ids aren't org-attributable here
+            }
         return {
             "conversion": conversion,
             "corpus": corpus,
@@ -1322,15 +1367,23 @@ def create_app(
     ) -> dict[str, Any]:
         """AGENTS_28.4: the deterministic engagement quote (sales tool).
 
-        Admin-gated like the metrics page — pricing scopes are internal."""
+        Admin-gated like the metrics page — pricing scopes are internal.
+        ``quote_cents`` is a pure fany_config function, so the BFF computes it
+        directly instead of proxying an HTTP hop through the agents service."""
         if _admin_role(principal) != "admin":
             raise HTTPException(status_code=403, detail="admin role required")
+        from fany_config import quote_cents
+
         try:
-            return _agents().quote(revenue_band, doc_count, depth)
-        except httpx.HTTPStatusError as exc:
-            if exc.response.status_code == 422:
-                raise HTTPException(status_code=422, detail=exc.response.text) from exc
-            raise
+            price = quote_cents(revenue_band, doc_count, depth)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {
+            "revenue_band": revenue_band,
+            "doc_count": doc_count,
+            "depth": depth,
+            "quote_cents": price,
+        }
 
     @app.get("/bff/admin/users")
     async def admin_users(

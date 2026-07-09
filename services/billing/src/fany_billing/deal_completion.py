@@ -212,19 +212,15 @@ class RedisDealCompletionConsumer:
             if not cost_usd:
                 return
             from fany_config import (
-                SCREENING_PRICE_CENTS,
                 margin_guard_breached,
-                quote_cents,
+                reference_price_cents,
                 usd_to_eur_cents,
             )
 
             product = str(payload.get("product") or "full")
-            price_cents = (
-                SCREENING_PRICE_CENTS
-                if product == "screening"
-                # Same mid-band reference quote the unit-economics stats use.
-                else quote_cents("10-50m", 12, "standard")
-            )
+            # One shared reference price: the unit-economics stats and this
+            # guard must never disagree about what a product counts against.
+            price_cents = reference_price_cents(product)
             fraction = float(os.environ.get("MARGIN_GUARD_MAX_COST_FRACTION", "0.2"))
             cost_cents = usd_to_eur_cents(float(cost_usd))
             if not margin_guard_breached(cost_cents, price_cents, fraction):

@@ -185,18 +185,21 @@ def create_app(
     # keeps the harness self-contained.
     app.state.benchmark_sink = benchmark_sink or _default_benchmark_sink()
     # FULL_REVIEW_1 D3: mount /metrics/llm on every LLM-calling service so the
-    # cost moat is observable per service. AGENTS_28: the same in-process
-    # tracker is registered via fany_llm.set_tracker so per-run spend recorded
-    # during a bound run lands here and feeds /stats/unit-economics (production
-    # swaps in a postgres-backed tracker the same way).
-    app.state.cost_tracker = LLMCostTracker()
+    # cost moat is observable per service. AGENTS_28: writes go through the
+    # fany_llm process-global tracker, so create_app must NOT clobber one that
+    # production already wired (e.g. a postgres-backed tracker set at startup);
+    # it only installs a fresh in-memory tracker when none exists. Reads
+    # (/stats/unit-economics) resolve the global first for the same reason.
     try:
-        from fany_llm import set_tracker
+        from fany_llm import get_tracker, set_tracker
 
-        set_tracker(app.state.cost_tracker)
+        existing = get_tracker()
+        app.state.cost_tracker = existing if existing is not None else LLMCostTracker()
+        if existing is None:
+            set_tracker(app.state.cost_tracker)
         mount_llm_metrics(app, app.state.cost_tracker)
     except Exception:  # pragma: no cover - mount must never break boot
-        pass
+        app.state.cost_tracker = LLMCostTracker()
 
     def _runner() -> AgentsRunner:
         if app.state.runner is not None:
@@ -287,6 +290,9 @@ def create_app(
             organization_id=body.organization_id,
             deal_credit_fraction=credit_fraction,
             llm_category=policy.llm_category,
+            # The priced line comes from the run's authoritative mode, not the
+            # LLM tier (a tier re-route must never change what a run bills as).
+            product="screening" if policy.is_screening else "full",
             progress_sink=_progress_sink,
         )
 
@@ -512,19 +518,20 @@ def create_app(
         quote (mid-band, standard depth). Monthly LLM spend by org rides along.
         """
         from fany_config import (
-            SCREENING_PRICE_CENTS,
             gross_margin_pct,
-            quote_cents,
+            reference_price_cents,
             usd_to_eur_cents,
         )
+        from fany_llm import get_tracker
 
-        tracker = app.state.cost_tracker
-        by_product = tracker.cost_by_product()
-        reference_full_price = quote_cents("10-50m", 12, "standard")
-        prices = {"screening": SCREENING_PRICE_CENTS, "full": reference_full_price}
+        tracker = get_tracker() or app.state.cost_tracker
+        stats = tracker.attribution_stats()  # one pass over the spend log
         lines: dict[str, Any] = {}
-        for product, agg in by_product.items():
-            price = prices.get(product)
+        for product, agg in stats["cost_by_product"].items():
+            try:
+                price = reference_price_cents(product)
+            except ValueError:
+                price = None  # unpriced product line: report cost, no margin
             mean_cost_cents = usd_to_eur_cents(agg["mean_cost_usd"])
             lines[product] = {
                 "runs": int(agg["runs"]),
@@ -538,12 +545,12 @@ def create_app(
         return {
             "products": lines,
             "cost_by_run_eur_cents": {
-                run: usd_to_eur_cents(usd) for run, usd in tracker.cost_by_run().items()
+                run: usd_to_eur_cents(usd) for run, usd in stats["cost_by_run"].items()
             },
             "spend_by_org_eur_cents": {
-                org: usd_to_eur_cents(usd) for org, usd in tracker.spend_by_org().items()
+                org: usd_to_eur_cents(usd) for org, usd in stats["spend_by_org"].items()
             },
-            "reference_full_price_eur_cents": reference_full_price,
+            "reference_full_price_eur_cents": reference_price_cents("full"),
         }
 
     @app.get("/deals/{deal_id}/diff")

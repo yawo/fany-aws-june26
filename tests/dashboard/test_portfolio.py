@@ -16,7 +16,9 @@ from fastapi.testclient import TestClient
 from tests.dashboard.conftest import CLIENT, PRINCIPAL
 
 FUND = "01J0FUND0000000000000000F1"
+OTHER_FUND = "01J0FUND0000000000000000F2"
 HEADERS = {"X-Principal-Id": PRINCIPAL, "X-Client-Id": CLIENT}
+SCOPE = {"fund_id": FUND}
 
 
 def _client(service) -> TestClient:
@@ -60,9 +62,9 @@ def _af(deal_id: str, ebitda: float, *, one_off: bool) -> dict[str, Any]:
     }
 
 
-def _seed_company(client: TestClient) -> str:
+def _seed_company(client: TestClient, fund_id: str = FUND) -> str:
     resp = client.post(
-        "/portfolio/companies", headers=HEADERS, json={"fund_id": FUND, "name": "Acme SAS"}
+        "/portfolio/companies", headers=HEADERS, json={"fund_id": fund_id, "name": "Acme SAS"}
     )
     assert resp.status_code == 201
     return resp.json()["id"]
@@ -74,10 +76,13 @@ def test_snapshot_writer_records_and_lists(service) -> None:
     resp = client.post(
         f"/portfolio/{company_id}/snapshot",
         headers=HEADERS,
+        params=SCOPE,
         json={"period": "2026-Q1", "adjusted_financials": _af("d0", 2_000_000, one_off=False)},
     )
     assert resp.status_code == 201
-    snaps = client.get(f"/portfolio/{company_id}/snapshots", headers=HEADERS).json()["snapshots"]
+    snaps = client.get(
+        f"/portfolio/{company_id}/snapshots", headers=HEADERS, params=SCOPE
+    ).json()["snapshots"]
     assert [s["period"] for s in snaps] == ["2026-Q1"]
 
 
@@ -88,9 +93,12 @@ def test_reupload_replaces_period(service) -> None:
         client.post(
             f"/portfolio/{company_id}/snapshot",
             headers=HEADERS,
+            params=SCOPE,
             json={"period": "2026-Q1", "adjusted_financials": _af("d0", ebitda, one_off=False)},
         )
-    snaps = client.get(f"/portfolio/{company_id}/snapshots", headers=HEADERS).json()["snapshots"]
+    snaps = client.get(
+        f"/portfolio/{company_id}/snapshots", headers=HEADERS, params=SCOPE
+    ).json()["snapshots"]
     assert len(snaps) == 1  # replaced, not duplicated
 
 
@@ -107,6 +115,7 @@ def test_grid_delta_drift_and_billing(service) -> None:
         client.post(
             f"/portfolio/{company_id}/snapshot",
             headers=HEADERS,
+            params=SCOPE,
             json={
                 "period": period,
                 "adjusted_financials": _af(f"d-{period}", ebitda, one_off=one_off),
@@ -123,12 +132,99 @@ def test_grid_delta_drift_and_billing(service) -> None:
     # Latest delta memo is Q2 -> Q3.
     assert row["latest_delta"]["from_version"] == 2
 
-    delta = client.get(f"/portfolio/{company_id}/delta", headers=HEADERS).json()
+    delta = client.get(f"/portfolio/{company_id}/delta", headers=HEADERS, params=SCOPE).json()
     assert any(m["name"] == "adjusted_ebitda" for m in delta["metric_deltas"])
 
-    bill = client.get("/portfolio/billing", headers=HEADERS, params={"fund_id": FUND}).json()
+    # Bill a full month AFTER registration: 1 company-month × EUR 800.
+    bill = client.get(
+        "/portfolio/billing", headers=HEADERS, params={"fund_id": FUND, "period": "2027-01"}
+    ).json()
     assert bill["active_companies"] == 1
-    assert bill["charge_cents"] == 80_000  # 1 company-month × EUR 800
+    assert bill["charge_cents"] == 80_000
+
+
+def test_billing_prorates_registration_month(service) -> None:
+    from fany_dashboard.portfolio import get_store
+
+    client = _client(service)
+    company_id = _seed_company(client)
+    store = get_store()
+    company = store.get_company(FUND, company_id)
+    # Registered on the 16th of a 30-day month -> 15/30 of EUR 800.
+    object.__setattr__(company, "registered_at", "2026-06-16T00:00:00+00:00")
+    bill = client.get(
+        "/portfolio/billing", headers=HEADERS, params={"fund_id": FUND, "period": "2026-06"}
+    ).json()
+    assert bill["company_months"] == 0.5
+    assert bill["charge_cents"] == 40_000
+    # Registered after the billed period -> no charge.
+    early = client.get(
+        "/portfolio/billing", headers=HEADERS, params={"fund_id": FUND, "period": "2026-05"}
+    ).json()
+    assert early["charge_cents"] == 0
+
+
+def test_malformed_snapshot_rejected_at_write(service) -> None:
+    client = _client(service)
+    company_id = _seed_company(client)
+    resp = client.post(
+        f"/portfolio/{company_id}/snapshot",
+        headers=HEADERS,
+        params=SCOPE,
+        json={"period": "2026-Q1", "adjusted_financials": {"foo": 1}},
+    )
+    assert resp.status_code == 422
+    # The poisoned payload never landed: the grid still renders.
+    grid = client.get("/portfolio/companies", headers=HEADERS, params={"fund_id": FUND})
+    assert grid.status_code == 200
+
+
+def test_cross_fund_access_denied(service) -> None:
+    client = _client(service)
+    company_id = _seed_company(client)
+    other = {"fund_id": OTHER_FUND}
+    assert (
+        client.get(
+            f"/portfolio/{company_id}/snapshots", headers=HEADERS, params=other
+        ).status_code
+        == 404
+    )
+    resp = client.post(
+        f"/portfolio/{company_id}/snapshot",
+        headers=HEADERS,
+        params=other,
+        json={"period": "2026-Q1", "adjusted_financials": _af("d0", 1.0, one_off=False)},
+    )
+    assert resp.status_code == 404
+    # Re-registering the id under another fund is refused, not a re-parent.
+    resp = client.post(
+        "/portfolio/companies",
+        headers=HEADERS,
+        json={"id": company_id, "fund_id": OTHER_FUND, "name": "Hijack"},
+    )
+    assert resp.status_code == 409
+
+
+def test_sparkline_skips_periods_without_ebitda(service) -> None:
+    client = _client(service)
+    company_id = _seed_company(client)
+    af = _af("d0", 2_000_000, one_off=False)
+    del af["adjusted"]["ebitda"]  # revenue-only quarter
+    client.post(
+        f"/portfolio/{company_id}/snapshot",
+        headers=HEADERS,
+        params=SCOPE,
+        json={"period": "2026-Q1", "adjusted_financials": af},
+    )
+    client.post(
+        f"/portfolio/{company_id}/snapshot",
+        headers=HEADERS,
+        params=SCOPE,
+        json={"period": "2026-Q2", "adjusted_financials": _af("d1", 2_000_000, one_off=False)},
+    )
+    grid = client.get("/portfolio/companies", headers=HEADERS, params={"fund_id": FUND}).json()
+    (row,) = grid["companies"]
+    assert [p["period"] for p in row["sparkline"]] == ["2026-Q2"]
 
 
 def test_delta_needs_two_snapshots(service) -> None:
@@ -137,6 +233,10 @@ def test_delta_needs_two_snapshots(service) -> None:
     client.post(
         f"/portfolio/{company_id}/snapshot",
         headers=HEADERS,
+        params=SCOPE,
         json={"period": "2026-Q1", "adjusted_financials": _af("d0", 2_000_000, one_off=False)},
     )
-    assert client.get(f"/portfolio/{company_id}/delta", headers=HEADERS).status_code == 404
+    assert (
+        client.get(f"/portfolio/{company_id}/delta", headers=HEADERS, params=SCOPE).status_code
+        == 404
+    )

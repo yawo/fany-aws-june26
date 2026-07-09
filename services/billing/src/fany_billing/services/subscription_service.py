@@ -83,7 +83,7 @@ class SubscriptionService:
             current_period_start=account.current_period_start,
             current_period_end=account.current_period_end,
             cancel_at_period_end=account.cancel_at_period_end,
-            deals_used=used,
+            deals_used=used if used is not None else 0,
             deals_included=included,
         )
 

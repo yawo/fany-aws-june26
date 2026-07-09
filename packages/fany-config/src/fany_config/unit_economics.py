@@ -53,6 +53,26 @@ def quote_cents(revenue_band: str, doc_count: int, depth: str = "standard") -> i
     return max(QUOTE_MIN_CENTS, min(priced, QUOTE_MAX_CENTS))
 
 
+#: Reference scope for the "full" product's margin headline: mid-band deal,
+#: typical doc volume, standard depth. The margin guard (billing) and the
+#: unit-economics stats (agents) must price against the SAME reference or
+#: they silently disagree about margin breaches — hence one named home here.
+_REFERENCE_FULL_SCOPE = ("10-50m", 12, "standard")
+
+
+def reference_price_cents(product: str) -> int:
+    """EUR cents a run of ``product`` counts against in margin math.
+
+    Raises ``ValueError`` for a product with no run price (callers decide
+    whether that means "no margin line" or a hard error).
+    """
+    if product == "screening":
+        return SCREENING_PRICE_CENTS
+    if product == "full":
+        return quote_cents(*_REFERENCE_FULL_SCOPE)
+    raise ValueError(f"no reference price for product {product!r}")
+
+
 def usd_to_eur_cents(cost_usd: float) -> int:
     """Convert a USD cost to EUR cents at :data:`USD_PER_EUR`."""
     return round(cost_usd / USD_PER_EUR * 100)
@@ -82,5 +102,6 @@ __all__ = [
     "gross_margin_pct",
     "margin_guard_breached",
     "quote_cents",
+    "reference_price_cents",
     "usd_to_eur_cents",
 ]

@@ -152,13 +152,18 @@ class LLMCostTracker:
             totals[row["category"]] += row["cost_usd"]
         return totals
 
-    def cost_by_run(self) -> dict[str, float]:
-        """{run_id: total_usd} for every run that has attributed spend (AGENTS_28)."""
+    def cost_by_run(self, run_id: str | None = None) -> dict[str, float]:
+        """{run_id: total_usd} for runs with attributed spend (AGENTS_28).
+
+        Pass ``run_id`` to fetch a single run's cost without streaming the
+        whole spend log (the filter is pushed down to SQL when a DB backs
+        the tracker).
+        """
         totals: dict[str, float] = {}
-        for row in self.rows():
-            run_id = row.get("run_id")
-            if run_id:
-                totals[str(run_id)] = totals.get(str(run_id), 0.0) + float(row["cost_usd"])
+        for row in self.rows(run_id=run_id):
+            rid = row.get("run_id")
+            if rid:
+                totals[str(rid)] = totals.get(str(rid), 0.0) + float(row["cost_usd"])
         return totals
 
     def cost_by_product(self) -> dict[str, dict[str, float]]:
@@ -195,11 +200,7 @@ class LLMCostTracker:
         somehow used two models (unusual; the most recent call is authoritative).
         """
         out: dict[str, str] = {}
-        for row in self.rows():
-            if run_id is not None and str(row.get("run_id")) != run_id:
-                continue
-            if deal_id is not None and str(row.get("deal_id")) != deal_id:
-                continue
+        for row in self.rows(run_id=run_id, deal_id=deal_id):
             model = row.get("model")
             if model:
                 out[str(row["category"])] = str(model)
@@ -214,14 +215,62 @@ class LLMCostTracker:
                 totals[str(org_id)] = totals.get(str(org_id), 0.0) + float(row["cost_usd"])
         return totals
 
-    def rows(self) -> Iterable[dict[str, Any]]:
-        """Yield recorded rows (in-memory only when no engine is set)."""
+    def attribution_stats(self) -> dict[str, Any]:
+        """cost_by_run / cost_by_product / spend_by_org in ONE pass over the log.
+
+        /stats/unit-economics needs all three; calling the individual helpers
+        would stream the full spend log three times per request.
+        """
+        by_run: dict[str, float] = {}
+        by_org: dict[str, float] = {}
+        by_product_run: dict[tuple[str, str], float] = {}
+        for row in self.rows():
+            cost = float(row["cost_usd"])
+            run_id, org_id, product = row.get("run_id"), row.get("org_id"), row.get("product")
+            if run_id:
+                by_run[str(run_id)] = by_run.get(str(run_id), 0.0) + cost
+            if org_id:
+                by_org[str(org_id)] = by_org.get(str(org_id), 0.0) + cost
+            if product and run_id:
+                key = (str(product), str(run_id))
+                by_product_run[key] = by_product_run.get(key, 0.0) + cost
+        by_product: dict[str, dict[str, float]] = {}
+        for (product, _run), cost in by_product_run.items():
+            agg = by_product.setdefault(product, {"total_usd": 0.0, "runs": 0.0, "mean_cost_usd": 0.0})
+            agg["total_usd"] += cost
+            agg["runs"] += 1
+        for agg in by_product.values():
+            agg["mean_cost_usd"] = agg["total_usd"] / agg["runs"] if agg["runs"] else 0.0
+        return {"cost_by_run": by_run, "cost_by_product": by_product, "spend_by_org": by_org}
+
+    def rows(
+        self,
+        *,
+        run_id: str | None = None,
+        deal_id: str | None = None,
+        org_id: str | None = None,
+    ) -> Iterable[dict[str, Any]]:
+        """Yield recorded rows, filtered at the source when a DB backs the tracker."""
         if self.engine is not None and self.table is not None:
+            stmt = self.table.select()
+            if run_id is not None:
+                stmt = stmt.where(self.table.c.run_id == run_id)
+            if deal_id is not None:
+                stmt = stmt.where(self.table.c.deal_id == deal_id)
+            if org_id is not None:
+                stmt = stmt.where(self.table.c.org_id == org_id)
             with self.engine.connect() as conn:
-                for r in conn.execute(self.table.select()):
+                for r in conn.execute(stmt):
                     yield dict(r._mapping)
             return
-        yield from self._rows
+        for row in self._rows:
+            if run_id is not None and str(row.get("run_id")) != run_id:
+                continue
+            if deal_id is not None and str(row.get("deal_id")) != deal_id:
+                continue
+            if org_id is not None and str(row.get("org_id")) != org_id:
+                continue
+            yield row
 
     def metrics(self) -> bytes:
         """Return Prometheus exposition text for /metrics/llm."""

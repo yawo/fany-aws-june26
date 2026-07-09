@@ -370,6 +370,14 @@ class RouterGraph:
             revenue=_sum_canonical(reported_items, {"Revenue", "RevenueFromContracts"}),
         )
 
+        def _one_off(adj: dict[str, Any]) -> bool | None:
+            # Structured classification: the producer (rule id token or the
+            # specialist's own flag) decides, so downstream consumers never
+            # have to parse the free-text rationale.
+            if adj.get("one_off") is not None:
+                return bool(adj["one_off"])
+            return True if "one_off" in (adj.get("rule_id") or "") else None
+
         # Gather + dedupe adjustments/flags across all specialist results.
         adjustments: list[AdjustmentLine] = []
         flags: list[FlagLine] = []
@@ -391,6 +399,7 @@ class RouterGraph:
                 agent_name=None,
                 source_refs=list(adj.get("source_refs", [])),
                 impact_estimate=adj.get("impact_estimate"),
+                one_off=_one_off(adj),
             )
             key = line.dedupe_key()
             if key in seen_adj:
@@ -442,6 +451,7 @@ class RouterGraph:
                     agent_name=name,
                     source_refs=list(adj.get("source_refs", [])),
                     impact_estimate=adj.get("impact_estimate"),
+                    one_off=_one_off(adj),
                 )
                 key = line.dedupe_key()
                 if key in seen_adj:

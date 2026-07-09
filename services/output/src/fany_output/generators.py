@@ -372,6 +372,11 @@ _COMPLIANCE_LABELS = {
         "sec_title": "Vendor Security Pack",
         "version": "Version",
         "none": "—",
+        # Request-list headings: keep in sync with fany_ingestion.request_list
+        # _LABELS (the .txt and the PDF are the same advisor deliverable).
+        "req_title": "Document request list",
+        "why": "Why",
+        "blocks": "Blocks",
     },
     "fr": {
         "annex_title": "Annexe de divulgation IA (Règlement IA, art. 13)",
@@ -385,6 +390,9 @@ _COMPLIANCE_LABELS = {
         "sec_title": "Dossier de sécurité fournisseur",
         "version": "Version",
         "none": "—",
+        "req_title": "Liste de documents demandés",
+        "why": "Pourquoi",
+        "blocks": "Bloque",
     },
 }
 
@@ -449,21 +457,17 @@ def document_request_list_pdf(
     brand: BrandConfig | None = None,
 ) -> bytes:
     """AGENTS_31 ranked document request list PDF (en/fr)."""
-    labels = {
-        "en": {"title": "Document request list", "why": "Why", "blocks": "Blocks"},
-        "fr": {"title": "Liste de documents demandés", "why": "Pourquoi", "blocks": "Bloque"},
-    }
-    lab = labels.get(language, labels["en"])
+    lab = _COMPLIANCE_LABELS.get(language, _COMPLIANCE_LABELS["en"])
     s = _styles(brand)
     story: list[Any] = [
-        Paragraph(f"{lab['title']} — {deal_id}", s["title"]),
+        Paragraph(f"{lab['req_title']} — {deal_id}", s["title"]),
         Spacer(1, 8),
     ]
     for i, item in enumerate(items, start=1):
         story.append(Paragraph(f"{i}. {item['kind']}", s["h2"]))
         story.append(Paragraph(f"{lab['why']}: {item['why']}", s["body"]))
         story.append(Paragraph(f"{lab['blocks']}: {item['blocks']}", s["body"]))
-    return _build(story, title=f"{lab['title']} — {deal_id}")
+    return _build(story, title=f"{lab['req_title']} — {deal_id}")
 
 
 __all__ = [

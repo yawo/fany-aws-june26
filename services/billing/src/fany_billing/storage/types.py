@@ -83,10 +83,13 @@ class BillingStore(Protocol):
     def total_revenue_cents(self, billing_account_id: str) -> int: ...
 
     # --- credits mirror (hermetic) --------------------------------------
-    def get_credits(self, organization_id: str) -> tuple[float, int]:
+    def get_credits(self, organization_id: str) -> tuple[float | None, int]:
         """Return ``(deals_used, deals_included)`` for an org.
 
         ``deals_used`` is a float: a screening pass costs 0.1 credit (AGENTS_24).
+        ``None`` means the store cannot report usage (production: the admin
+        service owns the counter) — callers must not treat unknown as zero
+        when making customer-facing claims.
         """
 
     def set_credits(self, organization_id: str, *, used: float, included: int) -> None: ...

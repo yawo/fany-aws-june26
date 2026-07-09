@@ -149,15 +149,18 @@ def create_app(service: DashboardService | None = None) -> FastAPI:
         fund_id, name = body.get("fund_id"), body.get("name")
         if not fund_id or not name:
             raise HTTPException(422, "fund_id and name are required")
-        company = get_store().add_company(
-            PortfolioCompany(
-                id=body.get("id") or _new_company_id(),
-                fund_id=str(fund_id),
-                name=str(name),
-                currency=body.get("currency", "EUR"),
-                status=body.get("status", "active"),
+        try:
+            company = get_store().add_company(
+                PortfolioCompany(
+                    id=body.get("id") or _new_company_id(),
+                    fund_id=str(fund_id),
+                    name=str(name),
+                    currency=body.get("currency", "EUR"),
+                    status=body.get("status", "active"),
+                )
             )
-        )
+        except PermissionError:
+            raise HTTPException(409, "company id is already registered") from None
         return asdict(company)
 
     @app.get("/portfolio/companies", response_model=None)
@@ -180,11 +183,14 @@ def create_app(service: DashboardService | None = None) -> FastAPI:
         return {"fund_id": fund_id, "companies": rows}
 
     @app.post("/portfolio/{company_id}/snapshot", response_model=None, status_code=201)
-    async def portfolio_snapshot(company_id: str, body: dict[str, Any]) -> dict[str, Any]:
+    async def portfolio_snapshot(
+        company_id: str, body: dict[str, Any], fund_id: Annotated[str, Query()]
+    ) -> dict[str, Any]:
         """Record a Fany-normalised baseline for a portfolio company.
 
         Body: ``{period, adjusted_financials, deal_id?}``. Re-uploading a
         period replaces its snapshot (a corrected file is not a new quarter).
+        The payload is validated against ``AdjustedFinancials`` at write time.
         """
         from fany_dashboard.portfolio import get_store
 
@@ -192,50 +198,77 @@ def create_app(service: DashboardService | None = None) -> FastAPI:
         adjusted = body.get("adjusted_financials")
         if not period or not isinstance(adjusted, dict):
             raise HTTPException(422, "period and adjusted_financials are required")
-        snap = get_store().record_snapshot(
-            company_id,
-            period=str(period),
-            adjusted_financials=adjusted,
-            deal_id=body.get("deal_id"),
-        )
+        try:
+            snap = get_store().record_snapshot(
+                fund_id,
+                company_id,
+                period=str(period),
+                adjusted_financials=adjusted,
+                deal_id=body.get("deal_id"),
+            )
+        except LookupError:
+            raise HTTPException(404, "unknown portfolio company") from None
+        except ValueError as exc:
+            raise HTTPException(422, f"invalid adjusted_financials: {exc}") from None
         return asdict(snap)
 
     @app.get("/portfolio/{company_id}/snapshots", response_model=None)
-    async def list_portfolio_snapshots(company_id: str) -> dict[str, Any]:
+    async def list_portfolio_snapshots(
+        company_id: str, fund_id: Annotated[str, Query()]
+    ) -> dict[str, Any]:
         """List recurring snapshots for a portfolio company (oldest first)."""
         from fany_dashboard.portfolio import get_store
 
-        snaps = get_store().list_snapshots(company_id)
+        try:
+            snaps = get_store().list_snapshots(fund_id, company_id)
+        except LookupError:
+            raise HTTPException(404, "unknown portfolio company") from None
         return {"company_id": company_id, "snapshots": [asdict(s) for s in snaps]}
 
     @app.get("/portfolio/{company_id}/delta", response_model=None)
-    async def portfolio_delta(company_id: str) -> dict[str, Any]:
+    async def portfolio_delta(
+        company_id: str, fund_id: Annotated[str, Query()]
+    ) -> dict[str, Any]:
         """Quarterly delta memo between the two most recent snapshots."""
         from fany_dashboard.portfolio import get_store
 
-        delta = get_store().quarter_delta(company_id)
+        store = get_store()
+        try:
+            store.get_company(fund_id, company_id)
+        except LookupError:
+            raise HTTPException(404, "unknown portfolio company") from None
+        delta = store.quarter_delta(company_id)
         if delta is None:
             raise HTTPException(404, "need at least two snapshots for a delta")
         return delta.model_dump()
 
     @app.get("/portfolio/billing", response_model=None)
-    async def portfolio_billing(fund_id: Annotated[str, Query()]) -> dict[str, Any]:
+    async def portfolio_billing(
+        fund_id: Annotated[str, Query()],
+        period: Annotated[str | None, Query(pattern=r"^\d{4}-\d{2}$")] = None,
+    ) -> dict[str, Any]:
         """Monitoring bill for a fund: active companies × EUR 800/company-month.
 
-        A pure function of state, so recomputing a period's bill is idempotent
-        (the billing service turns ``charge_cents`` into a Stripe line item).
+        ``period`` (YYYY-MM, default: current month) prorates companies that
+        started monitoring mid-month. A pure function of state, so recomputing
+        a period's bill is idempotent (the billing service turns
+        ``charge_cents`` into a Stripe line item).
         """
+        from datetime import UTC, datetime
+
         from fany_config import monitoring_charge_cents
 
-        from fany_dashboard.portfolio import get_store
+        from fany_dashboard.portfolio import company_months, get_store
 
+        period = period or datetime.now(UTC).strftime("%Y-%m")
         companies = [c for c in get_store().list_companies(fund_id) if c.status == "active"]
-        company_months = float(len(companies))  # full-month default; prorate at billing time
+        months = company_months(companies, period)
         return {
             "fund_id": fund_id,
+            "period": period,
             "active_companies": len(companies),
-            "company_months": company_months,
-            "charge_cents": monitoring_charge_cents(company_months),
+            "company_months": months,
+            "charge_cents": monitoring_charge_cents(months),
         }
 
     # ponytail: stub for Year 2 — comparative deal analytics

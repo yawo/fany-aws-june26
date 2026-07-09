@@ -76,6 +76,7 @@ class AgentsRunner:
         organization_id: str | None = None,
         deal_credit_fraction: float = 1.0,
         llm_category: str = "judgment",
+        product: str | None = None,
         progress_sink: Any | None = None,
     ) -> RunState:
         """Start (or resume) a run for ``deal_id``; drive it to completion.
@@ -86,6 +87,10 @@ class AgentsRunner:
         ``llm_category`` (AGENTS_24) is the LLM tier the specialists run in
         ("fast_extract" for screening, "judgment" for a full deal); it rides the
         router state metadata into each specialist's context.
+        ``product`` (AGENTS_28) is the priced line ("screening" | "full") this
+        run bills against — the API layer passes its authoritative run mode.
+        When omitted it is inferred from ``llm_category`` (a cost tier, not a
+        product, so explicit is better).
         ``progress_sink`` (AGENTS_23) is a ``sink(run_id, stage, **detail)``
         callable invoked *while the run executes* — upstream stages once inputs
         are resolved, then one ``agents`` event per specialist as it completes
@@ -128,7 +133,7 @@ class AgentsRunner:
         # measurable. Product = the priced line: screening vs full.
         from fany_llm import bind_run
 
-        product = "screening" if llm_category == "fast_extract" else "full"
+        product = product or ("screening" if llm_category == "fast_extract" else "full")
         try:
             with bind_run(
                 run_id=run_id,
@@ -199,7 +204,8 @@ class AgentsRunner:
             tracker = get_tracker()
             if tracker is None:
                 return None
-            return tracker.cost_by_run().get(run_id)
+            # Filter pushed to the source: one run's rows, not the whole log.
+            return tracker.cost_by_run(run_id).get(run_id)
         except Exception as exc:  # never fail a run over a billing annotation
             log.warning("run cost lookup failed for run %s: %s", run_id, exc)
             return None

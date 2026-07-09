@@ -713,15 +713,17 @@ class PostgresBillingStore:  # pragma: no cover - integration only
             )
             return int(cur.fetchone()[0])
 
-    def get_credits(self, organization_id: str) -> tuple[float, int]:
-        # Production: the admin service owns ``organizations.deal_credits_remaining``.
-        # v1 returns (0, included_deals_for_tier) — the billing service does
-        # not query the admin store directly; the portal BFF joins the two.
+    def get_credits(self, organization_id: str) -> tuple[float | None, int]:
+        # Production: the admin service owns ``organizations.deal_credits_remaining``;
+        # the billing service does not query the admin store directly (the
+        # portal BFF joins the two). Usage is therefore UNKNOWN here — reported
+        # as None so consumers (e.g. the credit-expiry nudge) never tell a
+        # customer their credits are "unused" based on a placeholder zero.
         tier = self.get_account_by_org(organization_id)
         if tier is None:
-            return 0, 3
+            return None, 3
         t = self.get_tier(tier.tier)
-        return 0, t.included_deals if t else 3
+        return None, t.included_deals if t else 3
 
     def set_credits(self, organization_id: str, *, used: float, included: int) -> None:
         # v1: credits mirror is admin-service-owned; the billing service only

@@ -59,6 +59,8 @@ _FALLBACK = {
     "blocks": {"en": "Overall coverage", "fr": "Couverture globale"},
 }
 
+# Keep in sync with fany_output.generators._COMPLIANCE_LABELS req_* keys (the
+# .txt and the letterhead PDF are the same advisor deliverable).
 _LABELS = {
     "en": {"title": "Document request list", "why": "Why", "blocks": "Blocks", "status": "Status"},
     "fr": {"title": "Liste de documents demandés", "why": "Pourquoi",

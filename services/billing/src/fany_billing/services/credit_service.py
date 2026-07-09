@@ -64,7 +64,7 @@ class CreditService:
         allocation.
         """
         used, included = self._store.get_credits(organization_id)
-        new_used = used + amount
+        new_used = (used or 0.0) + amount
         self._store.set_credits(organization_id, used=new_used, included=included)
         if self._sink is not None and included > 0:
             remaining = max(0, included - new_used)
@@ -80,7 +80,7 @@ class CreditService:
 
     def remaining(self, *, organization_id: str) -> float:
         used, included = self._store.get_credits(organization_id)
-        return max(0.0, included - used)
+        return max(0.0, included - (used or 0.0))
 
 
 __all__ = ["CreditService"]

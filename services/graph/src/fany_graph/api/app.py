@@ -19,7 +19,7 @@ from datetime import UTC
 from typing import Annotated, Any, cast
 
 import httpx
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from fany_graph.extraction.models import LINKER_RELATIONS
@@ -46,8 +46,10 @@ def _qa_request_kind(question: str) -> str:
     """Coverage-map kind for a not-found Q&A (AGENTS_30.4), e.g.
     ``qa:covenant_headroom_2025``. Unknown kinds render on the request list
     under the generic "complete the data room" rationale."""
+    # DocumentChecklist.kind is VARCHAR(32); 'qa:' + 29 fits exactly (a longer
+    # value makes Postgres reject the row and the loop silently never records).
     slug = re.sub(r"[^a-z0-9]+", "_", question.lower()).strip("_")
-    return "qa:" + (slug[:48] or "unanswered")
+    return "qa:" + (slug[:29].rstrip("_") or "unanswered")
 
 
 class QARequest(BaseModel):
@@ -314,7 +316,16 @@ def create_app(
             timeout=5.0,
         )
 
-    def _emit_qa_audit(deal_id: str, answer: QAAnswer, synthesize: Any) -> None:
+    def _swallow(fn: Any, *args: Any) -> None:
+        """Run a best-effort sink; its failure must never surface anywhere."""
+        try:
+            fn(*args)
+        except Exception:  # pragma: no cover - best-effort by contract
+            pass
+
+    def _emit_qa_audit(
+        deal_id: str, answer: QAAnswer, synthesize: Any, background: BackgroundTasks
+    ) -> None:
         # Record the model that actually ran, not a hardcoded string: the
         # unwired default synthesizer just stitches quotes (no LLM), so calling
         # it "judgment" would be a lie in a compliance record. An LLM-backed
@@ -339,15 +350,14 @@ def create_app(
             "prompt_version": getattr(synthesize, "prompt_version", None),
         }
         sink = getattr(app.state, "qa_audit_sink", None) or _default_qa_audit_sink
-        try:
-            sink(envelope)
-        except Exception:  # pragma: no cover - audit must never break the answer
-            pass
+        # Off the event loop: the default sink is a blocking httpx.post (up to
+        # 5s); as a background task it runs in a threadpool after the response.
+        background.add_task(_swallow, sink, envelope)
         # Always keep an in-process record so the trail is queryable in dev.
         app.state.qa_audit.append(envelope)
 
     @app.post("/deals/{deal_id}/qa", response_model=QAAnswer)
-    async def deal_qa(deal_id: str, body: QARequest) -> QAAnswer:
+    async def deal_qa(deal_id: str, body: QARequest, background: BackgroundTasks) -> QAAnswer:
         """Answer a plain-language question over the deal's documents.
 
         Hard rule: no citation, no claim. Retrieval is deal-scoped, so a question
@@ -375,17 +385,15 @@ def create_app(
         # AGENTS_21: every Q&A emits an audit envelope (question, answer,
         # citations, model, prompt version) — EU AI Act Art. 13 gold, and it
         # accumulates into the data moat.
-        _emit_qa_audit(deal_id, answer, synthesize)
+        _emit_qa_audit(deal_id, answer, synthesize, background)
         if not answer.found:
             # AGENTS_30.4: close the loop — the unanswerable question lands on
-            # the coverage map as a requested-not-received candidate.
+            # the coverage map as a requested-not-received candidate. Runs as a
+            # background task so the blocking POST never stalls the event loop.
             coverage_sink = (
                 getattr(app.state, "qa_coverage_sink", None) or _default_coverage_sink
             )
-            try:
-                coverage_sink(deal_id, answer.question)
-            except Exception:  # pragma: no cover - never break the answer
-                pass
+            background.add_task(_swallow, coverage_sink, deal_id, answer.question)
         return answer
 
     @app.get("/deals/{deal_id}/qa/history", response_model=list[QAAnswer])

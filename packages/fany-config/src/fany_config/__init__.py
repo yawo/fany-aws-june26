@@ -90,6 +90,7 @@ from fany_config.unit_economics import (
     gross_margin_pct,
     margin_guard_breached,
     quote_cents,
+    reference_price_cents,
     usd_to_eur_cents,
 )
 
@@ -146,6 +147,7 @@ __all__ = [
     "monitoring_charge_cents",
     "prorate_month",
     "quote_cents",
+    "reference_price_cents",
     "usd_to_eur_cents",
     "document_set_hash",
     "document_type_hashes",

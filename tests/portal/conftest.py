@@ -538,17 +538,24 @@ def _handler(request: httpx.Request) -> httpx.Response:
             },
         )
     if url.endswith("/snapshot") and request.method == "POST":
+        company_id = url.split("/")[2]
+        # Mirrors the real dashboard: the store enforces the fund boundary and
+        # 404s a company outside the caller's fund (only c1 is in the grid).
+        if company_id != "c1" or not request.url.params.get("fund_id"):
+            return httpx.Response(404, json={"detail": "unknown portfolio company"})
         body = json.loads(request.content.decode("utf-8") or "{}")
         return httpx.Response(
             201,
             json={
-                "company_id": url.split("/")[2], "period": body.get("period"),
+                "company_id": company_id, "period": body.get("period"),
                 "deal_id": body.get("deal_id"), "created_at": "2026-01-01T00:00:00Z",
                 "adjusted_financials": body.get("adjusted_financials"),
             },
         )
     if url.endswith("/snapshots") and request.method == "GET":
         company_id = url.split("/")[2]
+        if company_id != "c1" or not request.url.params.get("fund_id"):
+            return httpx.Response(404, json={"detail": "unknown portfolio company"})
         return httpx.Response(
             200,
             json={

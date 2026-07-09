@@ -14,15 +14,8 @@ import {
   type PortfolioCompany,
   type PortfolioSparklinePoint,
 } from "../lib/bff";
+import { eur } from "../lib/format";
 import { useToast } from "../hooks/useToast";
-
-function eur(cents: number): string {
-  return (cents / 100).toLocaleString("en", {
-    style: "currency",
-    currency: "EUR",
-    maximumFractionDigits: 0,
-  });
-}
 
 // Tiny inline sparkline: adjusted EBITDA per quarter, oldest→newest.
 function Sparkline({ points }: { points: PortfolioSparklinePoint[] }) {
@@ -100,23 +93,17 @@ export function Portfolio() {
 
   async function addSnapshot(companyId: string) {
     const value = Number(ebitda);
-    if (!period.trim() || !Number.isFinite(value)) {
+    // Number("") === 0, so an empty field must be rejected explicitly — a
+    // blank EBITDA silently recorded as 0 would corrupt the trend.
+    if (!period.trim() || ebitda.trim() === "" || !Number.isFinite(value)) {
       push("error", "Period and a numeric adjusted EBITDA are required");
       return;
     }
     setBusy(true);
     try {
       // The material content of a monitoring snapshot is the adjusted-EBITDA
-      // trend; the BFF/output derive the delta memo from these two numbers.
-      await uploadSnapshot(companyId, period.trim(), {
-        deal_id: companyId,
-        run_id: `monitor-${period.trim()}`,
-        reported: { deal_id: companyId, ebitda: value },
-        adjusted: { deal_id: companyId, ebitda: value },
-        adjustments: [],
-        flags: [],
-        confidence: 1,
-      });
+      // trend; the BFF builds the canonical payload from this number.
+      await uploadSnapshot(companyId, period.trim(), value);
       push("success", `Snapshot ${period.trim()} recorded`);
       setPeriod("");
       setEbitda("");

@@ -549,6 +549,16 @@ export function registerPortfolioCompany(
   });
 }
 
+// One home for the browser save-as dance (a Firefox/anchor fix lands once).
+function saveBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 // Fetch a binary body (PDF) through the BFF with auth, then save it as a file.
 async function downloadFile(path: string, filename: string, init: RequestInit = {}): Promise<void> {
   const token = getAccessToken();
@@ -568,12 +578,7 @@ async function downloadFile(path: string, filename: string, init: RequestInit = 
     }
     throw new BffError(detail, resp.status);
   }
-  const url = URL.createObjectURL(await resp.blob());
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+  saveBlob(await resp.blob(), filename);
 }
 
 /** AGENTS_31: download the ranked document request list as a copyable text file. */
@@ -581,12 +586,7 @@ export async function downloadRequestList(dealId: string): Promise<void> {
   const body = await request<{ text: string }>(
     `/bff/documents/${encodeURIComponent(dealId)}/request-list`,
   );
-  const url = URL.createObjectURL(new Blob([body.text], { type: "text/plain" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `fany_${dealId}_request_list.txt`;
-  a.click();
-  URL.revokeObjectURL(url);
+  saveBlob(new Blob([body.text], { type: "text/plain" }), `fany_${dealId}_request_list.txt`);
 }
 
 /** AGENTS_31: download the request list as a letterhead PDF (for the seller's advisor). */
@@ -597,16 +597,19 @@ export function downloadRequestListPdf(dealId: string, language = "en"): Promise
   );
 }
 
-/** AGENTS_27: upload a quarterly monitoring snapshot for a portfolio company. */
+/** AGENTS_27: upload a quarterly monitoring snapshot for a portfolio company.
+ * The form sends only the numbers it has; the BFF owns the canonical
+ * AdjustedFinancials payload shape (the browser never fabricates the contract). */
 export function uploadSnapshot(
   companyId: string,
   period: string,
-  adjustedFinancials: Record<string, unknown>,
+  ebitda: number,
+  revenue?: number,
 ): Promise<{ period: string }> {
   return request(`/bff/portfolio/companies/${encodeURIComponent(companyId)}/snapshot`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ period, adjusted_financials: adjustedFinancials }),
+    body: JSON.stringify({ period, ebitda, ...(revenue !== undefined ? { revenue } : {}) }),
   });
 }
 

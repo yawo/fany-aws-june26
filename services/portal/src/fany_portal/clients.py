@@ -80,6 +80,24 @@ class IngestionClient:
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())
 
+    def deal_ids_for_client(self, client_id: str) -> list[str]:
+        """Distinct deal ids for an org, derived from its document index.
+
+        Resolves the auth contract's "empty deal allow-list = all the org's
+        deals" into a concrete list (same derivation the dashboard service
+        uses; ingestion exposes no ``GET /deals`` yet).
+        """
+        resp = self._client.get("/documents", headers={"X-Client-Id": client_id})
+        resp.raise_for_status()
+        body = resp.json()
+        docs = body.get("documents", []) if isinstance(body, dict) else []
+        seen: dict[str, None] = {}
+        for doc in docs:
+            deal_id = doc.get("deal_id") or doc.get("ulid")
+            if deal_id:
+                seen.setdefault(str(deal_id))
+        return sorted(seen)
+
     def request_list(self, deal_id: str, *, language: str = "en") -> dict[str, Any]:
         """AGENTS_31: ranked document request list (items + copyable text)."""
         resp = self._client.get(
@@ -188,15 +206,6 @@ class AgentsClient:
         """AGENTS_29.1: runs by mode + QoQ over the given deals (renewal view)."""
         resp = self._client.get(
             "/stats/usage-rollup", params={"deal_ids": ",".join(deal_ids)}
-        )
-        resp.raise_for_status()
-        return cast(dict[str, Any], resp.json())
-
-    def quote(self, revenue_band: str, doc_count: int, depth: str) -> dict[str, Any]:
-        """AGENTS_28.4: deterministic engagement quote (the sales tool)."""
-        resp = self._client.get(
-            "/stats/quote",
-            params={"revenue_band": revenue_band, "doc_count": doc_count, "depth": depth},
         )
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())
@@ -616,20 +625,29 @@ class DashboardClient:
         self,
         company_id: str,
         *,
+        fund_id: str,
         period: str,
         adjusted_financials: dict[str, Any],
         deal_id: str | None = None,
     ) -> dict[str, Any]:
-        """AGENTS_27: record a quarterly monitoring snapshot for a company."""
+        """AGENTS_27: record a quarterly monitoring snapshot for a company.
+
+        ``fund_id`` is enforced by the dashboard store itself (404 on a
+        company outside the fund), so the boundary can't be forgotten here.
+        """
         body: dict[str, Any] = {"period": period, "adjusted_financials": adjusted_financials}
         if deal_id:
             body["deal_id"] = deal_id
-        resp = self._client.post(f"/portfolio/{company_id}/snapshot", json=body)
+        resp = self._client.post(
+            f"/portfolio/{company_id}/snapshot", params={"fund_id": fund_id}, json=body
+        )
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())
 
-    def list_snapshots(self, company_id: str) -> dict[str, Any]:
-        resp = self._client.get(f"/portfolio/{company_id}/snapshots")
+    def list_snapshots(self, company_id: str, *, fund_id: str) -> dict[str, Any]:
+        resp = self._client.get(
+            f"/portfolio/{company_id}/snapshots", params={"fund_id": fund_id}
+        )
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())
 

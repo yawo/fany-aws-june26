@@ -77,6 +77,11 @@ def sweep_expiring_credits(
             if days_left < 0 or days_left > window_days:
                 continue
             used, included = store.get_credits(acct.organization_id)
+            if used is None:
+                # The store can't report usage (production: the admin service
+                # owns the counter). Never claim credits are "expiring unused"
+                # on a guess — skip until real usage is wired in.
+                continue
             remaining = included - used
             if remaining <= 0:
                 continue

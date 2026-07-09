@@ -46,6 +46,7 @@ import {
   type AdminSsoList,
   type AdminUser,
 } from "../../lib/bff";
+import { eur } from "../../lib/format";
 import { useToast } from "../../hooks/useToast";
 
 type Section =
@@ -845,8 +846,8 @@ function MetricsSection() {
                     <tr key={product} className="border-t border-gray-100">
                       <td className="capitalize">{product}</td>
                       <td>{p.runs}</td>
-                      <td>{eurCents(p.mean_cost_eur_cents)}</td>
-                      <td>{p.price_eur_cents != null ? eurCents(p.price_eur_cents) : "—"}</td>
+                      <td>{eur(p.mean_cost_eur_cents, 2)}</td>
+                      <td>{p.price_eur_cents != null ? eur(p.price_eur_cents, 2) : "—"}</td>
                       <td className="font-semibold">
                         {p.gross_margin_pct != null ? `${Math.round(p.gross_margin_pct * 100)}%` : "—"}
                       </td>
@@ -921,21 +922,13 @@ function QuoteTool() {
         </button>
         {quote && (
           <p className="text-2xl font-bold ml-2" data-testid="quote-result">
-            {eurCents(quote.quote_cents)}
+            {eur(quote.quote_cents, 2)}
           </p>
         )}
       </form>
       {error && <ErrorBanner error={error} />}
     </>
   );
-}
-
-function eurCents(cents: number): string {
-  return (cents / 100).toLocaleString("en", {
-    style: "currency",
-    currency: "EUR",
-    maximumFractionDigits: 2,
-  });
 }
 
 function AdminBillingSection() {

@@ -61,6 +61,14 @@ class AdjustmentLine(BaseModel):
     agent_name: str | None = None
     source_refs: list[str] = Field(default_factory=list)
     impact_estimate: float | None = None
+    one_off: bool | None = Field(
+        default=None,
+        description=(
+            "True when the adjustment is a non-recurring add-back. Structured "
+            "so consumers (portfolio drift flags, memos) don't have to parse "
+            "the free-text rationale; None = producer didn't classify."
+        ),
+    )
 
     def dedupe_key(self) -> tuple[str | None, str, str | None, str]:
         """Stable key used by the finalise node to drop duplicate adjustments.
