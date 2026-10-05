@@ -52,6 +52,13 @@ MIGRATIONS: tuple[Migration, ...] = (
         added_edge_types=("EXPLAINS",),
         added_props=("extractor_version",),
     ),
+    Migration(
+        version="1.2.0",
+        description="Additive: LineItem.period (fiscal period of the value) so reported "
+        "figures are computed per period instead of summed across years "
+        "(REVIEW_OPUS_OCT C1).",
+        added_props=("period",),
+    ),
 )
 
 

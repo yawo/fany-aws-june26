@@ -199,8 +199,7 @@ def answer_question(
 
     answer_text = synthesize(question, strong)
     citations = [
-        EvidenceSourceRef(document_id=c.document_id, page=c.page, quote=c.quote)
-        for c in strong
+        EvidenceSourceRef(document_id=c.document_id, page=c.page, quote=c.quote) for c in strong
     ]
     return QAAnswer(
         question=question,

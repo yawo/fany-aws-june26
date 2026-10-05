@@ -1,21 +1,26 @@
 id: cfi.balance_sheet.pension_deficit
-version: "1.0.0"
+version: 1.1.0
 name: Pension obligation deficit
 ifrs_ref: IAS 19
 cfi_ref: CFI-BS-6.1
 condition:
   op: and
   args:
-    - op: line_item.matches_canonical
-      canonical: [NetPensionLiability, PensionDeficit]
-    - op: ratio_gt
-      numerator: { op: line_item.value }
-      denominator: { op: relative.value, canonical: TotalEquity }
-      threshold: 0.15
+  - op: line_item.matches_canonical
+    canonical:
+    - PensionProvisions
+  - op: ratio_gt
+    numerator:
+      op: line_item.value
+    denominator:
+      op: relative.value
+      canonical: TotalEquity
+    threshold: 0.15
 action:
   type: flag
   category: post_employment_risk
   materiality: medium
   confidence_weight: 0.75
-  recommended_verification: "Review actuarial assumptions; assess funding status and remeasurement volatility (IAS 19)."
+  recommended_verification: Review actuarial assumptions; assess funding status and remeasurement volatility
+    (IAS 19).
 source: cfi-base

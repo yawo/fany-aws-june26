@@ -29,7 +29,7 @@ from fany_rules.runner import RulesRunner
 from fany_rules.store import InMemoryRuleStore
 
 RULE_ID = "cfi.expense.add_back.one_off"
-RULE_VERSION = "1.0.0"
+RULE_VERSION = "1.1.0"
 
 
 class FakeRedis:

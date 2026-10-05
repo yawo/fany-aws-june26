@@ -73,8 +73,12 @@ def test_m129_two_orgs_two_teams_one_restart(wirecard_run) -> None:
         raise AssertionError("tampered token must not verify")
 
     # ---- 2. Cross-tenant isolation ----------------------------------------
-    prin_a = Principal(user_id="analyst-a", client_id="team-a", org_id=ORG_A, deal_ids=frozenset({DEAL_A}))
-    prin_b = Principal(user_id="analyst-b", client_id="team-b", org_id=ORG_B, deal_ids=frozenset({DEAL_B}))
+    prin_a = Principal(
+        user_id="analyst-a", client_id="team-a", org_id=ORG_A, deal_ids=frozenset({DEAL_A})
+    )
+    prin_b = Principal(
+        user_id="analyst-b", client_id="team-b", org_id=ORG_B, deal_ids=frozenset({DEAL_B})
+    )
     assert prin_a.can_access_deal(DEAL_A) and not prin_a.can_access_deal(DEAL_B)
     assert prin_b.can_access_deal(DEAL_B) and not prin_b.can_access_deal(DEAL_A)
     # The scoping round-trips through the signed token (deal allow-list survives).
@@ -84,7 +88,9 @@ def test_m129_two_orgs_two_teams_one_restart(wirecard_run) -> None:
     store = InMemoryBillingStore()
     credits = CreditService(store, sink=NullNotificationSink())
     for org in (ORG_A, ORG_B):
-        store.create_account(BillingAccountCreate(organization_id=org, stripe_customer_id=f"cust-{org}"))
+        store.create_account(
+            BillingAccountCreate(organization_id=org, stripe_customer_id=f"cust-{org}")
+        )
         store.add_credits(org, 5)
 
     consumer = RedisDealCompletionConsumer(credits, store, redis_url=None)

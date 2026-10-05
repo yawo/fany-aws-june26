@@ -3,6 +3,7 @@
 Alongside the existing SaaS tier subscriptions, organizations can purchase
 one-off deal engagements at fixed price points (basic/standard/premium).
 """
+
 from __future__ import annotations
 
 from typing import Literal
@@ -14,9 +15,9 @@ EngagementStatus = Literal["draft", "active", "completed", "cancelled"]
 
 #: Fixed pricing per engagement tier (EUR cents).
 ENGAGEMENT_PRICES: dict[EngagementTier, int] = {
-    "basic": 450000,      # 4,500 EUR
+    "basic": 450000,  # 4,500 EUR
     "standard": 1500000,  # 15,000 EUR
-    "premium": 3800000,   # 38,000 EUR
+    "premium": 3800000,  # 38,000 EUR
 }
 
 

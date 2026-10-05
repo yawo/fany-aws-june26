@@ -45,9 +45,7 @@ def test_request_list_french(registry: DocumentRegistry) -> None:
 
 def test_marking_received_drops_item_next_run(registry: DocumentRegistry) -> None:
     client = _client(registry)
-    client.post(
-        f"/documents/{DEAL}/checklist", json={"types": ["annual_report", "audit_opinion"]}
-    )
+    client.post(f"/documents/{DEAL}/checklist", json={"types": ["annual_report", "audit_opinion"]})
     assert len(client.get(f"/documents/{DEAL}/request-list").json()["items"]) == 2
     # Advisor delivers the annual report -> mark received.
     client.patch(f"/documents/{DEAL}/checklist/annual_report", json={"status": "received"})
@@ -58,9 +56,7 @@ def test_marking_received_drops_item_next_run(registry: DocumentRegistry) -> Non
 def test_qa_not_found_appends_requested_item(registry: DocumentRegistry) -> None:
     """AGENTS_30.4: a not-found Q&A marks the needed doc-kind requested."""
     client = _client(registry)
-    resp = client.post(
-        f"/documents/{DEAL}/coverage/request", json={"kind": "covenant_compliance"}
-    )
+    resp = client.post(f"/documents/{DEAL}/coverage/request", json={"kind": "covenant_compliance"})
     assert resp.status_code == 201
     # It now shows on the coverage map and the request list.
     coverage = client.get(f"/documents/{DEAL}/coverage").json()

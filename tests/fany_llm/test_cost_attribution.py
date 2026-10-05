@@ -21,9 +21,7 @@ def test_record_call_tags_spend_with_bound_run() -> None:
     set_tracker(tracker)
     try:
         with bind_run(run_id="run-1", deal_id="deal-1", org_id="org-1", product="screening"):
-            record_call(
-                "fast_extract", input_tokens=100, output_tokens=20, latency_ms=5, model="m"
-            )
+            record_call("fast_extract", input_tokens=100, output_tokens=20, latency_ms=5, model="m")
         # A call outside a bound run records with null attribution (still logged).
         record_call("judgment", input_tokens=10, output_tokens=2, latency_ms=1, model="m")
     finally:

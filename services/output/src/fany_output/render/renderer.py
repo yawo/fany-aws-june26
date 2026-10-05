@@ -60,6 +60,7 @@ from fany_output.contracts import (
     RedFlagRow,
     Signal,
     SourceRef,
+    confidence_band,
 )
 from fany_output.i18n import pack_labels
 
@@ -193,10 +194,16 @@ def _styles(brand: BrandConfig | None = None) -> dict[str, ParagraphStyle]:
 
 
 def _eur(v: float | None) -> str:
+    """EUR amount; values are stored in units, so millions render as '€660.0m'."""
     if v is None:
         return "—"
     sign = "-" if v < 0 else ""
-    return f"{sign}€{abs(v):,.0f}"
+    a = abs(v)
+    if a >= 1e9:
+        return f"{sign}€{a / 1e9:,.2f}bn"
+    if a >= 1e6:
+        return f"{sign}€{a / 1e6:,.1f}m"
+    return f"{sign}€{a:,.0f}"
 
 
 def _pct(v: float | None) -> str:
@@ -381,18 +388,19 @@ class PackRenderer:
             story.append(Paragraph(f"{L['adjustment_intensity']}: {chip}", s["small"]))
         story.append(Spacer(1, 6))
 
-        # Valuation range.
+        # Valuation range (withheld by default: REVIEW_OPUS_OCT H4).
         val = sig.valuation
-        val_cite = self._cite(val.citation, L["valuation_range"])
-        story.append(Paragraph(L["valuation_range"], s["h2"]))
-        vrows = [
-            [L["dcf_equity"], f"{_eur(val.dcf_equity_value)}{val_cite}"],
-            [L["lbo_irr_entry"], f"{_pct(val.lbo_irr)}" if val.lbo_irr is not None else "—"],
-        ]
-        vtable = Table(vrows, colWidths=[doc.width * 0.4, doc.width * 0.6])
-        vtable.setStyle(self._kv_style())
-        story.append(vtable)
-        story.append(Spacer(1, 6))
+        if not val.withheld:
+            val_cite = self._cite(val.citation, L["valuation_range"])
+            story.append(Paragraph(L["valuation_range"], s["h2"]))
+            vrows = [
+                [L["dcf_equity"], f"{_eur(val.dcf_equity_value)}{val_cite}"],
+                [L["lbo_irr_entry"], f"{_pct(val.lbo_irr)}" if val.lbo_irr is not None else "—"],
+            ]
+            vtable = Table(vrows, colWidths=[doc.width * 0.4, doc.width * 0.6])
+            vtable.setStyle(self._kv_style())
+            story.append(vtable)
+            story.append(Spacer(1, 6))
 
         # Top 3 flags.
         story.append(Paragraph(L["top3_flags"], s["h2"]))
@@ -477,7 +485,7 @@ class PackRenderer:
                 f"{L['run']} {ctx.run_id} · {L['generated']} {ctx.generated_at} · "
                 f"{L['template']} v{ctx.template_version} · "
                 f"{L['rules']} v{ctx.rules_version or 'n/a'} · "
-                f"{L['confidence']} {ctx.confidence:.0%}",
+                f"{L['confidence']} {confidence_band(ctx.confidence)}",
                 s["small"],
             )
         )
@@ -651,10 +659,15 @@ class PackRenderer:
         L = self._lab
         if not adjustments:
             return Paragraph(L["no_adjustments"], s["body"])
-        data = [[
-            L["col_line_item"], L["col_delta_eur"], L["col_rule_std"],
-            L["col_confidence"], L["col_rationale"],
-        ]]
+        data = [
+            [
+                L["col_line_item"],
+                L["col_delta_eur"],
+                L["col_rule_std"],
+                L["col_confidence"],
+                L["col_rationale"],
+            ]
+        ]
         for a in adjustments:
             cite = self._cite(a.citation, f"Adjustment {a.canonical_label}")
             rule = a.rule_id or "—"
@@ -674,7 +687,7 @@ class PackRenderer:
                     a.canonical_label,
                     f"{_eur(a.delta_amount)}{cite}",
                     rule,
-                    f"{a.confidence_band} ({a.confidence:.0%})",
+                    a.confidence_band,
                     Paragraph(rationale_text, s["body"]),
                 ]
             )
@@ -711,7 +724,7 @@ class PackRenderer:
                     f.category,
                     f.materiality,
                     f"{_eur(f.impact_estimate)}{cite}{source}",
-                    f"{f.confidence:.0%}",
+                    confidence_band(f.confidence),
                     Paragraph(self._escape(f.recommended_verification), s["body"]),
                 ]
             )
@@ -756,7 +769,9 @@ class PackRenderer:
         return blocks
 
     def _scenario_table(self, scenarios: list[ModelScenarioRow], width: float) -> Any:
-        data = [[self._lab["col_scenario"], self._lab["col_narrative"], self._lab["col_key_output"]]]
+        data = [
+            [self._lab["col_scenario"], self._lab["col_narrative"], self._lab["col_key_output"]]
+        ]
         for sc in scenarios:
             outputs = sc.outputs or {}
             key = next(iter(outputs.values()), "—")

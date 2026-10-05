@@ -1,21 +1,21 @@
 id: cfi.management_related_party_transaction
-version: "1.0.0"
+version: 1.1.0
 name: Related party transaction volume
 ifrs_ref: IAS 24
 cfi_ref: CFI-MGT-1.4
 condition:
-  op: and
-  args:
-    - op: line_item.matches_canonical
-      canonical: [RelatedPartyTransaction]
-    - op: ratio_gt
-      numerator: { op: line_item.value }
-      denominator: { op: relative.value, canonical: Revenue }
-      threshold: 0.1
+  op: disclosure.text_contains
+  needles:
+  - transactions with related parties
+  - related-party transactions
+  - related party transactions
+  - geschäfte mit nahestehenden
+  - transactions avec les parties liées
+  - transacties met verbonden partijen
 action:
   type: flag
   category: related_party
   materiality: high
   confidence_weight: 0.85
-  recommended_verification: "Review nature and terms of transactions; assess arm's-length terms (IAS 24)."
+  recommended_verification: Review nature and terms of transactions; assess arm's-length terms (IAS 24).
 source: cfi-base

@@ -32,6 +32,10 @@ class ReportedFinancials(BaseModel):
     """
 
     deal_id: str
+    period: str | None = Field(
+        default=None,
+        description="Headline fiscal period the ebitda/revenue figures are for (e.g. '2018').",
+    )
     ebitda: float | None = Field(default=None, description="Reported EBITDA, if known.")
     revenue: float | None = Field(default=None, description="Reported revenue, if known.")
     line_items: list[dict[str, Any]] = Field(
@@ -127,6 +131,16 @@ class AdjustedFinancials(BaseModel):
         default_factory=list,
         description="Per-component confidence breakdown (EU AI Act explainability).",
     )
+
+    def bridge_adjustments(self) -> list[AdjustmentLine]:
+        """The adjustments that bridge reported to adjusted EBITDA (headline period).
+
+        ``adjusted.ebitda == reported.ebitda + sum(delta)`` over exactly these
+        (see :mod:`fany_config.financials`).
+        """
+        from fany_config.financials import bridge_adjustments
+
+        return bridge_adjustments(self.reported.line_items, self.adjustments, self.reported.period)
 
 
 __all__ = [

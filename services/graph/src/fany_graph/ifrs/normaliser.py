@@ -18,14 +18,14 @@ the feedback loop (AGENTS_02 implementation notes).
 
 from __future__ import annotations
 
-import csv
 import json
 import logging
-import os
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from fany_config.ifrs_vocabulary import ifrs_data_root
 
 from fany_graph.ifrs.coverage import get_coverage_stats
 
@@ -37,12 +37,9 @@ REVIEW_THRESHOLD: float = 0.7
 #: Below this fuzzy ratio the deterministic map is treated as no match.
 FUZZY_MIN_RATIO: float = 0.6
 
-#: Default data root. Resolved from env (FANY_IFRS_DATA_ROOT) or repo-relative.
-#: normaliser.py lives at <repo>/services/graph/src/fany_graph/ifrs/normaliser.py,
-#: so parents[5] is the repo root. Overridable for tests via the constructor.
-DEFAULT_DATA_ROOT = Path(os.environ.get("FANY_IFRS_DATA_ROOT", "")) or (
-    Path(__file__).resolve().parents[5] / "data" / "ifrs"
-)
+#: Default data root: ``FANY_IFRS_DATA_ROOT`` or the repo's ``data/ifrs``.
+#: Overridable for tests via the constructor.
+DEFAULT_DATA_ROOT = ifrs_data_root()
 
 
 @dataclass(frozen=True)
@@ -91,29 +88,33 @@ class IFRSNormaliser:
     ``fany_llm.chat_complete``.
     """
 
-    data_root: Path = DEFAULT_DATA_ROOT
+    data_root: Path | None = None
     llm_fallback: Any | None = None
     ifrs_mapping_version: str = "1.0.0"
     taxonomy_version: str = "1.0.0"
     _mappings: list[_Mapping] = field(default_factory=list)
     _canonical_names: list[str] = field(default_factory=list)
     _loaded: bool = False
+    # Folded-label indexes: (jx, statement, label) -> (jx, label) -> label.
+    _by_scope: dict[tuple[str, ...], _Mapping] = field(default_factory=dict)
+    _folded: list[tuple[str, _Mapping]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
+        if self.data_root is None:
+            self.data_root = DEFAULT_DATA_ROOT
         self.load()
 
     def load(self) -> None:
         """Load taxonomy + mappings from ``data_root``. Idempotent (AGENTS_02)."""
-        taxonomy_path = self.data_root / "canonical_taxonomy.json"
-        mappings_json = self.data_root / "mappings.json"
-        mappings_csv = self.data_root / "mappings.csv"
+        root = self.data_root or DEFAULT_DATA_ROOT
+        taxonomy_path = root / "canonical_taxonomy.json"
+        mappings_json = root / "mappings.json"
         names: list[str] = []
         if taxonomy_path.exists():
             data = json.loads(taxonomy_path.read_text(encoding="utf-8"))
             self.taxonomy_version = data.get("version", self.taxonomy_version)
             for cat_names in data.get("categories", {}).values():
                 names.extend(cat_names)
-        # Prefer the JSON mapping file (richer), fall back to CSV.
         if mappings_json.exists():
             data = json.loads(mappings_json.read_text(encoding="utf-8"))
             self.ifrs_mapping_version = data.get(
@@ -129,24 +130,14 @@ class IFRSNormaliser:
                 )
                 for m in data.get("mappings", [])
             ]
-        elif mappings_csv.exists():
-            with mappings_csv.open(encoding="utf-8", newline="") as fh:
-                reader = csv.DictReader(fh)
-                self._mappings = [
-                    _Mapping(
-                        reported_label=row["reported_label"],
-                        jurisdiction=row["jurisdiction"],
-                        statement=row["statement"],
-                        canonical_ifrs=row["canonical_ifrs"],
-                        rule_id=row["rule_id"],
-                    )
-                    for row in reader
-                ]
-        # Deduplicate canonical names (taxonomy + mappings canonicals).
-        for m in self._mappings:
-            if m.canonical_ifrs not in names:
-                names.append(m.canonical_ifrs)
+        names.extend(m.canonical_ifrs for m in self._mappings)
         self._canonical_names = sorted(set(names))
+        # First mapping wins per scope key, matching the old linear scan order.
+        self._folded = [(self._fold(m.reported_label), m) for m in self._mappings]
+        self._by_scope = {}
+        for folded, m in self._folded:
+            for key in ((m.jurisdiction, m.statement, folded), (m.jurisdiction, folded), (folded,)):
+                self._by_scope.setdefault(key, m)
         self._loaded = True
         log.debug(
             "IFRS normaliser loaded: %d mappings, %d canonical names (v%s)",
@@ -238,23 +229,12 @@ class IFRSNormaliser:
 
     # ------------------------------------------------------------------ stages
     def _deterministic(self, label: str, jx: str, stmt: str) -> _Mapping | None:
+        """Exact folded match: scoped (jx+statement), then jx, then any jurisdiction."""
         folded = self._fold(label)
-        # Exact scoped match first.
-        for m in self._mappings:
-            if (
-                m.jurisdiction == jx
-                and m.statement == stmt
-                and self._fold(m.reported_label) == folded
-            ):
-                return m
-        # Same jurisdiction, any statement.
-        for m in self._mappings:
-            if m.jurisdiction == jx and self._fold(m.reported_label) == folded:
-                return m
-        # Any jurisdiction (English IFRS labels often match across locales).
-        for m in self._mappings:
-            if self._fold(m.reported_label) == folded:
-                return m
+        for key in ((jx, stmt, folded), (jx, folded), (folded,)):
+            hit = self._by_scope.get(key)
+            if hit is not None:
+                return hit
         return None
 
     def _fuzzy(self, label: str, jx: str, stmt: str) -> tuple[str, float, str | None] | None:
@@ -262,13 +242,13 @@ class IFRSNormaliser:
         best: tuple[str, float, str | None] | None = None
         # Scope to jurisdiction+statement, then relax.
         scopes = [
-            (m for m in self._mappings if m.jurisdiction == jx and m.statement == stmt),
-            (m for m in self._mappings if m.jurisdiction == jx),
-            (m for m in self._mappings),
+            ((f, m) for f, m in self._folded if m.jurisdiction == jx and m.statement == stmt),
+            ((f, m) for f, m in self._folded if m.jurisdiction == jx),
+            iter(self._folded),
         ]
         for scope in scopes:
-            for m in scope:
-                r = self._ratio(folded, self._fold(m.reported_label))
+            for mapped, m in scope:
+                r = self._ratio(folded, mapped)
                 if best is None or r > best[1]:
                     best = (m.canonical_ifrs, r, m.rule_id)
             if best is not None and best[1] >= 0.85:
@@ -293,7 +273,9 @@ class IFRSNormaliser:
         if self.llm_fallback is None:
             return None
         try:
-            choices = ", ".join(self._canonical_names[:40])
+            # The full vocabulary (~120 names) fits easily; truncating it hid
+            # most canonicals from the model (REVIEW_OPUS_OCT C4).
+            choices = ", ".join(self._canonical_names)
             prompt = (
                 f"Map this reported financial line-item label to one canonical "
                 f"IFRS name from this list: {choices}.\n"

@@ -1,21 +1,29 @@
 id: cfi.expense_capitalised_software
-version: "1.0.0"
+version: 1.1.0
 name: Capitalised software development
 ifrs_ref: IAS 38
 cfi_ref: CFI-EXP-1.4
 condition:
   op: and
   args:
-    - op: line_item.matches_canonical
-      canonical: [SoftwareDevelopmentCosts, CapitalisedSoftware]
-    - op: ratio_gt
-      numerator: { op: line_item.value }
-      denominator: { op: relative.value, canonical: OperatingExpense }
-      threshold: 0.08
+  - op: line_item.matches_canonical
+    canonical:
+    - Software
+  - op: ratio_gt
+    numerator:
+      op: line_item.value
+    denominator:
+      op: relative.value
+      canonical:
+      - Revenue
+      - NetRevenue
+      - SalesRevenue
+    threshold: 0.05
 action:
   type: flag
   category: earnings_quality
   materiality: medium
   confidence_weight: 0.75
-  recommended_verification: "Review criteria for R&D capitalisation; check if asset technically feasible and commercially viable (IAS 38)."
+  recommended_verification: Review criteria for R&D capitalisation; check if asset technically feasible
+    and commercially viable (IAS 38).
 source: cfi-base

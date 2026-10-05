@@ -230,7 +230,9 @@ class FalkorDBGraphStore:
             self._log_degraded_mode()
             return None
         try:
-            client = FalkorDB.from_url(self._url) if "://" in self._url else FalkorDB(host=self._url)
+            client = (
+                FalkorDB.from_url(self._url) if "://" in self._url else FalkorDB(host=self._url)
+            )
             self._graph = client.select_graph(self._graph_name)
             log.info("connected to FalkorDB at %s graph=%s", self._url, self._graph_name)
             return self._graph
@@ -285,7 +287,9 @@ class FalkorDBGraphStore:
         if graph is None:
             return False
         # Read the current extra (may be missing/None), merge additively, write back.
-        result = graph.query("MATCH (n {ulid: $ulid}) RETURN n.extra AS extra", params={"ulid": ulid})
+        result = graph.query(
+            "MATCH (n {ulid: $ulid}) RETURN n.extra AS extra", params={"ulid": ulid}
+        )
         rows = result.result_set
         if not rows:
             return False

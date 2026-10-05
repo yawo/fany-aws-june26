@@ -1,17 +1,24 @@
 id: cfi.disclosure_environmental_provision
-version: "1.0.0"
+version: 1.1.0
 name: Environmental provision
 ifrs_ref: IAS 37
 cfi_ref: CFI-DISC-1.9
 condition:
-  op: and
-  args:
-    - op: line_item.matches_canonical
-      canonical: [EnvironmentalProvision, DecommissioningProvision]
+  op: disclosure.text_contains
+  needles:
+  - environmental provision
+  - decommissioning
+  - environmental liabilit
+  - rückbauverpflichtung
+  - umweltschutzrückstellung
+  - remise en état
+  - provision pour démantèlement
+  - milieuvoorziening
 action:
   type: flag
   category: environmental_liability
   materiality: high
   confidence_weight: 0.8
-  recommended_verification: "Review measurement assumptions; assess timing and amount of expected outflows (IAS 37)."
+  recommended_verification: Review measurement assumptions; assess timing and amount of expected outflows
+    (IAS 37).
 source: cfi-base

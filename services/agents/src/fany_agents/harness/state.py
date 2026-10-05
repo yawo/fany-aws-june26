@@ -186,11 +186,12 @@ class PostgresRunStore(RunStore):
 
         conn = self._connect()
         with conn.cursor() as cur:
-            cur.execute(
-                "SELECT payload FROM agent_runs ORDER BY started_at DESC LIMIT 500"
-            )
+            cur.execute("SELECT payload FROM agent_runs ORDER BY started_at DESC LIMIT 500")
             rows = cur.fetchall()
-        return [_run_state_from_payload(json.loads(r[0]) if isinstance(r[0], str) else r[0]) for r in rows]
+        return [
+            _run_state_from_payload(json.loads(r[0]) if isinstance(r[0], str) else r[0])
+            for r in rows
+        ]
 
     def update(self, run_id: str, **fields: Any) -> RunState | None:  # pragma: no cover
         state = super().update(run_id, **fields)

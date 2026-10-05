@@ -12,7 +12,9 @@ RID = "01J0RUN0000000000000000A1"
 
 def test_rollup_counts_runs_by_mode_and_scopes_to_deal_ids() -> None:
     store = VersionStore()
-    store.record("d1", run_id=RID, document_set_hash="h", adjusted_financials=None, mode="screening")
+    store.record(
+        "d1", run_id=RID, document_set_hash="h", adjusted_financials=None, mode="screening"
+    )
     store.record("d1", run_id=RID, document_set_hash="h", adjusted_financials=None, mode="full")
     store.record("d2", run_id=RID, document_set_hash="h", adjusted_financials=None, mode="full")
     store.record("d3", run_id=RID, document_set_hash="h", adjusted_financials=None, mode="full")

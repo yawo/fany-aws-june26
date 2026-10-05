@@ -1,20 +1,32 @@
 id: cfi.balance_sheet.contingent_liability
-version: "1.0.0"
+version: 1.1.0
 name: Unrecognised contingent liability
 ifrs_ref: IAS 37
 cfi_ref: CFI-BS-5.2
 condition:
   op: and
   args:
-    - op: line_item.matches_canonical
-      canonical: [ContingentLiability, LegalProvision]
-    - op: equals
-      left: { op: line_item.extra, key: unrecognised }
-      right: true
+  - op: disclosure.text_contains
+    needles:
+    - contingent liabilit
+    - eventualverbindlichkeit
+    - passifs éventuels
+    - passif éventuel
+    - voorwaardelijke verplichting
+  - op: disclosure.text_contains
+    needles:
+    - not recognised
+    - not recognized
+    - unrecognised
+    - unrecognized
+    - nicht bilanziert
+    - non comptabilis
+    - niet opgenomen
 action:
   type: flag
   category: off_balance_sheet
   materiality: high
   confidence_weight: 0.85
-  recommended_verification: "Disclose nature and quantification of contingent liability; assess probability of outflow (IAS 37)."
+  recommended_verification: Disclose nature and quantification of contingent liability; assess probability
+    of outflow (IAS 37).
 source: cfi-base

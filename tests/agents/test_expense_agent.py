@@ -17,7 +17,7 @@ def _one_off_fixture() -> dict:
     footnote_ulid = "01J0FN0000000000000000EXF"
     return {
         "nodes": [
-            _li(expense_ulid, "OperatingExpense", 250_000.0, extra={"one_off": True}),
+            _li(expense_ulid, "OtherOperatingExpense", 250_000.0, extra={"one_off": True}),
             {
                 "ulid": footnote_ulid,
                 "label": "Footnote",

@@ -191,7 +191,6 @@ def _parse_llm(raw: str, to_text: str) -> tuple[Relation, float, str]:
     return relation, max(conf, LLM_CONFIDENCE), "llm"
 
 
-
 def _node_text(node: dict[str, Any]) -> str:
     """Best-effort text for an extracted node (for the LLM prompt + anonymiser)."""
     extra = node.get("extra") or {}

@@ -5,24 +5,57 @@
   "via": "docling-fixture",
   "tables": [
     {
-      "caption": "Consolidated Statement of Comprehensive Income (IFRS)",
+      "caption": "Consolidated Statement of Comprehensive Income (IFRS) (in EUR m)",
       "page": 3,
       "rows": [
-        ["Umsatzerlöse", "1.300,0", "1.100,0"],
-        ["Betriebsergebnis", "30,0", "25,0"],
-        ["Jahresüberschuss", "0,0", "0,0"]
+        [
+          "in EUR m",
+          "2016",
+          "2015"
+        ],
+        [
+          "Umsatzerlöse",
+          "1.300,0",
+          "1.100,0"
+        ],
+        [
+          "Betriebsergebnis",
+          "30,0",
+          "25,0"
+        ],
+        [
+          "Jahresüberschuss",
+          "0,0",
+          "0,0"
+        ]
       ]
     },
     {
-      "caption": "Consolidated Statement of Cash Flows",
+      "caption": "Consolidated Statement of Cash Flows (in EUR m)",
       "page": 4,
       "rows": [
-        ["Cashflow aus betrieblicher Tätigkeit", "230,0", "200,0"]
+        [
+          "in EUR m",
+          "2016",
+          "2015"
+        ],
+        [
+          "Cashflow aus betrieblicher Tätigkeit",
+          "230,0",
+          "200,0"
+        ]
       ]
     }
   ],
   "text_blocks": [
-    {"page": 2, "text": "Management report: we grew revenue 18% year on year with stable operating cash flow."}
+    {
+      "page": 2,
+      "text": "Management report: we grew revenue 18% year on year with stable operating cash flow."
+    }
   ],
-  "extra": {"entity": "Wirecard AG", "fiscal_year": "2016", "auditor": "EY"}
+  "extra": {
+    "entity": "Wirecard AG",
+    "fiscal_year": "2016",
+    "auditor": "EY"
+  }
 }

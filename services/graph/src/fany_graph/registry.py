@@ -55,7 +55,7 @@ class GraphRegistry:
 
             root = Path(data_root) if data_root is not None else None
             self.ifrs = IFRSNormaliser(
-                data_root=root,  # type: ignore[arg-type]
+                data_root=root,
                 llm_fallback=llm_fallback,
             )
 
@@ -233,6 +233,10 @@ class GraphRegistry:
         # criterion: "idempotent on (source_ulid, page, label)").
         if not payload.get("ulid") and requires_provenance:
             canonical = payload.get("canonical_ifrs") or payload.get("name") or ""
+            if node_label is NodeLabel.LINE_ITEM:
+                # Two labels mapping to one canonical, or two periods of one
+                # label, on the same page are distinct facts.
+                canonical = f"{canonical}|{payload.get('reported_label') or ''}|{payload.get('period') or ''}"
             payload["ulid"] = deterministic_id(
                 source=str(source),
                 page=int(str(page)),

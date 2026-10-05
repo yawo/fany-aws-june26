@@ -72,9 +72,7 @@ def test_revoked_link_is_dead() -> None:
 
 def test_expired_link_returns_404() -> None:
     store = ShareStore()
-    link = store.create(
-        DEAL, artifact="one_page", recipient_email="x@y.com", expires_in_days=1
-    )
+    link = store.create(DEAL, artifact="one_page", recipient_email="x@y.com", expires_in_days=1)
     # Force expiry into the past.
     link.expires_at = (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
     assert store.resolve(link.token) is None

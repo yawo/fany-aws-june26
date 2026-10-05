@@ -217,9 +217,7 @@ class InMemoryAuthStore:
 
     # ------------------------------------------------- email verification (S5)
 
-    def create_email_verification(
-        self, *, user_id: str, token_hash: str, expires_at: str
-    ) -> str:
+    def create_email_verification(self, *, user_id: str, token_hash: str, expires_at: str) -> str:
         with self._lock:
             vid = new_id()
             self._email_verifications[token_hash] = {

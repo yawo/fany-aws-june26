@@ -1,21 +1,22 @@
 id: cfi.management.key_person_dependency
-version: "1.0.0"
+version: 1.1.0
 name: Key management person dependency
 ifrs_ref: IAS 24
 cfi_ref: CFI-MGT-1.1
 condition:
-  op: and
-  args:
-    - op: line_item.matches_canonical
-      canonical: [KeyManagementCompensation]
-    - op: ratio_gt
-      numerator: { op: line_item.value }
-      denominator: { op: relative.value, canonical: TotalEmployeeCompensation }
-      threshold: 0.05
+  op: disclosure.text_contains
+  needles:
+  - key person
+  - dependence on key
+  - depends on its founder
+  - dependent on the founder
+  - schlüsselperson
+  - personne clé
 action:
   type: flag
   category: governance_risk
   materiality: medium
   confidence_weight: 0.7
-  recommended_verification: "Assess key person risk; check disclosure of severance and obligations (IAS 24)."
+  recommended_verification: Assess key person risk; check disclosure of severance and obligations (IAS
+    24).
 source: cfi-base

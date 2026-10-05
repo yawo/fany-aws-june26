@@ -107,7 +107,10 @@ def test_non_retryable_auth_error_propagates(monkeypatch: pytest.MonkeyPatch) ->
 def test_retries_exhausted_re_raises_last_error(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("fany_llm.router.time.sleep", lambda _s: None)
     # More 429s than attempts: every attempt fails; the last error re-raises.
-    errs = [RateLimitError("slow", response=_make_response(429), body=None) for _ in range(LLM_RETRY_MAX_ATTEMPTS + 1)]
+    errs = [
+        RateLimitError("slow", response=_make_response(429), body=None)
+        for _ in range(LLM_RETRY_MAX_ATTEMPTS + 1)
+    ]
     client = _FlakyClient(errs)
     with pytest.raises(RateLimitError):
         chat_complete("fast_extract", [{"role": "user", "content": "hi"}], client=client)

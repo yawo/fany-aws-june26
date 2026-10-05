@@ -34,7 +34,9 @@ def _line_item(ulid: str, canonical: str, value: float, **extra) -> dict:
 def test_one_off_expense_add_back_fires(runner) -> None:
     graph = {
         "nodes": [
-            _line_item("01J0LI0000000000000000AA", "OperatingExpense", 250_000.0, one_off=True),
+            _line_item(
+                "01J0LI0000000000000000AA", "OtherOperatingExpense", 250_000.0, one_off=True
+            ),
         ],
         "edges": [],
     }
@@ -88,7 +90,7 @@ def test_no_firing_on_non_matching_graph(runner) -> None:
 def test_every_firing_emits_audit_event(runner) -> None:
     graph = {
         "nodes": [
-            _line_item("01J0LI0000000000000000DD", "OperatingExpense", 80_000.0, one_off=True),
+            _line_item("01J0LI0000000000000000DD", "OtherOperatingExpense", 80_000.0, one_off=True),
             _line_item(
                 "01J0LI0000000000000000EE",
                 "Revenue",

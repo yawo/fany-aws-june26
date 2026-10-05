@@ -45,7 +45,7 @@ Each row cites the agent that owns the artifact + the path a lawyer can open.
 - **Signed, deterministic export.** `POST /audit/export?deal_id=...` produces
   a detached SHA-256 HMAC signature over the canonical JSON body; re-exporting
   the same trail yields the same signature. Verified by
-  `tests/e2e/test_wirecard.py::test_audit_export_json_is_valid_and_signed` and
+  `tests/e2e/test_wirecard_synthetic.py::test_audit_export_json_is_valid_and_signed` and
   `tests/e2e/test_audit_completeness.py::test_audit_export_round_trips_with_signature`.
 - **7-year retention.** Audit records are retained for 7 years
   (`AUDIT_RETENTION_YEARS`, default `7`; PLAN_ADDITION_1 §8.3). The store has no
@@ -72,7 +72,7 @@ Each row cites the agent that owns the artifact + the path a lawyer can open.
   `docs/rules_engine_versioning.md`.
 - The active release version is stamped on every audit row
   (`rules_version`) and on `AdjustedFinancials.rule_versions`. Verified by
-  `tests/e2e/test_wirecard.py::test_adjusted_financials_contract_is_valid`.
+  `tests/e2e/test_wirecard_synthetic.py::test_adjusted_financials_contract_is_valid`.
 
 ## 4. Presidio anonymisation in place (Art. 10 + GDPR)
 
@@ -116,7 +116,7 @@ Each row cites the agent that owns the artifact + the path a lawyer can open.
   node-ULID order with no wall-clock reads inside a rule; the same
   `(release, graph_slice)` produces byte-identical `Adjustment[]` + `Flag[]`.
   The signed audit export is deterministic (sorted rows). Verified by
-  `tests/e2e/test_wirecard.py::test_audit_export_json_is_valid_and_signed`
+  `tests/e2e/test_wirecard_synthetic.py::test_audit_export_json_is_valid_and_signed`
   (re-export yields the same signature).
 - **Golden snapshot regression.** `tests/e2e/test_golden_snapshot.py` guards
   the one-page PDF text + the `AdjustedFinancials` payload against a committed
@@ -157,7 +157,7 @@ docker compose up -d   # base infra (postgres, redis, minio, falkordb, presidio)
 make e2e               # tests/e2e — the M9 gate
 ```
 
-`make e2e` runs `tests/e2e/test_wirecard.py` (the release gate) plus the
+`make e2e` runs `tests/e2e/test_wirecard_synthetic.py` (the release gate) plus the
 red-flag, audit-completeness, golden-snapshot, compliance-pack, and
 presidio-integration suites. The hermetic variants run in CI without
 `REQUIRES_INFRA=1`; the live-container variants are gated by `REQUIRES_INFRA=1`.

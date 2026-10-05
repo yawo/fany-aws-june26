@@ -1,19 +1,26 @@
 id: cfi.management_segment_reclassification
-version: "1.0.0"
+version: 1.1.0
 name: Segment reclassification
 ifrs_ref: IFRS 8
 cfi_ref: CFI-MGT-1.5
 condition:
   op: and
   args:
-    - op: line_item.matches_canonical
-      canonical: [SegmentInformation]
-    - op: line_item.reported_label_contains
-      needle: reorganised
+  - op: disclosure.text_contains
+    needles:
+    - segment
+  - op: disclosure.text_contains
+    needles:
+    - reorganis
+    - reorganiz
+    - restated
+    - changed
+    - neu gegliedert
+    - réorganis
 action:
   type: flag
   category: disclosure_risk
   materiality: low
   confidence_weight: 0.65
-  recommended_verification: "Review segment structure change; assess impact on comparability (IFRS 8)."
+  recommended_verification: Review segment structure change; assess impact on comparability (IFRS 8).
 source: cfi-base

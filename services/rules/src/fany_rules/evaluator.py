@@ -21,7 +21,7 @@ from typing import Any
 from fany_config import new_id
 
 from fany_rules.confidence import compute_confidence
-from fany_rules.operators import Context, evaluate
+from fany_rules.operators import TEXT_LABELS, Context, evaluate
 from fany_rules.rule import (
     Adjustment,
     Flag,
@@ -31,6 +31,12 @@ from fany_rules.rule import (
 from fany_rules.store import RuleStore
 
 log = logging.getLogger("fany_rules.evaluator")
+
+
+def _node_text(node: dict[str, Any]) -> str:
+    extra = node.get("extra")
+    text = extra.get("text") if isinstance(extra, dict) else None
+    return str(text or node.get("name") or "")
 
 
 @dataclass
@@ -105,8 +111,18 @@ class Engine:
         nodes = self._candidate_nodes(graph_slice)
         result = RunResult(deal_id=deal_id, release_version=release.version)
         # Deterministic firing order: (rule_id, rule_version) then node ULID.
+        # A note is often extracted twice (Footnote + Disclosure); a text rule
+        # fires once per distinct text, not once per copy.
         for rule in rules:
+            seen_text: set[str] = set()
             for node in nodes:
+                if node.get("label") in TEXT_LABELS:
+                    text = " ".join(str(_node_text(node)).lower().split())
+                    if text in seen_text:
+                        continue
+                    if self._evaluate_rule(rule, node, graph_slice, deal_id, result):
+                        seen_text.add(text)
+                    continue
                 self._evaluate_rule(rule, node, graph_slice, deal_id, result)
         return result
 
@@ -121,12 +137,14 @@ class Engine:
 
     @staticmethod
     def _candidate_nodes(graph_slice: dict[str, Any]) -> list[dict[str, Any]]:
+        """Line items plus the text nodes ``disclosure.text_contains`` rules read."""
         nodes = graph_slice.get("nodes", [])
         if not isinstance(nodes, list):
             return []
-        line_items = [n for n in nodes if isinstance(n, dict) and n.get("label") == "LineItem"]
-        line_items.sort(key=lambda n: str(n.get("ulid", "")))
-        return line_items
+        wanted = {"LineItem"} | TEXT_LABELS
+        candidates = [n for n in nodes if isinstance(n, dict) and n.get("label") in wanted]
+        candidates.sort(key=lambda n: str(n.get("ulid", "")))
+        return candidates
 
     def _evaluate_rule(
         self,
@@ -135,7 +153,8 @@ class Engine:
         graph_slice: dict[str, Any],
         deal_id: str,
         result: RunResult,
-    ) -> None:
+    ) -> bool:
+        """Evaluate one rule on one node; True when it fired."""
         ctx = Context(node=node, graph_slice=graph_slice, deal_id=deal_id)
         try:
             fired = evaluate(rule.condition, ctx)
@@ -143,9 +162,9 @@ class Engine:
             log.warning(
                 "rule %s v%s failed on node %s: %s", rule.id, rule.version, node.get("ulid"), exc
             )
-            return
+            return False
         if not fired:
-            return
+            return False
         confidence = compute_confidence(rule.action.confidence_weight, node)
         input_refs = list(ctx.touched)
         if node.get("ulid") and node["ulid"] not in input_refs:
@@ -179,6 +198,7 @@ class Engine:
                     action_type="flag",
                 )
             )
+        return True
 
     def _build_adjustment(
         self,

@@ -236,7 +236,9 @@ class LLMCostTracker:
                 by_product_run[key] = by_product_run.get(key, 0.0) + cost
         by_product: dict[str, dict[str, float]] = {}
         for (product, _run), cost in by_product_run.items():
-            agg = by_product.setdefault(product, {"total_usd": 0.0, "runs": 0.0, "mean_cost_usd": 0.0})
+            agg = by_product.setdefault(
+                product, {"total_usd": 0.0, "runs": 0.0, "mean_cost_usd": 0.0}
+            )
             agg["total_usd"] += cost
             agg["runs"] += 1
         for agg in by_product.values():

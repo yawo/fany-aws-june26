@@ -1,21 +1,31 @@
 id: cfi.expense.add_back.one_off
-version: "1.0.0"
+version: 1.1.0
 name: One-off expense add-back
 ifrs_ref: IAS 1.99
 cfi_ref: CFI-EBITDA-1.2
 condition:
   op: and
   args:
-    - op: line_item.matches_canonical
-      canonical: [OperatingExpense, AdminExpense, OtherExpense]
-    - op: equals
-      left: { op: line_item.extra, key: one_off }
-      right: true
+  - op: line_item.matches_canonical
+    canonical:
+    - OtherOperatingExpense
+    - AdministrativeExpense
+  - op: equals
+    left:
+      op: line_item.extra
+      key: one_off
+    right: true
 action:
   type: adjustment
   target_line_item: self
-  delta: { op: negate, value: { op: line_item.value } }
-  impact_estimate: { op: abs, value: { op: line_item.value } }
+  delta:
+    op: negate
+    value:
+      op: line_item.value
+  impact_estimate:
+    op: abs
+    value:
+      op: line_item.value
   confidence_weight: 0.9
-rationale: "Non-recurring operating expense; add back to normalised EBITDA (IAS 1.99)."
+rationale: Non-recurring operating expense; add back to normalised EBITDA (IAS 1.99).
 source: cfi-base

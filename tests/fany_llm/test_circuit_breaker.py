@@ -142,7 +142,6 @@ class TestCircuitBreakerIntegration:
     def test_circuit_breaker_raises_open_error_when_open(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-
         monkeypatch.setattr("fany_llm.router.time.sleep", lambda _s: None)
         breaker = get_circuit_breaker("judgment")
         reset_circuit_breakers()
@@ -158,9 +157,7 @@ class TestCircuitBreakerIntegration:
         assert exc_info.value.category == "judgment"
         assert "Circuit breaker open" in str(exc_info.value)
 
-    def test_circuit_breaker_resets_on_success(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_circuit_breaker_resets_on_success(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from openai import InternalServerError
 
         monkeypatch.setattr("fany_llm.router.time.sleep", lambda _s: None)

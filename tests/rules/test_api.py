@@ -53,7 +53,7 @@ def test_run_endpoint_emits_adjustments_and_flags() -> None:
             {
                 "ulid": "01J0LI0000000000000000AA",
                 "label": "LineItem",
-                "canonical_ifrs": "OperatingExpense",
+                "canonical_ifrs": "OtherOperatingExpense",
                 "value": 250_000.0,
                 "currency": "EUR",
                 "ifrs_confidence": 1.0,
@@ -78,7 +78,7 @@ def test_feedback_endpoint_rejected_stages_new_version() -> None:
         "/rules/feedback",
         json={
             "rule_id": "cfi.expense.add_back.one_off",
-            "rule_version": "1.0.0",
+            "rule_version": "1.1.0",
             "decision": "rejected",
             "reason": "mis-classified",
             "analyst_id": "analyst-7",
@@ -91,7 +91,7 @@ def test_feedback_endpoint_rejected_stages_new_version() -> None:
     # Active release unchanged.
     current = client.get("/rules/releases/current").json()
     assert current["version"] == "1.0.0"
-    assert ("cfi.expense.add_back.one_off", "1.0.0") in [
+    assert ("cfi.expense.add_back.one_off", "1.1.0") in [
         tuple(k) for k in current["rules"] and [(r["id"], r["version"]) for r in current["rules"]]
     ]
 

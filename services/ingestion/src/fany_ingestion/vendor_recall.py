@@ -19,11 +19,32 @@ import threading
 # Legal-form suffixes stripped before fingerprinting, so "Acme SAS" and
 # "acme s.a.s." recall the same target. Lowercased, dots already removed.
 _LEGAL_FORMS = {
-    "sas", "sarl", "sa", "sca", "sasu", "eurl", "snc",  # FR
-    "gmbh", "ag", "kg", "ohg",  # DE
-    "ltd", "plc", "llp", "lp",  # UK
-    "inc", "llc", "corp", "co",  # US
-    "bv", "nv", "spa", "srl", "ab", "oy", "as",  # misc EU
+    "sas",
+    "sarl",
+    "sa",
+    "sca",
+    "sasu",
+    "eurl",
+    "snc",  # FR
+    "gmbh",
+    "ag",
+    "kg",
+    "ohg",  # DE
+    "ltd",
+    "plc",
+    "llp",
+    "lp",  # UK
+    "inc",
+    "llc",
+    "corp",
+    "co",  # US
+    "bv",
+    "nv",
+    "spa",
+    "srl",
+    "ab",
+    "oy",
+    "as",  # misc EU
 }
 
 

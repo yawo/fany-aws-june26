@@ -49,9 +49,7 @@ def test_unit_economics_reports_margin_per_product(runner) -> None:
 def test_quote_endpoint_is_the_sales_tool(runner) -> None:
     """AGENTS_28.4: revenue band × docs × depth → a clamped deterministic price."""
     client = TestClient(create_app(runner=runner))
-    body = client.get(
-        "/stats/quote", params={"revenue_band": "10-50m", "doc_count": 12}
-    ).json()
+    body = client.get("/stats/quote", params={"revenue_band": "10-50m", "doc_count": 12}).json()
     assert body["quote_cents"] == 1_140_000  # 900k base + 12 × 20k docs
     # Clamped to the PRD's published band on both ends.
     low = client.get(

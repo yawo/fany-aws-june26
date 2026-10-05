@@ -103,7 +103,7 @@ class _RedisAuditBus:
     def __init__(self, redis_url: str) -> None:
         import redis
 
-        self._r = redis.from_url(redis_url)
+        self._r = redis.from_url(redis_url)  # type: ignore[no-untyped-call]
 
     def publish(self, event: dict[str, Any]) -> None:
         import json

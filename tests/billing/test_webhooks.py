@@ -70,7 +70,11 @@ def test_invoice_paid_is_idempotent_on_retry(client, store) -> None:
     # delivered twice must allocate credits + record the invoice exactly once.
     completed = webhook_event(
         "checkout.session.completed",
-        {"id": "cs_1", "metadata": {"org_id": SEED_ORG_ID, "tier": "professional"}, "subscription": "sub_1"},
+        {
+            "id": "cs_1",
+            "metadata": {"org_id": SEED_ORG_ID, "tier": "professional"},
+            "subscription": "sub_1",
+        },
     )
     client.post(
         "/billing/webhooks/stripe",

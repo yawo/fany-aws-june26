@@ -1,20 +1,22 @@
 id: cfi.disclosure_related_party_loan
-version: "1.0.0"
+version: 1.1.0
 name: Related party loan disclosure
 ifrs_ref: IAS 24
 cfi_ref: CFI-DISC-1.6
 condition:
-  op: and
-  args:
-    - op: line_item.matches_canonical
-      canonical: [LoansToRelatedParties]
-    - op: gt
-      left: { op: line_item.value }
-      right: 0
+  op: disclosure.text_contains
+  needles:
+  - loans to related parties
+  - loan to a related party
+  - loans granted to related parties
+  - darlehen an nahestehende
+  - prêts aux parties liées
+  - leningen aan verbonden partijen
 action:
   type: flag
   category: related_party
   materiality: medium
   confidence_weight: 0.8
-  recommended_verification: "Ensure disclosures include nature, amounts, terms, and relationships (IAS 24)."
+  recommended_verification: Ensure disclosures include nature, amounts, terms, and relationships (IAS
+    24).
 source: cfi-base

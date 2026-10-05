@@ -85,9 +85,7 @@ def test_living_excel_recomputes_from_entry_multiple(
     assert ws["B17"].value == "=B16^(1/B9)-1"  # IRR from MOIC + hold
     # The input cells faithfully decompose the model's entry/exit values, so a
     # real spreadsheet recomputes a consistent MOIC/IRR when the multiple moves.
-    base = next(
-        (s for s in lbo.scenarios if "base" in s.scenario.value.lower()), lbo.scenarios[0]
-    )
+    base = next((s for s in lbo.scenarios if "base" in s.scenario.value.lower()), lbo.scenarios[0])
     entry_mult = _resolve(wb, ws["B4"].value)
     exit_mult = _resolve(wb, ws["B7"].value)
     entry_ev = ws["B3"].value * entry_mult  # =B3*B4

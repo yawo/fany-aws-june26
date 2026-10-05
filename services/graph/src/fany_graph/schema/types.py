@@ -101,6 +101,10 @@ class NodeProps(BaseModel):
     ifrs_confidence: float | None = None
     ifrs_rule_id: str | None = None
     jurisdiction: str | None = None
+    period: str | None = Field(
+        default=None,
+        description="Fiscal period of a LineItem value ('2018', '2018-Q3'); schema v1.2.0.",
+    )
     # Provenance (AGENTS_03).
     source_document_ulid: str | None = None
     page: int | None = None

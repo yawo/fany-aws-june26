@@ -8,4 +8,4 @@ migrations.
 from __future__ import annotations
 
 #: Current deployed schema version. Matches the last entry in MIGRATIONS.
-SCHEMA_VERSION: str = "1.1.0"
+SCHEMA_VERSION: str = "1.2.0"

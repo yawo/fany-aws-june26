@@ -186,9 +186,7 @@ def render_notification_email(
     template_data = DEFAULT_TEMPLATES.get(template_name)
     if template_data is None:
         # Fall back to a generic notification wrapper
-        body_html = env.from_string(
-            "<h2>{{ title }}</h2><p>{{ message }}</p>"
-        ).render(**context)
+        body_html = env.from_string("<h2>{{ title }}</h2><p>{{ message }}</p>").render(**context)
     else:
         body_html = env.from_string(template_data["body"]).render(**context)
 

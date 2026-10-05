@@ -92,9 +92,7 @@ def test_qa_endpoint_answers_and_records_history() -> None:
     from fany_graph.api.app import create_app
     from fastapi.testclient import TestClient
 
-    client = TestClient(
-        create_app(qa_retrieve=_deal_scoped_retriever, qa_synthesize=_synth)
-    )
+    client = TestClient(create_app(qa_retrieve=_deal_scoped_retriever, qa_synthesize=_synth))
     r = client.post(f"/deals/{DEAL_A}/qa", json={"question": "third-party acquiring exposure?"})
     assert r.status_code == 200
     body = r.json()
@@ -178,8 +176,11 @@ def test_qa_endpoint_binds_vector_store_by_default(registry) -> None:
     embedder = LocalHashEmbedder()
     store = InMemoryVectorStore()
     store.upsert(
-        ulid="e1", deal_id=DEAL_A, node_ulid="n1",
-        embedding=embedder.embed(["acquirer exposure"])[0], model_version="v1",
+        ulid="e1",
+        deal_id=DEAL_A,
+        node_ulid="n1",
+        embedding=embedder.embed(["acquirer exposure"])[0],
+        model_version="v1",
     )
     app = create_app(registry=registry)
     app.state.vector_store = store
@@ -207,12 +208,18 @@ def test_vector_store_retriever_is_deal_scoped_end_to_end() -> None:
         "nodeB": {"source_document_ulid": "B-secret", "page": 3, "quote": "deal B secret"},
     }
     store.upsert(
-        ulid="eA", deal_id=DEAL_A, node_ulid="nodeA",
-        embedding=embedder.embed(["third party acquirer exposure"])[0], model_version="v1",
+        ulid="eA",
+        deal_id=DEAL_A,
+        node_ulid="nodeA",
+        embedding=embedder.embed(["third party acquirer exposure"])[0],
+        model_version="v1",
     )
     store.upsert(
-        ulid="eB", deal_id=DEAL_B, node_ulid="nodeB",
-        embedding=embedder.embed(["deal B secret figure"])[0], model_version="v1",
+        ulid="eB",
+        deal_id=DEAL_B,
+        node_ulid="nodeB",
+        embedding=embedder.embed(["deal B secret figure"])[0],
+        model_version="v1",
     )
     retriever = VectorStoreRetriever(embedder, store, lambda ulid: nodes.get(ulid))
 

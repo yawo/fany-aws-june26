@@ -378,9 +378,7 @@ def create_app(
             Synthesizer,
             app.state.qa_synthesize or _build_default_synthesizer() or _default_synthesize,
         )
-        answer = answer_question(
-            body.question, deal_id, retrieve=retrieve, synthesize=synthesize
-        )
+        answer = answer_question(body.question, deal_id, retrieve=retrieve, synthesize=synthesize)
         app.state.qa_history.add(deal_id, answer)
         # AGENTS_21: every Q&A emits an audit envelope (question, answer,
         # citations, model, prompt version) — EU AI Act Art. 13 gold, and it
@@ -390,9 +388,7 @@ def create_app(
             # AGENTS_30.4: close the loop — the unanswerable question lands on
             # the coverage map as a requested-not-received candidate. Runs as a
             # background task so the blocking POST never stalls the event loop.
-            coverage_sink = (
-                getattr(app.state, "qa_coverage_sink", None) or _default_coverage_sink
-            )
+            coverage_sink = getattr(app.state, "qa_coverage_sink", None) or _default_coverage_sink
             background.add_task(_swallow, coverage_sink, deal_id, answer.question)
         return answer
 

@@ -58,11 +58,15 @@ def store() -> PostgresVersionStore:
 )
 def test_versions_survive_restart(store: PostgresVersionStore) -> None:
     store.record(
-        "d1", run_id="01J0RUN0000000000000000A1", document_set_hash="h1",
+        "d1",
+        run_id="01J0RUN0000000000000000A1",
+        document_set_hash="h1",
         adjusted_financials={"ebitda": 1.0},
     )
     store.record(
-        "d1", run_id="01J0RUN0000000000000000A2", document_set_hash="h2",
+        "d1",
+        run_id="01J0RUN0000000000000000A2",
+        document_set_hash="h2",
         adjusted_financials={"ebitda": 2.0},
     )
     from fany_config import get_settings

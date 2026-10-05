@@ -72,11 +72,16 @@ def test_idempotent_on_provenance_key(registry, ifrs) -> None:
     assert node_a.ulid == node_b.ulid
     assert created_a is True
     assert created_b is False
-    # The ULID is derived purely from the provenance key.
+    # The ULID is derived purely from the provenance key; for line items the
+    # key also carries the reported label + period, so two periods (or two
+    # labels mapping to one canonical) on one page are distinct facts.
     expected = deterministic_id(
         source="01J0DOC00000000000000000001",
         page=4,
         label="LineItem",
-        canonical_ifrs="Revenue",
+        canonical_ifrs="Revenue||",
     )
     assert node_a.ulid == expected
+    later, created = registry.write_extracted({**payload, "period": "2018"})
+    assert created is True
+    assert later.ulid != node_a.ulid

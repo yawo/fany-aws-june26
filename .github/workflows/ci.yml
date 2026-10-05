@@ -54,7 +54,7 @@ jobs:
       - name: Unit tests (hermetic; skips infra/load)
         run: uv run pytest tests -m "not integration and not load" -q
       - name: Wirecard e2e gate (M9)
-        run: REQUIRES_INFRA=1 uv run pytest tests/e2e/test_wirecard.py tests/e2e/test_red_flags.py -q
+        run: REQUIRES_INFRA=1 uv run pytest tests/e2e/test_wirecard_synthetic.py tests/e2e/test_red_flags.py -q
 
   integration:
     runs-on: ubuntu-latest

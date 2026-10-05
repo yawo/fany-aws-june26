@@ -130,9 +130,7 @@ class CircuitBreakerOpenError(Exception):
     def __init__(self, category: str, reset_in_seconds: float):
         self.category = category
         self.reset_in_seconds = reset_in_seconds
-        super().__init__(
-            f"Circuit breaker open for {category}; retry in {reset_in_seconds:.1f}s"
-        )
+        super().__init__(f"Circuit breaker open for {category}; retry in {reset_in_seconds:.1f}s")
 
 
 #: FULL_REVIEW_1 D4: retry on transient LLM failures (429 + 5xx + connection

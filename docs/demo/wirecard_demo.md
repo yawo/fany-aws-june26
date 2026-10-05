@@ -21,7 +21,7 @@ docker compose -f infra/docker-compose.yml up -d   # base infra
 make e2e                                          # the M9 gate (tests/e2e)
 ```
 
-The hermetic E2E suite (`tests/e2e/test_wirecard.py` + companions) runs
+The hermetic E2E suite (`tests/e2e/test_wirecard_synthetic.py` + companions) runs
 without `REQUIRES_INFRA=1`, so the demo can be shown from a laptop with
 nothing but `uv sync` + `make test`. The one-page + analysis-pack PDFs are
 produced in-memory by the `wirecard_run` fixture; open them from the
@@ -47,7 +47,7 @@ Wirecard fixture it reads, in order:
    entity ULID, resolvable via `GET /audit/trace/{entity_ulid}`.
 
 The one page is exactly one A4 sheet (AGENTS_09 success criterion; verified
-by `tests/e2e/test_wirecard.py::test_one_page_and_analysis_pack_pdfs_render`).
+by `tests/e2e/test_wirecard_synthetic.py::test_one_page_and_analysis_pack_pdfs_render`).
 
 ## The drill-down (analysis pack)
 
@@ -142,7 +142,7 @@ human-oversight loop is part of the trail, not a side channel.
 
 ```bash
 # Hermetic (CI-friendly, no infra):
-uv run pytest tests/e2e/test_wirecard.py -v
+uv run pytest tests/e2e/test_wirecard_synthetic.py -v
 
 # Full E2E (the one-command proof):
 docker compose -f infra/docker-compose.yml up -d

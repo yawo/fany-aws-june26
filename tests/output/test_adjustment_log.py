@@ -27,9 +27,7 @@ def test_adjustment_log_renders_in_pack(output_context: OutputContext, rendered)
         assert row.rule_id in text
 
 
-def test_adjustment_rows_carry_source_ref_footnote(
-    output_context: OutputContext, rendered
-) -> None:
+def test_adjustment_rows_carry_source_ref_footnote(output_context: OutputContext, rendered) -> None:
     """AGENTS_20: each adjustment line gets a short, chaseable [D#] footnote.
 
     A raw 26-char ULID is unchaseable in print; the inline marker is a short
@@ -52,7 +50,8 @@ def test_adjustment_rows_carry_source_ref_footnote(
 
 def test_meeting_and_screening_footnotes_carry_pages(output_context: OutputContext) -> None:
     meeting_text = "".join(
-        p.extract_text() or "" for p in PdfReader(io.BytesIO(meeting_pack_pdf(output_context))).pages
+        p.extract_text() or ""
+        for p in PdfReader(io.BytesIO(meeting_pack_pdf(output_context))).pages
     )
     screening_text = "".join(
         p.extract_text() or "" for p in PdfReader(io.BytesIO(screening_pdf(output_context))).pages
@@ -65,7 +64,7 @@ def test_meeting_and_screening_footnotes_carry_pages(output_context: OutputConte
 
 
 def test_confidence_band_thresholds() -> None:
-    from fany_output.pack_service import _confidence_band
+    from fany_output.contracts import confidence_band as _confidence_band
 
     assert _confidence_band(0.9) == "High"
     assert _confidence_band(0.7) == "Medium"

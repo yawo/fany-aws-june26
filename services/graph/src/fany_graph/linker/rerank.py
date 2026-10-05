@@ -3,6 +3,7 @@
 When COHERE_API_KEY is set, uses Cohere's rerank API. Otherwise falls back
 to a simple TF-IDF cosine similarity reranker using only stdlib.
 """
+
 from __future__ import annotations
 
 import logging
@@ -10,6 +11,7 @@ import math
 import os
 import re
 from collections import Counter
+from typing import Any
 
 log = logging.getLogger("fany_graph.linker.rerank")
 
@@ -20,7 +22,7 @@ def _tokenize(text: str) -> list[str]:
     return [t.lower() for t in _TOKEN_RE.findall(text)]
 
 
-def _tfidf_rerank(query: str, candidates: list[dict], top_k: int) -> list[dict]:
+def _tfidf_rerank(query: str, candidates: list[dict[str, Any]], top_k: int) -> list[dict[str, Any]]:
     """TF-IDF cosine similarity reranker (stdlib only)."""
     query_tokens = _tokenize(query)
     if not query_tokens or not candidates:
@@ -50,7 +52,9 @@ def _tfidf_rerank(query: str, candidates: list[dict], top_k: int) -> list[dict]:
         doc_tf = Counter(tokens)
         doc_vec = {t: tf * idf.get(t, 1.0) for t, tf in doc_tf.items()}
         # Cosine similarity
-        dot = sum(query_vec.get(t, 0.0) * doc_vec.get(t, 0.0) for t in set(query_vec) | set(doc_vec))
+        dot = sum(
+            query_vec.get(t, 0.0) * doc_vec.get(t, 0.0) for t in set(query_vec) | set(doc_vec)
+        )
         norm_q = math.sqrt(sum(v * v for v in query_vec.values())) or 1.0
         norm_d = math.sqrt(sum(v * v for v in doc_vec.values())) or 1.0
         scored.append((dot / (norm_q * norm_d), i))
@@ -59,7 +63,9 @@ def _tfidf_rerank(query: str, candidates: list[dict], top_k: int) -> list[dict]:
     return [candidates[i] for _, i in scored[:top_k]]
 
 
-def _cohere_rerank(query: str, candidates: list[dict], top_k: int, api_key: str) -> list[dict]:
+def _cohere_rerank(
+    query: str, candidates: list[dict[str, Any]], top_k: int, api_key: str
+) -> list[dict[str, Any]]:
     """Rerank via Cohere rerank API (httpx POST)."""
     import httpx
 
@@ -93,7 +99,7 @@ def _cohere_rerank(query: str, candidates: list[dict], top_k: int, api_key: str)
         return _tfidf_rerank(query, candidates, top_k)
 
 
-def rerank(query: str, candidates: list[dict], top_k: int = 10) -> list[dict]:
+def rerank(query: str, candidates: list[dict[str, Any]], top_k: int = 10) -> list[dict[str, Any]]:
     """Rerank candidates by relevance to query.
 
     Uses Cohere rerank API when COHERE_API_KEY is set, otherwise falls back

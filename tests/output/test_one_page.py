@@ -56,8 +56,19 @@ def test_one_page_contains_bottom_line(rendered) -> None:
     assert "Signal:" in text
 
 
-def test_one_page_contains_valuation_range(rendered) -> None:
+def test_one_page_withholds_valuation_by_default(rendered) -> None:
+    """REVIEW_OPUS_OCT H4: no DCF/LBO range on top of an unvalidated EBITDA."""
     text = _one_page_text(rendered)
+    assert "Valuation range" not in text
+    assert "DCF equity value" not in text
+
+
+def test_one_page_contains_valuation_range_when_enabled(output_context) -> None:
+    from fany_output.render import PackRenderer
+
+    ctx = output_context.model_copy(deep=True)
+    ctx.signal.valuation.withheld = False
+    text = _one_page_text(PackRenderer().render(ctx))
     assert "Valuation range" in text
     assert "DCF equity value" in text
 

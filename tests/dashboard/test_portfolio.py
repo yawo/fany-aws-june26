@@ -80,9 +80,9 @@ def test_snapshot_writer_records_and_lists(service) -> None:
         json={"period": "2026-Q1", "adjusted_financials": _af("d0", 2_000_000, one_off=False)},
     )
     assert resp.status_code == 201
-    snaps = client.get(
-        f"/portfolio/{company_id}/snapshots", headers=HEADERS, params=SCOPE
-    ).json()["snapshots"]
+    snaps = client.get(f"/portfolio/{company_id}/snapshots", headers=HEADERS, params=SCOPE).json()[
+        "snapshots"
+    ]
     assert [s["period"] for s in snaps] == ["2026-Q1"]
 
 
@@ -96,9 +96,9 @@ def test_reupload_replaces_period(service) -> None:
             params=SCOPE,
             json={"period": "2026-Q1", "adjusted_financials": _af("d0", ebitda, one_off=False)},
         )
-    snaps = client.get(
-        f"/portfolio/{company_id}/snapshots", headers=HEADERS, params=SCOPE
-    ).json()["snapshots"]
+    snaps = client.get(f"/portfolio/{company_id}/snapshots", headers=HEADERS, params=SCOPE).json()[
+        "snapshots"
+    ]
     assert len(snaps) == 1  # replaced, not duplicated
 
 
@@ -184,9 +184,7 @@ def test_cross_fund_access_denied(service) -> None:
     company_id = _seed_company(client)
     other = {"fund_id": OTHER_FUND}
     assert (
-        client.get(
-            f"/portfolio/{company_id}/snapshots", headers=HEADERS, params=other
-        ).status_code
+        client.get(f"/portfolio/{company_id}/snapshots", headers=HEADERS, params=other).status_code
         == 404
     )
     resp = client.post(

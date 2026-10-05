@@ -97,9 +97,7 @@ class VersionStore:
         rate = round(converted / screened, 4) if screened else 0.0
         return {"screened": screened, "converted": converted, "conversion_rate": rate}
 
-    def usage_rollup(
-        self, deal_ids: list[str], *, now: datetime | None = None
-    ) -> dict[str, int]:
+    def usage_rollup(self, deal_ids: list[str], *, now: datetime | None = None) -> dict[str, int]:
         """AGENTS_29.1 renewal metric: runs an org executed, by mode, QoQ.
 
         Org-scoped by the caller-supplied ``deal_ids`` (same posture as the

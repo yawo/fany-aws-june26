@@ -1,21 +1,22 @@
 id: cfi.expense.add_back.ias12_tax_rate_change
-version: "1.0.0"
+version: 2.0.0
 name: IAS 12 enacted tax-rate change remeasurement add-back
 ifrs_ref: IAS 12
 cfi_ref: CFI-EBITDA-1.13
 condition:
-  op: and
-  args:
-    - op: line_item.matches_canonical
-      canonical: [IncomeTaxExpense, DeferredTaxLiabilities]
-    - op: equals
-      left: { op: line_item.extra, key: rate_change_remeasurement }
-      right: true
+  op: disclosure.text_contains
+  needles:
+  - change in tax rate
+  - tax rate change
+  - changes in tax rates
+  - remeasurement of deferred tax
+  - steuersatzänderung
+  - changement de taux d'impôt
 action:
-  type: adjustment
-  target_line_item: self
-  delta: { op: negate, value: { op: line_item.value } }
-  impact_estimate: { op: abs, value: { op: line_item.value } }
-  confidence_weight: 0.85
-rationale: "A deferred tax remeasurement triggered by an enacted tax-rate change is a one-off, non-cash item. Add back to normalised EBITDA and re-derive the recurring effective tax rate (IAS 12)."
+  type: flag
+  category: tax_rate_change
+  materiality: low
+  confidence_weight: 0.6
+  recommended_verification: Tax-rate remeasurement disclosed; exclude its one-off effect from normalised
+    earnings (IAS 12.47).
 source: cfi-base

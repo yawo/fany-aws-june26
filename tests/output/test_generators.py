@@ -79,14 +79,25 @@ def _af(ebitda: float, adjustments: list, flags: list) -> AdjustedFinancials:
 
 def _flag(cat: str) -> FlagLine:
     return FlagLine(
-        deal_id=DEAL, target_ulid=cat, category=cat, materiality="high",
-        confidence=0.8, recommended_verification="ask",
+        deal_id=DEAL,
+        target_ulid=cat,
+        category=cat,
+        materiality="high",
+        confidence=0.8,
+        recommended_verification="ask",
     )
 
 
 def test_delta_memo_shows_ebitda_movement() -> None:
-    a1 = AdjustmentLine(deal_id=DEAL, line_item_ulid="L1", delta_amount=-1.0,
-                        rationale="x", confidence=0.9, rule_id="R1", agent_name="expense")
+    a1 = AdjustmentLine(
+        deal_id=DEAL,
+        line_item_ulid="L1",
+        delta_amount=-1.0,
+        rationale="x",
+        confidence=0.9,
+        rule_id="R1",
+        agent_name="expense",
+    )
     v1 = _af(14.2, [a1], [_flag("related_party")])
     v2 = _af(12.9, [], [_flag("related_party"), _flag("going_concern")])
     diff = diff_analyses(v1, v2, from_version=1, to_version=2)

@@ -97,7 +97,7 @@ ci: ## Run the hermetic CI gate (lint + typecheck + unit + e2e + portal)
 	uv run mypy --strict packages
 	uv run mypy --strict --config-file=pyproject.toml services/ingestion/src/fany_ingestion services/graph/src/fany_graph services/agents/src/fany_agents services/models/src/fany_models services/audit/src/fany_audit services/output/src/fany_output services/portal/src/fany_portal services/dashboard/src/fany_dashboard services/settings/src/fany_settings services/admin/src/fany_admin services/auth/src/fany_auth services/billing/src/fany_billing services/teams/src/fany_teams services/integrations/src/fany_integrations services/branding/src/fany_branding services/notifications/src/fany_notifications services/rules/src/fany_rules
 	uv run pytest tests -m "not integration and not load" -q
-	REQUIRES_INFRA=1 uv run pytest tests/e2e/test_wirecard.py tests/e2e/test_red_flags.py -q
+	REQUIRES_INFRA=1 uv run pytest tests/e2e/test_wirecard_synthetic.py tests/e2e/test_red_flags.py -q
 	cd portal && npx vitest run
 
 smoke: ## Hit the smoke service health endpoints

@@ -1,21 +1,22 @@
 id: cfi.expense.capitalised_support
-version: "1.0.0"
+version: 1.1.0
 name: Capitalised overhead allocation
 ifrs_ref: IAS 2
 cfi_ref: CFI-EXP-1.2
 condition:
-  op: and
-  args:
-    - op: line_item.matches_canonical
-      canonical: [CapitalisedOverhead]
-    - op: ratio_gt
-      numerator: { op: line_item.value }
-      denominator: { op: relative.value, canonical: TotalOverhead }
-      threshold: 0.15
+  op: disclosure.text_contains
+  needles:
+  - capitalised overhead
+  - overheads capitalised
+  - capitalized overhead
+  - own work capitalised
+  - aktivierte eigenleistungen
+  - production immobilisée
 action:
   type: flag
   category: cost_allocation
   materiality: medium
   confidence_weight: 0.7
-  recommended_verification: "Verify overhead allocation basis; consider if allocation reflects actual resource use (IAS 2)."
+  recommended_verification: Verify overhead allocation basis; consider if allocation reflects actual resource
+    use (IAS 2).
 source: cfi-base

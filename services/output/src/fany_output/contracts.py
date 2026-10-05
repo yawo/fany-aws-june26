@@ -99,6 +99,19 @@ def signal_for(
     return Signal.PROCEED
 
 
+def confidence_band(confidence: float) -> str:
+    """The PRD's three confidence labels.
+
+    Confidences are not calibrated against analyst feedback yet, so outputs
+    show the band only, never two-decimal pseudo-precision (REVIEW_OPUS_OCT M3).
+    """
+    if confidence >= 0.8:
+        return "High"
+    if confidence >= 0.6:
+        return "Medium"
+    return "Requires Verification"
+
+
 def _delta_pct(reported: float | None, adjusted: float | None) -> float | None:
     if reported is None or adjusted is None or abs(reported) < 1e-9:
         return None
@@ -140,6 +153,13 @@ class ValuationRange(BaseModel):
     dcf_run_id: str | None = None
     lbo_run_id: str | None = None
     citation: Citation | None = None
+    withheld: bool = Field(
+        default=False,
+        description=(
+            "True when the deal signal hides the DCF/LBO range (REVIEW_OPUS_OCT H4: "
+            "no valuation on top of an unvalidated EBITDA; FANY_SIGNAL_VALUATION=1 shows it)."
+        ),
+    )
 
 
 class BridgeStep(BaseModel):
@@ -164,8 +184,10 @@ class BridgeStep(BaseModel):
 class EBITDABridge(BaseModel):
     """Reported -> adjusted EBITDA waterfall (PRD Layer 2 §QoE bridge)."""
 
-    reported_ebitda: float
-    adjusted_ebitda: float
+    reported_ebitda: float | None = Field(
+        ..., description="None when the filings give no EBITDA (no EBIT + D&A pair)."
+    )
+    adjusted_ebitda: float | None
     delta_pct: float | None
     materiality_flag: str = Field(..., description="'material' | 'immaterial'.")
     steps: list[BridgeStep]

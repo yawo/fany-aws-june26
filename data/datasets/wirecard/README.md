@@ -1,7 +1,7 @@
 # Wirecard dataset (AGENTS_11)
 
 `data/datasets/wirecard/` is the Wirecard AG 2016-2018 demo/validation
-dataset for the Fany E2E gate (`tests/e2e/test_wirecard.py`) and the demo
+dataset for the Fany E2E gate (`tests/e2e/test_wirecard_synthetic.py`) and the demo
 script (`docs/demo/wirecard_demo.md`).
 
 ## Why a synthetic fixture, not the raw PDFs

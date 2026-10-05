@@ -82,9 +82,7 @@ def _assumption_value(result: LBOResult, key_leaf: str, default: float) -> float
     return default
 
 
-def _live_lbo_sheet(
-    wb: Workbook, result: LBOResult, assumptions_index: dict[str, int]
-) -> None:
+def _live_lbo_sheet(wb: Workbook, result: LBOResult, assumptions_index: dict[str, int]) -> None:
     """AGENTS_26 living Excel: a bullet-LBO model in *formulas*.
 
     Change the entry multiple (B4) and Excel/LibreOffice recomputes entry EV →
@@ -117,21 +115,21 @@ def _live_lbo_sheet(
 
     ws.append(["Live LBO model — edit the inputs; outputs recompute (no macros)"])
     ws.append(["Input", "Value"])
-    ws.append(["Entry EBITDA", entry_ebitda])            # B3
-    ws.append(["Entry multiple (x)", entry_multiple_cell])    # B4  <- the driving input
+    ws.append(["Entry EBITDA", entry_ebitda])  # B3
+    ws.append(["Entry multiple (x)", entry_multiple_cell])  # B4  <- the driving input
     ws.append(["Net debt at entry", base.entry_ev - base.entry_equity])  # B5
-    ws.append(["Exit EBITDA", exit_ebitda])              # B6
-    ws.append(["Exit multiple (x)", exit_multiple_cell]) # B7
-    ws.append(["Net debt at exit", base.exit_ev - base.exit_equity])     # B8
-    ws.append(["Hold (years)", hold_cell])               # B9
+    ws.append(["Exit EBITDA", exit_ebitda])  # B6
+    ws.append(["Exit multiple (x)", exit_multiple_cell])  # B7
+    ws.append(["Net debt at exit", base.exit_ev - base.exit_equity])  # B8
+    ws.append(["Hold (years)", hold_cell])  # B9
     ws.append([])
     ws.append(["Output", "Formula"])
-    ws.append(["Entry EV", "=B3*B4"])                    # B12
-    ws.append(["Entry equity", "=B12-B5"])               # B13
-    ws.append(["Exit EV", "=B6*B7"])                     # B14
-    ws.append(["Exit equity", "=B14-B8"])                # B15
-    ws.append(["MOIC", "=B15/B13"])                      # B16
-    ws.append(["IRR", "=B16^(1/B9)-1"])                  # B17
+    ws.append(["Entry EV", "=B3*B4"])  # B12
+    ws.append(["Entry equity", "=B12-B5"])  # B13
+    ws.append(["Exit EV", "=B6*B7"])  # B14
+    ws.append(["Exit equity", "=B14-B8"])  # B15
+    ws.append(["MOIC", "=B15/B13"])  # B16
+    ws.append(["IRR", "=B16^(1/B9)-1"])  # B17
     _style_header(ws, 2)
 
 

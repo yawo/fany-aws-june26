@@ -5,9 +5,14 @@
   "via": "docling-fixture",
   "tables": [
     {
-      "caption": "Consolidated Statement of Comprehensive Income (IFRS)",
+      "caption": "Consolidated Statement of Comprehensive Income (IFRS) (in EUR m)",
       "page": 4,
       "rows": [
+        [
+          "in EUR m",
+          "2017",
+          "2016"
+        ],
         [
           "Umsatzerlöse",
           "1.750,3",
@@ -66,9 +71,14 @@
       ]
     },
     {
-      "caption": "Consolidated Statement of Cash Flows",
+      "caption": "Consolidated Statement of Cash Flows (in EUR m)",
       "page": 5,
       "rows": [
+        [
+          "in EUR m",
+          "2017",
+          "2016"
+        ],
         [
           "Cashflow aus betrieblicher Tätigkeit",
           "180,0",
@@ -87,9 +97,14 @@
       ]
     },
     {
-      "caption": "Consolidated Balance Sheet (Auszug)",
+      "caption": "Consolidated Balance Sheet (Auszug) (in EUR m)",
       "page": 6,
       "rows": [
+        [
+          "in EUR m",
+          "2017",
+          "2016"
+        ],
         [
           "Goodwill",
           "800,0",

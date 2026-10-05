@@ -22,12 +22,11 @@ class CapturingSink(NullNotificationSink):
 
 
 def _account(store: InMemoryBillingStore, *, days: int, status: str = "active") -> None:
-    store.create_account(
-        BillingAccountCreate(organization_id=ORG, stripe_customer_id="cust-1")
-    )
+    store.create_account(BillingAccountCreate(organization_id=ORG, stripe_customer_id="cust-1"))
     end = (NOW + timedelta(days=days)).isoformat()
     store.update_account_by_org(
-        ORG, BillingAccountUpdate(status=status, current_period_end=end)  # type: ignore[arg-type]
+        ORG,
+        BillingAccountUpdate(status=status, current_period_end=end),  # type: ignore[arg-type]
     )
 
 

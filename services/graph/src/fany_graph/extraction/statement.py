@@ -1,29 +1,46 @@
-"""Statement parser (AGENTS_03).
+"""Statement parser (AGENTS_03, rewritten for REVIEW_OPUS_OCT C3).
 
-Extracts balance sheet, P&L, and cash-flow line items from Docling JSON
-emitted by AGENTS_01. The Docling payload (see
-:mod:`fany_ingestion.extractor`) is::
+Extracts balance sheet, P&L and cash-flow line items from the Docling JSON
+emitted by AGENTS_01::
 
     {
       "text_blocks": [{"text": str, "page": int, "bbox": [..]}],
       "tables":       [{"rows": [[str,...],...], "page": int, "caption": str|None}],
-      "pages": int,
-      "kind": str,
-      "confidence": float,
-      "via": str,
+      "kind": str, "extra": {"fiscal_year": "2018", ...}, ...
     }
 
-The parser walks tables looking for ``(label, value)`` pairs, normalises each
-label via AGENTS_02's IFRS service, and emits :class:`ExtractedLineItem`
-records with page-level provenance. Statement kind is inferred from the
-document kind + table caption keywords.
+What a real annual-report table looks like, and how each part is read:
+
+* **Header row(s)** carry the periods (``2018 | 2017``, ``FY2018``,
+  ``31.12.2018``, ``2017/18``, ``Q3 2018``) and often a ``Note`` column and the
+  scale (``in EUR m``, ``TEUR``, ``€'000``). Columns are mapped to periods from
+  the header; ``Note``/``Anhang``/``Annexe`` columns are skipped. Without a
+  header, the first value column is the document's fiscal year and each next
+  one a year earlier; a leading column of small note references is skipped.
+* **Numbers** are locale-aware: a separator followed by exactly three digits
+  is a thousands separator (``2.016.190``, ``2,016,190``, ``1.234``), the other
+  one is the decimal (``1.750,3``); spaces/apostrophes group thousands;
+  ``(1,234)`` and a trailing minus are negative; ``–``/``-`` alone is zero.
+* **Scale** (caption, header or cell) is applied so values are stored in units.
+* **Statement kind** comes from the caption, else the header, else a vote over
+  the row labels (a caption-less balance sheet is no longer labelled P&L).
+
+One line item is emitted per (label, primary period) a document reports. The
+comparative columns ride along as ``extra.prior_value`` / ``extra.prior_period``
+/ ``extra.comparatives`` so a single annual report supports growth, DSO-trend
+and divergence checks, while two consecutive reports never double-count the
+year they share. Expense values follow the sign convention in
+:mod:`fany_config.financials` (expenses negative).
 """
 
 from __future__ import annotations
 
 import logging
 import re
+from dataclasses import dataclass, field
 from typing import Any
+
+from fany_config.financials import signed_value
 
 from fany_graph.extraction.models import (
     ExtractedLineItem,
@@ -34,74 +51,443 @@ from fany_graph.ifrs import IFRSNormaliser
 
 log = logging.getLogger("fany_graph.extraction.statement")
 
-#: Regex for a number with optional thousands separators + currency.
-_NUMBER_RE = re.compile(r"-?\d{1,3}(?:[.,\s]\d{3})*(?:[.,]\d+)?|-?\d+(?:[.,]\d+)?")
-
-#: Caption keywords -> statement kind (AGENTS_02 statement kinds).
+#: Caption/header keywords -> statement kind.
 _CAPTION_KIND: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(r"balance\s+sheet|bilan|bilanz", re.I), "bs"),
-    (re.compile(r"profit\s+(?:and|&)\s+loss|income\s+statement|r[e\u00e9]sultat", re.I), "pl"),
-    (re.compile(r"cash\s+flow|tr[e\u00e9]sorerie", re.I), "cf"),
+    (
+        re.compile(
+            r"cash\s*flows?|kapitalfluss|geldfluss|tr[eé]sorerie|kasstroom|kasstromen",
+            re.I,
+        ),
+        "cf",
+    ),
+    (
+        re.compile(
+            r"balance\s+sheet|financial\s+position|bilan|bilanz|balans|"
+            r"situation\s+financi[eè]re|vermögenslage",
+            re.I,
+        ),
+        "bs",
+    ),
+    (
+        re.compile(
+            r"profit\s+(?:and|&|or)\s+loss|income\s+statement|comprehensive\s+income|"
+            r"statement\s+of\s+(?:operations|earnings)|gewinn-?\s*und\s+verlust|"
+            r"gesamtergebnis|r[eé]sultat|winst-?\s*en\s+verlies|resultatenrekening",
+            re.I,
+        ),
+        "pl",
+    ),
 ]
 
+#: Row-label keywords that vote for a statement kind when there is no caption.
+_LABEL_VOTES: dict[str, tuple[str, ...]] = {
+    "bs": (
+        "assets",
+        "liabilities",
+        "equity",
+        "receivable",
+        "inventor",
+        "goodwill",
+        "payable",
+        "provision",
+        "aktiva",
+        "passiva",
+        "eigenkapital",
+        "forderungen",
+        "vorräte",
+        "verbindlichkeiten",
+        "rückstellungen",
+        "actif",
+        "passif",
+        "capitaux propres",
+        "créances",
+        "stocks",
+        "dettes",
+        "activa",
+        "eigen vermogen",
+        "vorderingen",
+        "voorraden",
+        "schulden",
+    ),
+    "pl": (
+        "revenue",
+        "sales",
+        "turnover",
+        "expense",
+        "cost of",
+        "profit",
+        "income tax",
+        "ebit",
+        "umsatz",
+        "erlöse",
+        "aufwand",
+        "ergebnis",
+        "jahresüberschuss",
+        "chiffre d'affaires",
+        "charges",
+        "résultat",
+        "produits",
+        "omzet",
+        "kosten",
+        "opbrengsten",
+        "winst",
+    ),
+    "cf": (
+        "cash flow",
+        "cashflow",
+        "operating activities",
+        "investing activities",
+        "financing activities",
+        "mittelzufluss",
+        "mittelabfluss",
+        "flux de trésorerie",
+        "kasstroom",
+        "dividends paid",
+    ),
+}
 
-def infer_statement_kind(doc_kind: str, caption: str | None) -> str:
-    """Infer the statement kind (bs|pl|cf) from doc kind + caption keywords."""
+#: Scale markers -> multiplier (checked largest first).
+_SCALES: list[tuple[re.Pattern[str], float]] = [
+    (re.compile(r"\b(?:bn|billions?|mrd\.?|milliards?)\b", re.I), 1e9),
+    (
+        re.compile(
+            r"(?:\b(?:eur|usd|gbp|chf)\s*m\b|[€$£]\s*m\b|\bm\s*[€$£]|\bm(?:eur|usd)\b|"
+            r"\bmillions?\b|\bmio\.?(?!\w)|\bmn\b|\bmln\b|\bin\s+m\b|\d\s*m\b)",
+            re.I,
+        ),
+        1e6,
+    ),
+    (
+        re.compile(
+            r"(?:\bteur\b|\bt€|\bk€|\bkeur\b|\b(?:eur|€)\s*k\b|\btsd\.?(?!\w)|\bthousands?\b|"
+            r"\bmilliers\b|[€$£]\s*'?000\b|\b(?:eur|usd|gbp)\s*'?000\b|\b000s\b|"
+            r"x\s*1[.,]000\b|\bduizenden\b)",
+            re.I,
+        ),
+        1e3,
+    ),
+]
+
+_CURRENCIES: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"\busd\b|us\$|\$", re.I), "USD"),
+    (re.compile(r"\bgbp\b|£", re.I), "GBP"),
+    (re.compile(r"\bchf\b", re.I), "CHF"),
+    (re.compile(r"eur|€", re.I), "EUR"),
+]
+
+_YEAR_RE = re.compile(r"(?<!\d)((?:19|20)\d{2})(?:\s*/\s*((?:19|20)?\d{2}))?(?!\d)")
+_FY_SHORT_RE = re.compile(r"\b(?:FY|GJ|EX)\s*'?(\d{2})\b", re.I)
+_SUBPERIOD_RE = re.compile(r"\b(?:([QH])\s*([1-4])|([1-4])\s*([QH]))\b", re.I)
+_NOTE_HEADER_RE = re.compile(
+    r"^(?:notes?|note\s*n[°o]?|anm(?:erkung)?\.?|anhang|annexe|toelichting|ref\.?|tz\.?|nr\.?)$",
+    re.I,
+)
+_NOTE_REF_RE = re.compile(r"^\(?\d{1,2}(?:\.\d{1,2})?[a-z]?\)?$")
+_ENUM_PREFIX_RE = re.compile(r"^\s*(?:\d{1,2}[.)]|[a-z][.)]|[IVX]{1,4}\.)\s+", re.I)
+_FOOTNOTE_MARK_RE = re.compile(r"[\s*†‡¹²³⁴⁵⁶⁷⁸⁹⁰]+$")
+_DASHES = frozenset({"-", "–", "—", "−", "‒", "--"})
+_UNIT_TOKENS_RE = re.compile(
+    r"(?i)\b(?:eur|usd|gbp|chf|teur|keur|tsd|mio|mrd|bn|mn|mln)\b\.?|[€$£¥]|\bk(?=€)|\bt(?=€)|"
+    r"(?<=\d)\s*[mk]\b|\b[mk]\b"
+)
+
+
+# --------------------------------------------------------------------------- cells
+
+
+def parse_amount(raw: Any) -> float | None:
+    """Parse one statement cell into a float (sign applied, scale *not* applied).
+
+    Returns ``None`` for text, percentages and empty cells; a lone dash is 0.
+    """
+    if raw is None:
+        return None
+    text = str(raw).strip()
+    for space in (" ", " ", " "):
+        text = text.replace(space, " ")
+    if not text:
+        return None
+    if text in _DASHES:
+        return 0.0
+    text = _FOOTNOTE_MARK_RE.sub("", text)
+    if text.endswith("%"):
+        return None
+    negative = False
+    text = _UNIT_TOKENS_RE.sub("", text).strip()
+    for dash in ("−", "–", "—"):
+        text = text.replace(dash, "-")
+    if text.startswith("(") and text.endswith(")"):
+        negative, text = True, text[1:-1].strip()
+    if text.startswith("-"):
+        negative, text = not negative, text[1:].strip()
+    elif text.endswith("-"):  # German trailing minus: "1.234-"
+        negative, text = True, text[:-1].strip()
+    text = text.lstrip("+").strip()
+    if not re.fullmatch(r"\d[\d.,' ]*", text):
+        return None
+    if re.search(r"[ ']", text):
+        if not re.fullmatch(r"\d{1,3}(?:[ ']\d{3})+(?:[.,]\d+)?", text):
+            return None
+        text = re.sub(r"[ ']", "", text)
+    if "." in text and "," in text:
+        decimal = "," if text.rfind(",") > text.rfind(".") else "."
+        thousands = "." if decimal == "," else ","
+        text = text.replace(thousands, "").replace(decimal, ".")
+    elif "." in text or "," in text:
+        sep = "," if "," in text else "."
+        parts = text.split(sep)
+        if len(parts) > 2:
+            if not all(len(p) == 3 for p in parts[1:]):
+                return None
+            text = "".join(parts)
+        elif len(parts[1]) == 3 and parts[0] not in ("", "0"):
+            text = "".join(parts)  # "1.234" / "2,016" -> thousands separator
+        else:
+            text = f"{parts[0] or '0'}.{parts[1]}"
+    try:
+        value = float(text)
+    except ValueError:
+        return None
+    return -value if negative else value
+
+
+def scale_of(text: str | None) -> float | None:
+    """The multiplier a caption/header/cell declares (``TEUR`` -> 1000), if any."""
+    if not text:
+        return None
+    for pattern, factor in _SCALES:
+        if pattern.search(text):
+            return factor
+    return None
+
+
+def currency_of(text: str | None) -> str | None:
+    if not text:
+        return None
+    for pattern, code in _CURRENCIES:
+        if pattern.search(text):
+            return code
+    return None
+
+
+def period_of(text: str | None) -> str | None:
+    """Fiscal period named in a header cell: ``"2018"``, ``"2018-Q3"`` or None."""
+    if not text:
+        return None
+    cell = str(text).strip()
+    year: str | None = None
+    match = _YEAR_RE.search(cell)
+    if match:
+        start, end = match.group(1), match.group(2)
+        if end:  # "2017/18" or "2017/2018" -> the year the fiscal year ends in
+            year = end if len(end) == 4 else start[:2] + end
+        else:
+            year = start
+    else:
+        short = _FY_SHORT_RE.search(cell)
+        if short:
+            year = f"20{short.group(1)}"
+    if year is None:
+        return None
+    sub = _SUBPERIOD_RE.search(cell)
+    if sub:
+        kind = (sub.group(1) or sub.group(4)).upper()
+        number = sub.group(2) or sub.group(3)
+        return f"{year}-{kind}{number}"
+    return year
+
+
+def _previous(period: str | None) -> str | None:
+    if not period or not period[:4].isdigit():
+        return None
+    return f"{int(period[:4]) - 1}{period[4:]}"
+
+
+def _clean_label(raw: str) -> str:
+    label = _ENUM_PREFIX_RE.sub("", raw)
+    label = _FOOTNOTE_MARK_RE.sub("", label)
+    return " ".join(label.split())
+
+
+def _is_period_or_blank(cell: str) -> bool:
+    return not cell or period_of(cell) is not None or parse_amount(cell) is None
+
+
+# --------------------------------------------------------------------------- tables
+
+
+@dataclass
+class ParsedRow:
+    """One statement row: label, primary-period value and comparatives (in units)."""
+
+    label: str
+    value: float
+    period: str | None
+    comparatives: dict[str, float] = field(default_factory=dict)
+    prior_value: float | None = None
+    prior_period: str | None = None
+
+
+@dataclass
+class ParsedTable:
+    rows: list[ParsedRow]
+    statement_kind: str
+    scale: float
+    currency: str | None
+    period: str | None
+
+
+def infer_statement_kind(
+    doc_kind: str, caption: str | None, rows: list[list[str]] | None = None
+) -> str:
+    """Statement kind (bs|pl|cf) from caption keywords, else a row-label vote."""
     text = (caption or "").strip()
     for pattern, kind in _CAPTION_KIND:
         if pattern.search(text):
             return kind
+    if rows:
+        votes = {kind: 0 for kind in _LABEL_VOTES}
+        for row in rows:
+            label = str(row[0]).lower() if row else ""
+            for kind, words in _LABEL_VOTES.items():
+                votes[kind] += any(w in label for w in words)
+        best = max(votes, key=lambda k: votes[k])
+        if votes[best] > 0:
+            return best
     return "pl"
 
 
-def _clean_value(raw: str) -> float | None:
-    """Parse a numeric string into a float, or None if not numeric."""
-    if raw is None:
-        return None
-    text = raw.strip()
-    if not text:
-        return None
-    text = re.sub(r"[\u20ac$\u00a3\u00a5\s]", "", text)
-    if "," in text and "." in text:
-        if text.rfind(",") > text.rfind("."):
-            text = text.replace(".", "").replace(",", ".")
+def _find_header(
+    rows: list[list[str]],
+) -> tuple[int, dict[int, str], set[int]]:
+    """``(header_index, {column: period}, note_columns)``; index -1 when no header.
+
+    The header is searched only above the first data row (a label followed by
+    an amount), so a stray year row inside a table is never taken for it.
+    """
+    note_cols: set[int] = set()
+    for idx, row in enumerate(rows[:6]):
+        cells = [str(c).strip() for c in row]
+        note_cols |= {j for j, c in enumerate(cells) if j > 0 and _NOTE_HEADER_RE.match(c)}
+        periods = {j: p for j, c in enumerate(cells) if j > 0 and (p := period_of(c))}
+        if periods and all(_is_period_or_blank(c) for c in cells[1:]):
+            return idx, periods, note_cols
+        if cells and cells[0] and parse_amount(cells[0]) is None:
+            if any(parse_amount(c) is not None for c in cells[1:]) and not periods:
+                break  # first data row reached
+    return -1, {}, note_cols
+
+
+def _note_columns(rows: list[list[str]]) -> set[int]:
+    """Columns whose every non-empty cell is a note reference (``5``, ``5.1``, ``(12)``)."""
+    width = max((len(r) for r in rows), default=0)
+    out: set[int] = set()
+    for j in range(1, width):
+        column = [str(r[j]).strip() for r in rows if len(r) > j and str(r[j]).strip()]
+        if not column or not all(_NOTE_REF_RE.match(c) for c in column):
+            continue
+        right_has_amounts = any(
+            parse_amount(c) is not None and not _NOTE_REF_RE.match(str(c).strip())
+            for r in rows
+            for c in r[j + 1 :]
+        )
+        if right_has_amounts:
+            out.add(j)
+    return out
+
+
+def _row_values(
+    cells: list[str], start: int, skip: set[int], table_scale: float
+) -> list[tuple[int, float]]:
+    """``[(column, value_in_units)]`` for the numeric cells of a row."""
+    values: list[tuple[int, float]] = []
+    for j in range(start, len(cells)):
+        if j in skip:
+            continue
+        amount = parse_amount(cells[j])
+        if amount is not None:
+            values.append((j, amount * (scale_of(cells[j]) or table_scale)))
+    # A leading small integer before much larger figures is a note reference.
+    if len(values) >= 2 and _NOTE_REF_RE.match(cells[values[0][0]].strip()):
+        first, nxt = abs(values[0][1]), abs(values[1][1])
+        if len(values) >= 3 or (first and nxt >= 1000 * first):
+            values = values[1:]
+    return values
+
+
+def parse_table(
+    rows: list[list[Any]],
+    *,
+    caption: str | None = None,
+    doc_kind: str = "other",
+    fiscal_year: str | None = None,
+) -> ParsedTable:
+    """Parse one statement table into rows with per-period values in units."""
+    grid = [[str(c).strip() if c is not None else "" for c in row] for row in rows if row]
+    header_idx, col_periods, note_cols = _find_header(grid)
+    header_text = " ".join(" ".join(r) for r in grid[: header_idx + 1]) if header_idx >= 0 else ""
+    first_cells = " ".join(r[0] for r in grid[:3] if r)
+    context = " ".join(filter(None, [caption, header_text, first_cells]))
+    scale = scale_of(context) or 1.0
+    currency = currency_of(context)
+    data_rows = grid[header_idx + 1 :]
+    note_cols |= _note_columns(data_rows)
+    for j in note_cols:
+        col_periods.pop(j, None)
+    if fiscal_year is None and caption:
+        fiscal_year = period_of(caption)
+    kind = infer_statement_kind(doc_kind, caption or header_text or None, data_rows)
+
+    primary_col = max(col_periods, key=lambda j: col_periods[j]) if col_periods else None
+    parsed: list[ParsedRow] = []
+    period: str | None
+    comparatives: dict[str, float]
+    for cells in data_rows:
+        label_idx = next((i for i, c in enumerate(cells) if c), None)
+        if label_idx is None or parse_amount(cells[label_idx]) is not None:
+            continue
+        label = _clean_label(cells[label_idx])
+        if not label or period_of(label) == label:
+            continue
+        values = _row_values(cells, label_idx + 1, note_cols, scale)
+        if not values:
+            continue
+        if primary_col is not None:
+            by_col = dict(values)
+            if primary_col not in by_col:
+                continue
+            value, period = by_col[primary_col], col_periods[primary_col]
+            comparatives = {
+                col_periods[j]: v for j, v in values if j in col_periods and j != primary_col
+            }
         else:
-            text = text.replace(",", "")
-    elif "," in text:
-        if re.match(r"^-?\d+(,\d{1,2})$", text):
-            text = text.replace(",", ".")
-        else:
-            text = text.replace(",", "")
-    try:
-        return float(text)
-    except ValueError:
-        return None
+            value, period = values[0][1], fiscal_year
+            comparatives = {}
+            for offset, (_, v) in enumerate(values[1:], start=1):
+                key = f"{int(period[:4]) - offset}{period[4:]}" if period else f"prior_{offset}"
+                comparatives[key] = v
+        prior_period = _previous(period)
+        if prior_period not in comparatives:
+            prior_period = next(iter(comparatives), None)
+        parsed.append(
+            ParsedRow(
+                label=label,
+                value=value,
+                period=period,
+                comparatives=comparatives,
+                prior_value=comparatives.get(prior_period) if prior_period else None,
+                prior_period=prior_period if prior_period and prior_period[:1].isdigit() else None,
+            )
+        )
+    period = col_periods.get(primary_col) if primary_col is not None else fiscal_year
+    return ParsedTable(
+        rows=parsed, statement_kind=kind, scale=scale, currency=currency, period=period
+    )
 
 
 def parse_line_item_pairs(rows: list[list[str]]) -> list[tuple[str, float | None]]:
-    """Extract ``(label, value)`` pairs from a statement table.
-
-    A row is a line item when the first cell is non-numeric text and at least
-    one other cell parses as a number. Empty rows are skipped.
-    """
-    pairs: list[tuple[str, float | None]] = []
-    for row in rows:
-        if not row:
-            continue
-        cells = [str(c).strip() for c in row if str(c).strip()]
-        if len(cells) < 2:
-            continue
-        label = cells[0]
-        if _clean_value(label) is not None:
-            continue
-        value: float | None = None
-        for cell in cells[1:]:
-            parsed = _clean_value(cell)
-            if parsed is not None:
-                value = parsed
-                break
-        pairs.append((label, value))
-    return pairs
+    """``(label, primary value)`` pairs from a statement table (convenience view)."""
+    return [(r.label, r.value) for r in parse_table(rows).rows]
 
 
 def parse_statement(
@@ -112,37 +498,47 @@ def parse_statement(
     jurisdiction: str,
     ifrs: IFRSNormaliser,
 ) -> list[ExtractedLineItem]:
-    """Parse statement tables into IFRS-normalised line items.
-
-    Returns one :class:`ExtractedLineItem` per ``(label, value)`` pair found
-    in the document's tables, each carrying the page reference of its table.
-    """
+    """Parse statement tables into IFRS-normalised, period-stamped line items."""
     tables = payload.get("tables") or []
-    items: list[ExtractedLineItem] = []
+    raw_extra = payload.get("extra")
+    extra: dict[str, Any] = raw_extra if isinstance(raw_extra, dict) else {}
+    fiscal_year = str(extra["fiscal_year"]) if extra.get("fiscal_year") else None
     doc_kind = str(payload.get("kind") or "other")
+    items: list[ExtractedLineItem] = []
     for table in tables:
-        rows = table.get("rows") or []
+        parsed = parse_table(
+            table.get("rows") or [],
+            caption=table.get("caption"),
+            doc_kind=doc_kind,
+            fiscal_year=fiscal_year,
+        )
         page = int(table.get("page") or 1)
-        caption = table.get("caption")
-        statement_kind = infer_statement_kind(doc_kind, caption)
-        for label, value in parse_line_item_pairs(rows):
-            result = ifrs.normalise(label, jurisdiction, statement_kind)
+        for row in parsed.rows:
+            result = ifrs.normalise(row.label, jurisdiction, parsed.statement_kind)
+            canonical = result.canonical_ifrs
+            item_extra: dict[str, Any] = {"scale": parsed.scale}
+            if row.prior_value is not None:
+                item_extra["prior_value"] = signed_value(canonical, row.prior_value)
+                item_extra["prior_period"] = row.prior_period
+            if row.comparatives:
+                item_extra["comparatives"] = {
+                    p: signed_value(canonical, v) for p, v in row.comparatives.items()
+                }
             items.append(
                 ExtractedLineItem(
-                    reported_label=label,
-                    canonical_ifrs=result.canonical_ifrs,
+                    reported_label=row.label,
+                    canonical_ifrs=canonical,
                     ifrs_confidence=result.confidence,
                     ifrs_rule_id=result.rule_id,
                     ifrs_status=result.status,
                     ifrs_via=result.via,
-                    value=value,
-                    currency="EUR",
-                    statement_kind=statement_kind,
+                    value=signed_value(canonical, row.value),
+                    currency=parsed.currency or "EUR",
+                    statement_kind=parsed.statement_kind,
                     jurisdiction=jurisdiction,
-                    provenance=Provenance(
-                        source_document_ulid=document_ulid,
-                        page=page,
-                    ),
+                    provenance=Provenance(source_document_ulid=document_ulid, page=page),
+                    period=row.period,
+                    extra=item_extra,
                 )
             )
     return items

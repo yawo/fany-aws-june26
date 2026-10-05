@@ -240,15 +240,15 @@ def create_app(
         steps: list[dict[str, Any]] = []
         for st in ctx.bridge.steps:
             is_anchor = st.is_reported or st.is_adjusted
-            adjustment_id = (
-                st.citation.entity_ulid if (st.citation and not is_anchor) else None
+            adjustment_id = st.citation.entity_ulid if (st.citation and not is_anchor) else None
+            steps.append(
+                {
+                    "label": st.label,
+                    "value": st.delta,
+                    "cumulative": st.running,
+                    "adjustment_id": adjustment_id,
+                }
             )
-            steps.append({
-                "label": st.label,
-                "value": st.delta,
-                "cumulative": st.running,
-                "adjustment_id": adjustment_id,
-            })
         return {"deal_id": deal_id, "steps": steps}
 
     @app.get("/deals/{deal_id}/benchmark-context")
@@ -331,11 +331,13 @@ def create_app(
         out: list[dict[str, Any]] = []
         for link in _shares().list_for_deal(deal_id):
             accesses = _shares().accesses(link.id)
-            out.append({
-                **link.model_dump(exclude={"token"}),
-                "access_count": len(accesses),
-                "last_access": accesses[-1].accessed_at if accesses else None,
-            })
+            out.append(
+                {
+                    **link.model_dump(exclude={"token"}),
+                    "access_count": len(accesses),
+                    "last_access": accesses[-1].accessed_at if accesses else None,
+                }
+            )
         return out
 
     @app.delete("/deals/{deal_id}/shares/{share_id}", status_code=204)
@@ -409,12 +411,13 @@ def create_app(
             raise HTTPException(502, str(exc)) from exc
         # P1 #10: LLM-written questions when the judgment model is configured
         # (fany_llm's own env var for the category); templated otherwise.
-        question_fn = (
-            llm_question_fn() if os.environ.get("LLM_JUDGMENT_OPENAI_MODEL") else None
-        )
+        question_fn = llm_question_fn() if os.environ.get("LLM_JUDGMENT_OPENAI_MODEL") else None
         pdf = meeting_pack_pdf(
-            ctx, materiality_threshold=materiality_threshold, language=language,
-            brand=_resolve_brand(organization_id), question_fn=question_fn,
+            ctx,
+            materiality_threshold=materiality_threshold,
+            language=language,
+            brand=_resolve_brand(organization_id),
+            question_fn=question_fn,
         )
         return _pdf_response(pdf, f"fany_{deal_id}_meeting_pack")
 
@@ -479,9 +482,7 @@ def create_app(
                 if k in body
             },
         )
-        pdf = disclosure_annex_pdf(
-            annex, language=language, brand=_resolve_brand(organization_id)
-        )
+        pdf = disclosure_annex_pdf(annex, language=language, brand=_resolve_brand(organization_id))
         return _pdf_response(pdf, f"fany_{deal_id}_disclosure_annex")
 
     @app.get("/compliance/vendor-security-pack")

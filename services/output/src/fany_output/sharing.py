@@ -144,7 +144,9 @@ class PostgresShareStore(ShareStore):
             revoked=bool(row[8]),
         )
 
-    _COLS = "id, token, deal_id, artifact, recipient_email, watermark, created_at, expires_at, revoked"
+    _COLS = (
+        "id, token, deal_id, artifact, recipient_email, watermark, created_at, expires_at, revoked"
+    )
 
     def create(
         self,
@@ -168,8 +170,15 @@ class PostgresShareStore(ShareStore):
                 f"INSERT INTO share_links ({self._COLS}) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
                 (
-                    link.id, link.token, link.deal_id, link.artifact, link.recipient_email,
-                    link.watermark, link.created_at, link.expires_at, link.revoked,
+                    link.id,
+                    link.token,
+                    link.deal_id,
+                    link.artifact,
+                    link.recipient_email,
+                    link.watermark,
+                    link.created_at,
+                    link.expires_at,
+                    link.revoked,
                 ),
             )
             conn.commit()  # type: ignore[attr-defined]

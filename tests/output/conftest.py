@@ -37,7 +37,7 @@ def _build_adjusted_financials() -> AdjustedFinancials:
         _line("01J0PEB0000000000000000EBZ", "OperatingProfitEBIT", 2_500_000.0),
         _line("01J0PDA0000000000000000DAZ", "DepreciationAndAmortisation", 500_000.0),
         _line("01J0PCX0000000000000000CXZ", "CapitalExpenditure", 600_000.0),
-        _line("01J0PEX0000000000000000PEZ", "OperatingExpense", 250_000.0),
+        _line("01J0PEX0000000000000000PEZ", "OtherOperatingExpense", 250_000.0),
     ]
     # Adjusted EBITDA: reported EBIT (2.5M) + one-off add-back (250k) = 2.75M.
     adjusted_items = [
@@ -45,7 +45,7 @@ def _build_adjusted_financials() -> AdjustedFinancials:
         _line("01J0PEB0000000000000000EBZ", "OperatingProfitEBIT", 2_750_000.0),
         _line("01J0PDA0000000000000000DAZ", "DepreciationAndAmortisation", 500_000.0),
         _line("01J0PCX0000000000000000CXZ", "CapitalExpenditure", 600_000.0),
-        _line("01J0PEX0000000000000000PEZ", "OperatingExpense", 0.0),
+        _line("01J0PEX0000000000000000PEZ", "OtherOperatingExpense", 0.0),
     ]
     return AdjustedFinancials(
         deal_id=DEAL,

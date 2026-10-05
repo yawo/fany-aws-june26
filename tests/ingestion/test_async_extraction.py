@@ -71,9 +71,7 @@ def test_async_extraction_returns_fast_with_slow_extractor(
         assert elapsed < 2.0, f"async upload took {elapsed:.2f}s (expected <2s)"
 
 
-def test_sync_extraction_timing_baseline(
-    registry, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_sync_extraction_timing_baseline(registry, monkeypatch: pytest.MonkeyPatch) -> None:
     """Baseline: sync path with small PDF completes fast too.
 
     This documents that the sync path (ASYNC_EXTRACTION=0) is fast for small

@@ -1,21 +1,25 @@
 id: cfi.balance_sheet.goodwill_impairment_signal
-version: "1.0.0"
+version: 1.0.0
 name: Goodwill impairment indicator
 ifrs_ref: IAS 36
 cfi_ref: CFI-BS-4.1
 condition:
   op: and
   args:
-    - op: line_item.matches_canonical
-      canonical: [Goodwill]
-    - op: ratio_gt
-      numerator: { op: line_item.value }
-      denominator: { op: relative.value, canonical: TotalAssets }
-      threshold: 0.4
+  - op: line_item.matches_canonical
+    canonical:
+    - Goodwill
+  - op: ratio_gt
+    numerator:
+      op: line_item.value
+    denominator:
+      op: relative.value
+      canonical: TotalAssets
+    threshold: 0.4
 action:
   type: flag
   category: goodwill_impairment_risk
   materiality: high
   confidence_weight: 0.8
-  recommended_verification: "Perform goodwill impairment test; review CGU cash-flow assumptions (IAS 36)."
+  recommended_verification: Perform goodwill impairment test; review CGU cash-flow assumptions (IAS 36).
 source: cfi-base

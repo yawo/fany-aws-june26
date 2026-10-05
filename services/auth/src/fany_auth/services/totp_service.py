@@ -51,9 +51,7 @@ class TotpService:
                 return False
             # Expire old entries: only keep codes from the last 2 intervals
             current_step = int(time.time()) // totp.interval
-            self._last_used = {
-                k: v for k, v in self._last_used.items() if current_step - v <= 2
-            }
+            self._last_used = {k: v for k, v in self._last_used.items() if current_step - v <= 2}
             self._last_used[dedup_key] = current_step
         return True
 

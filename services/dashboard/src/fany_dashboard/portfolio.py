@@ -220,7 +220,9 @@ def company_months(companies: list[PortfolioCompany], period: str) -> float:
     start, end = date(year, month, 1), date(year, month, days_in_month)
     total = 0.0
     for company in companies:
-        registered = date.fromisoformat(company.registered_at[:10]) if company.registered_at else start
+        registered = (
+            date.fromisoformat(company.registered_at[:10]) if company.registered_at else start
+        )
         if registered > end:
             continue
         active_days = (end - max(registered, start)).days + 1
@@ -339,8 +341,7 @@ class PostgresPortfolioStore(PortfolioStore):
         conn = self._connect()
         with conn.cursor() as cur:
             cur.execute(
-                "DELETE FROM recurring_snapshot"
-                " WHERE portfolio_company_id = %s AND period = %s",
+                "DELETE FROM recurring_snapshot" " WHERE portfolio_company_id = %s AND period = %s",
                 (company_id, period),
             )
             cur.execute(

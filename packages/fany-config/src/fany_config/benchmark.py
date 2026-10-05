@@ -67,9 +67,7 @@ def distribution(
     # quantiles(method="inclusive") gives cut points that include the extremes,
     # so p25/p50/p75 land at the expected positions for small-but-valid samples.
     q = quantiles(values, n=4, method="inclusive")
-    return BenchmarkDistribution(
-        key=key, n=n, p25=q[0], p50=q[1], p75=q[2], source_mix=source_mix
-    )
+    return BenchmarkDistribution(key=key, n=n, p25=q[0], p50=q[1], p75=q[2], source_mix=source_mix)
 
 
 def percentile_rank(values: list[float], target: float) -> float:
@@ -105,7 +103,10 @@ def benchmark_observations(
             continue
         intensity = round(abs(float(delta)) / abs(reported_ebitda) * 100.0, 3)
         out.append(
-            (BenchmarkKey(adjustment_type=str(adj_type), sector=sector, size_band=size_band), intensity)
+            (
+                BenchmarkKey(adjustment_type=str(adj_type), sector=sector, size_band=size_band),
+                intensity,
+            )
         )
     return out
 

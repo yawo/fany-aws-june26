@@ -140,9 +140,7 @@ def extract_disclosures(
     return disclosures
 
 
-def _provenance(
-    document_ulid: str, page: int, bbox: Any
-) -> Provenance:
+def _provenance(document_ulid: str, page: int, bbox: Any) -> Provenance:
     """Build a Provenance, coercing bbox lists into tuples."""
     box: tuple[float, float, float, float] | None = None
     if isinstance(bbox, list | tuple) and len(bbox) == 4:

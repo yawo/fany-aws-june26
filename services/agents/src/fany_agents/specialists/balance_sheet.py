@@ -25,10 +25,8 @@ from typing import Any
 from fany_agents.protocol import Adjustment, Flag
 from fany_agents.specialists.base import (
     BaseSpecialist,
-    line_items,
+    current_items,
     node_value,
-    quote,
-    related_nodes,
     source_refs,
 )
 
@@ -75,7 +73,7 @@ class BalanceSheetQualitySpecialist(BaseSpecialist):
         rule_flags: list[dict[str, Any]],
         context: dict[str, Any],
     ) -> tuple[list[Adjustment], list[Flag], float]:
-        nodes = line_items(graph_slice)
+        nodes = current_items(graph_slice)
         goodwill = self._sum(nodes, _GOODWILL_CANONICALS)
         equity = self._sum(nodes, _EQUITY_CANONICALS)
 
@@ -140,31 +138,6 @@ class BalanceSheetQualitySpecialist(BaseSpecialist):
             return goodwill / equity
         return None
 
-    def _evidence_quote(self, graph_slice: dict[str, Any], target_ulid: str) -> str:
-        for relation in ("QUALIFIES", "EXPLAINS", "REFERS_TO"):
-            for linked in related_nodes(graph_slice, target_ulid, edge_type=relation):
-                text = self._node_text(linked)
-                if text:
-                    return quote(text)
-        return ""
-
-    @staticmethod
-    def _linked_quotes(graph_slice: dict[str, Any], target_ulid: str) -> list[str]:
-        out: list[str] = []
-        for relation in ("QUALIFIES", "EXPLAINS", "REFERS_TO", "CONTRADICTS"):
-            for linked in related_nodes(
-                graph_slice, target_ulid, edge_type=relation, direction="both"
-            ):
-                out.append(str(linked.get("ulid", "")))
-        return out
-
-    @staticmethod
-    def _node_text(node: dict[str, Any]) -> str:
-        extra = node.get("extra") or {}
-        if isinstance(extra, dict) and extra.get("text"):
-            return str(extra["text"])
-        return str(node.get("name") or "")
-
     @staticmethod
     def _verification(category: str, ratio: float | None, evidence_quote: str) -> str:
         ratio_text = f" (goodwill/equity: {ratio:.0%})" if ratio is not None else ""
@@ -197,28 +170,9 @@ class BalanceSheetQualitySpecialist(BaseSpecialist):
         ratio = goodwill / equity
         if ratio < _GOODWILL_EQUITY_HIGH:
             return None
-        nodes = line_items(graph_slice)
-        target_ulid = self._first_ulid(nodes, _GOODWILL_CANONICALS)
+        target_ulid = self._first_ulid(current_items(graph_slice), _GOODWILL_CANONICALS)
         is_critical = ratio >= _GOODWILL_EQUITY_CRITICAL
-        if is_critical:
-            # PRD: critical_flag only for the highest-stakes flags.
-            self.judge(
-                category=self.critical_category,
-                prompt=(
-                    f"Goodwill/equity = {ratio:.0%} (>= {_GOODWILL_EQUITY_CRITICAL:.0%}). "
-                    "Assess impairment risk against CGU recoverable amount (IAS 36). "
-                    "Reply RISK=<low|medium|high>;ACTION=<one concrete verification step>."
-                ),
-            )
-        else:
-            self.judge(
-                category=self.judgment_category,
-                prompt=(
-                    f"Goodwill/equity = {ratio:.0%}. Assess IAS 36 impairment indicator. "
-                    "Reply RISK=<low|medium|high>;RATIONALE=<one sentence>."
-                ),
-            )
-        return Flag(
+        flag = Flag(
             target_ulid=target_ulid,
             category="goodwill_impairment_risk",
             materiality="critical" if is_critical else "high",
@@ -229,6 +183,25 @@ class BalanceSheetQualitySpecialist(BaseSpecialist):
             ),
             ifrs_ref="IAS 36",
             source_refs=source_refs(target_ulid),
+        )
+        if is_critical:
+            # PRD: critical_flag only for the highest-stakes flags.
+            return self.assess(
+                flag,
+                critical=True,
+                prompt=(
+                    f"Goodwill/equity = {ratio:.0%} (>= {_GOODWILL_EQUITY_CRITICAL:.0%}). "
+                    "Assess impairment risk against CGU recoverable amount (IAS 36). "
+                    "Reply RISK=<low|medium|high>;RATIONALE=<one sentence>;"
+                    "ACTION=<one verification step>."
+                ),
+            )
+        return self.assess(
+            flag,
+            prompt=(
+                f"Goodwill/equity = {ratio:.0%}. Assess IAS 36 impairment indicator. "
+                "Reply RISK=<low|medium|high>;RATIONALE=<one sentence>."
+            ),
         )
 
     def _off_balance_disclosure_flag(self, graph_slice: dict[str, Any]) -> Flag | None:

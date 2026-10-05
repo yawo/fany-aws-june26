@@ -152,7 +152,7 @@ def pl_graph() -> dict[str, Any]:
             {
                 "ulid": "01J0LI000000000000000EXP",
                 "label": "LineItem",
-                "canonical_ifrs": "OperatingExpense",
+                "canonical_ifrs": "OtherOperatingExpense",
                 "reported_label": "Operating expenses",
                 "value": 250_000.0,
                 "currency": "EUR",

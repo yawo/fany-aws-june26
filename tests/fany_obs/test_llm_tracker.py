@@ -22,16 +22,28 @@ def test_record_and_get_spend_in_memory() -> None:
 def test_models_by_category_scopes_to_run_and_deal() -> None:
     tracker = LLMCostTracker()
     tracker.record(
-        "fast_extract", input_tokens=10, output_tokens=5,
-        model="fast-2", run_id="r1", deal_id="d1",
+        "fast_extract",
+        input_tokens=10,
+        output_tokens=5,
+        model="fast-2",
+        run_id="r1",
+        deal_id="d1",
     )
     tracker.record(
-        "judgment", input_tokens=10, output_tokens=5,
-        model="judge-1", run_id="r1", deal_id="d1",
+        "judgment",
+        input_tokens=10,
+        output_tokens=5,
+        model="judge-1",
+        run_id="r1",
+        deal_id="d1",
     )
     tracker.record(
-        "judgment", input_tokens=10, output_tokens=5,
-        model="other-run-model", run_id="r2", deal_id="d2",
+        "judgment",
+        input_tokens=10,
+        output_tokens=5,
+        model="other-run-model",
+        run_id="r2",
+        deal_id="d2",
     )
     # scoped to run r1: only its two models, keyed by category
     assert tracker.models_by_category(run_id="r1") == {

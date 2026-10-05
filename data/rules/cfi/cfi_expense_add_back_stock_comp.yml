@@ -1,18 +1,29 @@
 id: cfi.expense.add_back.stock_based_comp
-version: "1.0.0"
+version: 1.1.0
 name: Stock-based compensation add-back
 ifrs_ref: IFRS 2
 cfi_ref: CFI-EBITDA-1.7
 condition:
   op: and
   args:
-    - op: line_item.matches_canonical
-      canonical: [ShareBasedPaymentExpense, StockCompensationExpense]
+  - op: line_item.matches_canonical
+    canonical:
+    - ShareBasedPaymentExpense
+  - op: not
+    arg:
+      op: line_item.reported_label_contains
+      needle: cash
 action:
   type: adjustment
   target_line_item: self
-  delta: { op: negate, value: { op: line_item.value } }
-  impact_estimate: { op: abs, value: { op: line_item.value } }
+  delta:
+    op: negate
+    value:
+      op: line_item.value
+  impact_estimate:
+    op: abs
+    value:
+      op: line_item.value
   confidence_weight: 0.7
-rationale: "Non-cash share-based payment; add back per PE convention (IFRS 2)."
+rationale: Non-cash share-based payment; add back per PE convention (IFRS 2).
 source: cfi-base

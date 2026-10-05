@@ -47,9 +47,7 @@ class RunCostContext:
     product: str | None = None  # 'screening' | 'full' | ... (the priced line)
 
 
-_run_ctx: ContextVar[RunCostContext] = ContextVar(
-    "fany_llm_run_ctx", default=RunCostContext()
-)
+_run_ctx: ContextVar[RunCostContext] = ContextVar("fany_llm_run_ctx", default=RunCostContext())
 
 
 def current_run_context() -> RunCostContext:

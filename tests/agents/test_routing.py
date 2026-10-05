@@ -43,7 +43,7 @@ def _wirecard_fixture() -> dict:
                 statement_kind="cf",
                 extra={"prior_value": 2_500_000.0},
             ),
-            _li(expense_ulid, "OperatingExpense", 250_000.0, extra={"one_off": True}),
+            _li(expense_ulid, "OtherOperatingExpense", 250_000.0, extra={"one_off": True}),
             _li(
                 receivables_ulid,
                 "TradeReceivables",

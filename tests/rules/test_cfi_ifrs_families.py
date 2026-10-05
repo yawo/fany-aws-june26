@@ -23,8 +23,9 @@ def test_cfi_pack_covers_ifrs16_lease_families(cfi_pack_dir) -> None:
     rules = load_pack(cfi_pack_dir)
     ifrs16 = [r for r in rules if r.ifrs_ref == "IFRS 16"]
     assert ifrs16, "expected IFRS 16 lease rules after E1"
-    # At least one adjustment (lease interest/payments add-back) + one flag.
-    assert any(r.action.type.value == "adjustment" for r in ifrs16)
+    # Lease payments and lease interest sit below EBITDA under IFRS 16, so the
+    # family flags the EBITDA uplift instead of "adding back" a below-EBITDA
+    # line (REVIEW_OPUS_OCT C2/C4).
     assert any(r.action.type.value == "flag" for r in ifrs16)
 
 
@@ -42,8 +43,8 @@ def test_cfi_pack_covers_ias12_deferred_tax_families(cfi_pack_dir) -> None:
     rules = load_pack(cfi_pack_dir)
     ias12 = [r for r in rules if r.ifrs_ref == "IAS 12"]
     assert ias12, "expected IAS 12 deferred-tax rules after E1"
-    assert any(r.action.type.value == "adjustment" for r in ias12)
-    assert any(r.action.type.value == "flag" for r in ias12)
+    # Tax is below EBITDA: IAS 12 rules flag, they never adjust EBITDA.
+    assert all(r.action.type.value == "flag" for r in ias12)
 
 
 def test_cfi_rule_refs_remain_unique(cfi_pack_dir) -> None:

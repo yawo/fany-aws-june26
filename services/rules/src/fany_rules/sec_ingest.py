@@ -75,7 +75,9 @@ def ingest_sec_corpus(
     return summary
 
 
-async def ingest_sec_batch(ctx: dict[str, Any], *, corpus_root: str = DEFAULT_CORPUS_ROOT) -> dict[str, Any]:
+async def ingest_sec_batch(
+    ctx: dict[str, Any], *, corpus_root: str = DEFAULT_CORPUS_ROOT
+) -> dict[str, Any]:
     """arq entrypoint: ingest the on-disk SEC corpus as draft candidates (E2).
 
     Best-effort + import-guarded so a missing rules package in the arq

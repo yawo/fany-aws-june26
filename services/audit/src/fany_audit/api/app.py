@@ -359,9 +359,7 @@ def create_app(
     }
 
     @app.put("/deals/{deal_id}/flags/{flag_id}/status", response_model=FlagState)
-    async def set_flag_status(
-        deal_id: str, flag_id: str, body: FlagStatusUpdate
-    ) -> FlagState:
+    async def set_flag_status(deal_id: str, flag_id: str, body: FlagStatusUpdate) -> FlagState:
         """AGENTS_22: move a flag through its lifecycle.
 
         Every change writes an audit envelope. A ``rejected`` or ``confirmed``

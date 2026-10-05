@@ -1,18 +1,34 @@
 id: cfi.expense.add_back_goodwill_impairment
-version: "1.0.0"
+version: 1.1.0
 name: Goodwill impairment add-back
 ifrs_ref: IAS 36
 cfi_ref: CFI-EBITDA-1.5
 condition:
   op: and
   args:
-    - op: line_item.matches_canonical
-      canonical: [GoodwillImpairment, ImpairmentLossGoodwill]
+  - op: line_item.matches_canonical
+    canonical:
+    - ImpairmentLoss
+  - op: or
+    args:
+    - op: line_item.reported_label_contains
+      needle: goodwill
+    - op: line_item.reported_label_contains
+      needle: firmenwert
+    - op: line_item.reported_label_contains
+      needle: écart
 action:
   type: adjustment
   target_line_item: self
-  delta: { op: negate, value: { op: line_item.value } }
-  impact_estimate: { op: abs, value: { op: line_item.value } }
+  delta:
+    op: negate
+    value:
+      op: line_item.value
+  impact_estimate:
+    op: abs
+    value:
+      op: line_item.value
   confidence_weight: 0.95
-  rationale: "Goodwill impairment is non-cash and non-recurring; add back to normalised EBITDA (IAS 36)."
+  rationale: Goodwill impairment is non-cash and non-recurring; add back to normalised EBITDA (IAS 36).
 source: cfi-base
+rationale: ''

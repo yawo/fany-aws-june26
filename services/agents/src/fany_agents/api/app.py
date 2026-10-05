@@ -538,9 +538,7 @@ def create_app(
                 "mean_cost_eur_cents": mean_cost_cents,
                 "total_cost_eur_cents": usd_to_eur_cents(agg["total_usd"]),
                 "price_eur_cents": price,
-                "gross_margin_pct": (
-                    gross_margin_pct(price, mean_cost_cents) if price else None
-                ),
+                "gross_margin_pct": (gross_margin_pct(price, mean_cost_cents) if price else None),
             }
         return {
             "products": lines,

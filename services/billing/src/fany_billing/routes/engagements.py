@@ -1,4 +1,5 @@
 """Per-deal engagement routes (F10)."""
+
 from __future__ import annotations
 
 from datetime import UTC, datetime

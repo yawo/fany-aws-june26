@@ -10,6 +10,7 @@ NEW-GAP-1: a production run no longer depends on the test-side helper in
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -39,12 +40,14 @@ class _RecordingUpdater:
 
 
 def _line_item(ulid: str, doc: str, canonical: str, value: float) -> dict[str, Any]:
+    year = re.search(r"20\d{2}", doc)
     return {
         "label": "LineItem",
         "ulid": ulid,
         "source_document_ulid": doc,
         "canonical_ifrs": canonical,
         "value": value,
+        "period": year.group(0) if year else None,
     }
 
 
@@ -79,6 +82,7 @@ def test_prior_value_attached_from_previous_annual_report() -> None:
     assert "prior_value" not in prior.get("extra", {})
     # Persisted through the registry so a re-query sees the derived field.
     assert ("01LIREV2017", {"prior_value": 1_300.0}) in updater.calls
+    assert current["extra"]["prior_period"] == "2016"
 
 
 def test_related_party_amount_attached_to_revenue_via_qualifies_edge() -> None:
@@ -94,7 +98,8 @@ def test_related_party_amount_attached_to_revenue_via_qualifies_edge() -> None:
     edges = [{"from": "01LIREV2017", "to": "01FNRP2017", "type": "QUALIFIES"}]
     slice_ = _slice([revenue, footnote], edges)
     enrich_line_items(slice_, updater=updater)
-    assert revenue["extra"]["related_party_amount"] == 400.0
+    # Amounts are stored in units, like every line-item value.
+    assert revenue["extra"]["related_party_amount"] == 400_000_000.0
 
 
 def test_related_party_amount_falls_back_to_same_document_revenue() -> None:
@@ -107,14 +112,15 @@ def test_related_party_amount_falls_back_to_same_document_revenue() -> None:
         "Related-party revenue: EUR 350m from related parties segment.",
     )
     enrich_line_items(_slice([revenue, footnote]), updater=updater)
-    assert revenue["extra"]["related_party_amount"] == 350.0
+    assert revenue["extra"]["related_party_amount"] == 350_000_000.0
 
 
 def test_one_off_flag_marks_largest_operating_expense_when_restructuring_disclosed() -> None:
     registry = _registry()
     updater = _RecordingUpdater(registry)
-    big = _line_item("01LIEX2017A", "01DOCAR2017", "OtherOperatingExpense", 220.0)
-    small = _line_item("01LIEX2017B", "01DOCAR2017", "OtherOperatingExpense", 90.0)
+    # Expenses are stored negative (fany_config.financials sign convention).
+    big = _line_item("01LIEX2017A", "01DOCAR2017", "OtherOperatingExpense", -220.0)
+    small = _line_item("01LIEX2017B", "01DOCAR2017", "OtherOperatingExpense", -90.0)
     footnote = _footnote(
         "01FNRESTR2017",
         "01DOCAR2017",
@@ -139,7 +145,7 @@ def test_enrichment_is_idempotent_on_rerun() -> None:
     assert current["extra"]["prior_value"] == 1_300.0
 
 
-def test_enrichment_noop_without_annual_reports() -> None:
+def test_enrichment_noop_without_prior_period() -> None:
     registry = _registry()
     updater = _RecordingUpdater(registry)
     revenue = _line_item("01LIREVQ1", "01DOCQ1REPORT", "Revenue", 500.0)

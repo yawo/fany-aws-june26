@@ -1,21 +1,29 @@
 id: cfi.balance_sheet.related_party_receivable
-version: "1.0.0"
+version: 1.1.0
 name: Related party receivable concentration
 ifrs_ref: IAS 24
 cfi_ref: CFI-BS-1.1
 condition:
   op: and
   args:
-    - op: line_item.matches_canonical
-      canonical: [TradeReceivables, DueFromRelatedParties]
-    - op: ratio_gt
-      numerator: { op: line_item.value }
-      denominator: { op: relative.value, canonical: TotalReceivables }
-      threshold: 0.2
+  - op: line_item.matches_canonical
+    canonical:
+    - ReceivablesFromRelatedParties
+  - op: ratio_gt
+    numerator:
+      op: line_item.value
+    denominator:
+      op: relative.value
+      canonical:
+      - TradeReceivables
+      - ReceivablesFromRelatedParties
+      - OtherReceivables
+    threshold: 0.2
 action:
   type: flag
   category: related_party
   materiality: high
   confidence_weight: 0.8
-  recommended_verification: "Check if receivables from related parties are collectible and on arm's-length terms (IAS 24)."
+  recommended_verification: Check if receivables from related parties are collectible and on arm's-length
+    terms (IAS 24).
 source: cfi-base

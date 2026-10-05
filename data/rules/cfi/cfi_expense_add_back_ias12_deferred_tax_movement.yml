@@ -1,20 +1,31 @@
 id: cfi.expense.add_back.ias12_deferred_tax_movement
-version: "1.0.0"
+version: 2.0.0
 name: IAS 12 deferred tax movement add-back
 ifrs_ref: IAS 12
 cfi_ref: CFI-EBITDA-1.12
 condition:
   op: and
   args:
-    - op: line_item.matches_canonical
-      canonical: [DeferredTaxLiabilities, DeferredTaxAssets]
-    - op: line_item.reported_label_contains
-      needle: deferred
+  - op: line_item.matches_canonical
+    canonical:
+    - DeferredTaxAssets
+    - DeferredTaxLiabilities
+  - op: ratio_gt
+    numerator:
+      op: abs
+      value:
+        op: line_item.value
+    denominator:
+      op: abs
+      value:
+        op: line_item.extra
+        key: prior_value
+    threshold: 1.5
 action:
-  type: adjustment
-  target_line_item: self
-  delta: { op: negate, value: { op: line_item.value } }
-  impact_estimate: { op: abs, value: { op: line_item.value } }
-  confidence_weight: 0.75
-rationale: "Deferred tax movements are non-cash timing differences between accounting + tax bases. Add back the net deferred tax charge/credit to normalised EBITDA; assess the underlying effective tax rate separately (IAS 12)."
+  type: flag
+  category: deferred_tax_movement
+  materiality: medium
+  confidence_weight: 0.7
+  recommended_verification: Deferred tax balance moved by more than 50% year on year; reconcile the movement
+    to the tax note and check recoverability (IAS 12).
 source: cfi-base

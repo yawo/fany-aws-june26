@@ -1,21 +1,30 @@
 id: cfi.working_capital.dpo_stretch
-version: "1.0.0"
+version: 1.1.0
 name: Payables stretch (DPO increase)
 ifrs_ref: IAS 1
 cfi_ref: CFI-WC-3.3
 condition:
   op: and
   args:
-    - op: line_item.matches_canonical
-      canonical: [TradePayables, AccountsPayable]
-    - op: ratio_gt
-      numerator: { op: line_item.value }
-      denominator: { op: relative.value, canonical: OperatingExpense }
-      threshold: 0.4
+  - op: line_item.matches_canonical
+    canonical:
+    - TradePayables
+  - op: ratio_gt
+    numerator:
+      op: line_item.value
+    denominator:
+      op: abs
+      value:
+        op: relative.value
+        canonical:
+        - CostOfSales
+        - CostOfMaterials
+    threshold: 0.4
 action:
   type: flag
   category: dpo_stretch
   materiality: medium
   confidence_weight: 0.7
-  recommended_verification: "Check supplier payment terms vs prior year; assess liquidity-quality risk (IAS 1)."
+  recommended_verification: Check supplier payment terms vs prior year; assess liquidity-quality risk
+    (IAS 1).
 source: cfi-base

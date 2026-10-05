@@ -226,9 +226,7 @@ def create_app(service: DashboardService | None = None) -> FastAPI:
         return {"company_id": company_id, "snapshots": [asdict(s) for s in snaps]}
 
     @app.get("/portfolio/{company_id}/delta", response_model=None)
-    async def portfolio_delta(
-        company_id: str, fund_id: Annotated[str, Query()]
-    ) -> dict[str, Any]:
+    async def portfolio_delta(company_id: str, fund_id: Annotated[str, Query()]) -> dict[str, Any]:
         """Quarterly delta memo between the two most recent snapshots."""
         from fany_dashboard.portfolio import get_store
 

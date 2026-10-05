@@ -197,7 +197,9 @@ def create_app(runner: ModelsRunner | None = None) -> FastAPI:
         if body.entry_multiple is not None or body.debt_pct is not None:
             lbo = LBOModel(
                 hold=lbo.hold,
-                entry_multiple=body.entry_multiple if body.entry_multiple is not None else lbo.entry_multiple,
+                entry_multiple=body.entry_multiple
+                if body.entry_multiple is not None
+                else lbo.entry_multiple,
                 debt_pct=body.debt_pct if body.debt_pct is not None else lbo.debt_pct,
                 debt_rate=lbo.debt_rate,
                 amort=lbo.amort,

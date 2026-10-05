@@ -238,7 +238,10 @@ class RedisDealCompletionConsumer:
             )
             log.warning(
                 "margin guard breached for run %s (org %s): %d cents vs %d cents price",
-                payload.get("run_id"), org_id, cost_cents, price_cents,
+                payload.get("run_id"),
+                org_id,
+                cost_cents,
+                price_cents,
             )
         except Exception as exc:  # the alert must never break the debit
             log.warning("margin guard check failed: %s", exc)

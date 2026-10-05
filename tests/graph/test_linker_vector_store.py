@@ -73,7 +73,9 @@ def test_embed_node_populates_the_shared_vector_store(linker_registry: GraphRegi
     assert vector_store.count(deal_id="01J0DEAL000000000000000001") == 2
 
 
-def test_retrieve_uses_the_store_then_falls_back_to_in_run_dict(linker_registry: GraphRegistry) -> None:
+def test_retrieve_uses_the_store_then_falls_back_to_in_run_dict(
+    linker_registry: GraphRegistry,
+) -> None:
     """A populated store drives retrieval; the in-run dict is the fallback."""
     registry = linker_registry
     vector_store = InMemoryVectorStore()

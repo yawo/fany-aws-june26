@@ -49,9 +49,7 @@ def _audit_event(event: str, *, user_id: str = "", ip: str = "", **extra: Any) -
     _publish_to_audit_stream(event, user_id=user_id, ip=ip, extra=extra)
 
 
-def _publish_to_audit_stream(
-    event: str, *, user_id: str, ip: str, extra: dict[str, Any]
-) -> None:
+def _publish_to_audit_stream(event: str, *, user_id: str, ip: str, extra: dict[str, Any]) -> None:
     """Best-effort publish to fany:audit Redis stream."""
     import json
     import os
@@ -210,7 +208,9 @@ class AuthService:
             raise AuthError("invalid credentials", status=401)
         if not self._passwords.verify(user.password_hash, password):
             record_failed_login(email)
-            _audit_event("login_failed", user_id=user.id, ip=ip_address or "", reason="bad_password")
+            _audit_event(
+                "login_failed", user_id=user.id, ip=ip_address or "", reason="bad_password"
+            )
             raise AuthError("invalid credentials", status=401)
         if user.status == "inactive":
             raise AuthError("account is inactive", status=403)

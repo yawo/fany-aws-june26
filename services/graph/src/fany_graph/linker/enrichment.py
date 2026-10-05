@@ -7,13 +7,15 @@ amounts from the disclosures/footnotes the linker already classified and
 attaches them as ``extra`` fields on the line items the downstream rules
 (AGENTS_04) and specialists (AGENTS_06) consume:
 
-- ``extra.prior_value`` on a revenue / operating-cash-flow line item, from
-  the same canonical IFRS line item on the prior annual report (matched by
-  canonical IFRS name + source document). Drives the revenue-vs-cashflow
-  divergence flag + the management-narrative inconsistency flag.
-- ``extra.related_party_amount`` on a revenue line item, parsed from a
-  footnote/disclosure text that mentions related parties ("Revenue comprises
-  EUR N from related parties"). Drives the related-party concentration rule
+- ``extra.prior_value`` on any line item that has none yet, from the same
+  canonical IFRS line item reported for the previous period (``period`` minus
+  one year) — usually by an earlier annual report. The statement parser
+  already fills it from a filing's own comparative column; this is the
+  cross-document fallback. Drives the revenue-vs-cashflow divergence flag,
+  DSO trends and the management-narrative inconsistency flag.
+- ``extra.related_party_amount`` on a revenue line item, parsed (in units of
+  currency, like every line-item value) from a footnote/disclosure text that
+  mentions related parties ("Revenue comprises EUR 400m from related parties"). Drives the related-party concentration rule
   + the revenue specialist add-back.
 - ``extra.one_off`` on the largest ``OtherOperatingExpense`` per annual report
   when a one-off / restructuring disclosure is present. Drives the one-off
@@ -38,19 +40,16 @@ from __future__ import annotations
 import re
 from typing import Any, Protocol, runtime_checkable
 
-#: Canonical IFRS names whose prior-period value drives a divergence flag.
-_PRIOR_VALUE_CANONICALS: frozenset[str] = frozenset({"Revenue", "CashFlowFromOperatingActivities"})
-
 #: Canonical IFRS names a one-off add-back rule consumes.
-_ONE_OFF_CANONICALS: frozenset[str] = frozenset(
-    {"OperatingExpense", "AdminExpense", "OtherExpense", "OtherOperatingExpense"}
-)
+_ONE_OFF_CANONICALS: frozenset[str] = frozenset({"OtherOperatingExpense", "AdministrativeExpense"})
 
-#: Regex for "EUR 400m" / "EUR 1,750m" / "EUR 400 million" amounts in millions.
+#: "EUR 400m" / "€1,750m" / "EUR 400 million" / "EUR 1.2bn" / "EUR 400k".
 _AMOUNT_RE = re.compile(
-    r"EUR\s*(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?|\d+)\s*(?:m\b|million\b)",
+    r"(?:EUR|€)\s*(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?|\d+)\s*"
+    r"(bn\b|billion\b|m\b|mn\b|million\b|k\b|thousand\b)",
     re.IGNORECASE,
 )
+_AMOUNT_SCALE = {"bn": 1e9, "billion": 1e9, "m": 1e6, "mn": 1e6, "million": 1e6, "k": 1e3}
 
 #: Keywords that mark a footnote/disclosure as related-party-bearing.
 _RELATED_PARTY_KEYWORDS: tuple[str, ...] = (
@@ -70,16 +69,17 @@ _ONE_OFF_KEYWORDS: tuple[str, ...] = (
 )
 
 
-def _parse_amount_m(text: str) -> float | None:
-    """Parse 'EUR 400m' / 'EUR 1,750m' -> float millions, or None."""
+def _parse_amount(text: str) -> float | None:
+    """Parse 'EUR 400m' / 'EUR 1,750m' / 'EUR 1.2bn' -> amount in units, or None."""
+    from fany_graph.extraction.statement import parse_amount
+
     match = _AMOUNT_RE.search(text)
     if match is None:
         return None
-    raw = match.group(1).replace(".", "").replace(",", ".")
-    try:
-        return float(raw)
-    except ValueError:
+    number = parse_amount(match.group(1))
+    if number is None:
         return None
+    return number * _AMOUNT_SCALE.get(match.group(2).lower(), 1e3)
 
 
 @runtime_checkable
@@ -127,27 +127,6 @@ def _is_line_item(node: dict[str, Any]) -> bool:
     return _node_label(node) == "LineItem"
 
 
-def _order_annual_documents(line_items: list[dict[str, Any]]) -> list[str]:
-    """Annual-report source-document ULIDs in chronological order.
-
-    Annual reports are recognised by a year-bearing document ULID (the demo
-    carries ``...AR2016...``); any year-bearing document is treated as an
-    annual report so the prior-period lookup is robust to naming conventions.
-    """
-    seen: set[str] = set()
-    ordered: list[str] = []
-    for li in line_items:
-        doc = _source_doc(li)
-        if not doc or doc in seen:
-            continue
-        upper = doc.upper()
-        if not re.search(r"20\d{2}", upper):
-            continue
-        seen.add(doc)
-        ordered.append(doc)
-    return sorted(ordered)
-
-
 def _line_items(graph_slice: dict[str, Any]) -> list[dict[str, Any]]:
     nodes = graph_slice.get("nodes", []) if isinstance(graph_slice, dict) else []
     return [n for n in nodes if isinstance(n, dict) and _is_line_item(n)]
@@ -181,25 +160,26 @@ def _revenue_target_for_disclosure(
 ) -> dict[str, Any] | None:
     """Resolve the revenue line item a related-party disclosure qualifies.
 
-    Prefers a QUALIFIES edge from the disclosure to a revenue line item;
-    falls back to the revenue line item on the same source document.
+    A note describes its own filing's figures, so a QUALIFIES target on the
+    disclosure's document wins, then that document's revenue line, and only
+    then a cross-document QUALIFIES target (e.g. a standalone notes file).
     """
     fn_ulid = str(disclosure.get("ulid", ""))
-    qualifies_to_revenue: dict[str, str] = {}
-    for edge in edges:
-        if edge.get("type") != "QUALIFIES":
-            continue
-        # QUALIFIES edge: from=line item, to=disclosure (see LinkerGraph).
-        if str(edge.get("to", "")) != fn_ulid:
-            continue
-        qualifies_to_revenue[fn_ulid] = str(edge.get("from", ""))
-    revenue_ulid = qualifies_to_revenue.get(fn_ulid)
-    if revenue_ulid:
-        target = next((n for n in line_items if n.get("ulid") == revenue_ulid), None)
-        if target is not None:
-            return target
     doc = _source_doc(disclosure)
-    return by_doc_canon.get((doc, "Revenue"))
+    by_ulid = {str(n.get("ulid", "")): n for n in line_items}
+    # QUALIFIES edge: from=line item, to=disclosure (see LinkerGraph).
+    targets = [
+        by_ulid[str(e.get("from", ""))]
+        for e in edges
+        if e.get("type") == "QUALIFIES"
+        and str(e.get("to", "")) == fn_ulid
+        and str(e.get("from", "")) in by_ulid
+        and by_ulid[str(e.get("from", ""))].get("canonical_ifrs") == "Revenue"
+    ]
+    same_doc = [t for t in targets if _source_doc(t) == doc]
+    if same_doc:
+        return same_doc[0]
+    return by_doc_canon.get((doc, "Revenue")) or (targets[0] if targets else None)
 
 
 def enrich_line_items(
@@ -224,9 +204,8 @@ def enrich_line_items(
         return graph_slice
 
     by_doc_canon = _index_by(line_items, _source_doc)
-    annual_docs = _order_annual_documents(line_items)
 
-    _attach_prior_values(line_items, annual_docs, by_doc_canon, updater)
+    _attach_prior_values(line_items, updater)
     _attach_related_party_amounts(line_items, disclosures, by_doc_canon, edges, updater)
     _attach_one_off_flags(line_items, disclosures, by_doc_canon, updater)
 
@@ -257,25 +236,27 @@ def _merge_extra(
         updater.update_node_extra(ulid, {key: value})
 
 
-def _attach_prior_values(
-    line_items: list[dict[str, Any]],
-    annual_docs: list[str],
-    by_doc_canon: dict[tuple[str, str], dict[str, Any]],
-    updater: _NodeUpdater,
-) -> None:
-    """Attach ``extra.prior_value`` from the previous annual report."""
-    for idx, doc in enumerate(annual_docs):
-        prior_doc = annual_docs[idx - 1] if idx > 0 else None
-        if prior_doc is None or prior_doc == doc:
+def _attach_prior_values(line_items: list[dict[str, Any]], updater: _NodeUpdater) -> None:
+    """Attach ``extra.prior_value`` from the same canonical one period earlier.
+
+    Only fills items the parser left without a comparative (``_merge_extra``
+    never overwrites), so a filing's own restated comparative wins over the
+    figure an older report printed.
+    """
+    by_canon_period: dict[tuple[str, str], dict[str, Any]] = {}
+    for li in line_items:
+        canonical, period = str(li.get("canonical_ifrs") or ""), str(li.get("period") or "")
+        if canonical and period:
+            by_canon_period.setdefault((canonical, period), li)
+    for (canonical, period), current in by_canon_period.items():
+        if not period[:4].isdigit():
             continue
-        for canonical in _PRIOR_VALUE_CANONICALS:
-            current = by_doc_canon.get((doc, canonical))
-            prior = by_doc_canon.get((prior_doc, canonical))
-            if current is None or prior is None:
-                continue
-            prior_value = prior.get("value")
-            if isinstance(prior_value, int | float):
-                _merge_extra(current, "prior_value", float(prior_value), updater=updater)
+        prior_period = f"{int(period[:4]) - 1}{period[4:]}"
+        prior = by_canon_period.get((canonical, prior_period))
+        if prior is None or not isinstance(prior.get("value"), int | float):
+            continue
+        _merge_extra(current, "prior_value", float(prior["value"]), updater=updater)
+        _merge_extra(current, "prior_period", prior_period, updater=updater)
 
 
 def _attach_related_party_amounts(
@@ -290,7 +271,7 @@ def _attach_related_party_amounts(
         text = _node_text(fn).lower()
         if not any(kw in text for kw in _RELATED_PARTY_KEYWORDS):
             continue
-        amount = _parse_amount_m(text)
+        amount = _parse_amount(text)
         if amount is None:
             continue
         target = _revenue_target_for_disclosure(fn, line_items, by_doc_canon, edges)
@@ -332,7 +313,8 @@ def _attach_one_off_flags(
     for _doc, expenses in by_doc_expenses.items():
         if not expenses:
             continue
-        expenses.sort(key=lambda n: float(n.get("value") or 0.0), reverse=True)
+        # Expenses are stored negative: the largest is the biggest magnitude.
+        expenses.sort(key=lambda n: abs(float(n.get("value") or 0.0)), reverse=True)
         _merge_extra(expenses[0], "one_off", True, updater=updater)
 
 

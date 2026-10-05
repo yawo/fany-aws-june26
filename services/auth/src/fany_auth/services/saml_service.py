@@ -104,9 +104,7 @@ class SamlService:
             if sig_node is None:
                 raise SamlError("SAMLResponse missing XML signature")
             ctx = xmlsec.SignatureContext()
-            key = xmlsec.Key.from_memory(
-                certificate, xmlsec.constants.KeyDataFormatCertPem
-            )
+            key = xmlsec.Key.from_memory(certificate, xmlsec.constants.KeyDataFormatCertPem)
             ctx.key = key
             ctx.verify(sig_node)
         except SamlError:

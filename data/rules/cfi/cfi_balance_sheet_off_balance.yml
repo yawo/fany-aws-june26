@@ -1,20 +1,25 @@
 id: cfi.balance_sheet.off_balance_exposure
-version: "1.0.0"
-name: Off-balance-sheet exposure flag
-ifrs_ref: IFRS 16
+version: 1.1.0
+name: Unrecognised (off-balance-sheet) exposure
+ifrs_ref: IAS 37
 cfi_ref: CFI-BS-4.2
 condition:
-  op: and
-  args:
-    - op: line_item.matches_canonical
-      canonical: [LeaseLiability, RightOfUseAsset]
-    - op: equals
-      left: { op: line_item.extra, key: previously_off_balance }
-      right: true
+  op: disclosure.text_contains
+  needles:
+  - not recognised on the balance sheet
+  - not recognized on the balance sheet
+  - not recognised in the balance sheet
+  - not recognized in the balance sheet
+  - off-balance
+  - off balance sheet
+  - nicht in der bilanz
+  - hors bilan
+  - buiten de balans
 action:
   type: flag
   category: off_balance_sheet
-  materiality: medium
+  materiality: high
   confidence_weight: 0.85
-  recommended_verification: "Reconcile IFRS 16 ROU assets vs pre-IFRS 16 operating leases; assess EBITDA uplift consistency (IFRS 16)."
+  recommended_verification: Reconcile the disclosed exposure to the balance sheet; obtain the underlying
+    contracts and assess whether it must be recognised (IAS 37, IFRS 7, IFRS 10).
 source: cfi-base

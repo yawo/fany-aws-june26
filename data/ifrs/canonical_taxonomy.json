@@ -1,21 +1,148 @@
 {
-  "version": "1.0.0",
-  "description": "Canonical IFRS line-item taxonomy seeded from IAS 1 presentation requirements plus IFRS 15 (revenue) and IFRS 16 (leases). Additive only; extend as Wirecard data demands (AGENTS_11).",
+  "version": "1.2.0",
+  "description": "Canonical IFRS line-item taxonomy seeded from IAS 1 presentation requirements plus IFRS 15 (revenue) and IFRS 16 (leases). Additive only; extend as Wirecard data demands (AGENTS_11). v1.2.0 (REVIEW_OPUS_OCT C4): adds EBITDA, the add-back expense lines the CFI rules target, TotalAssets, lease/related-party/refund/warranty lines.",
   "categories": {
-    "revenue": ["Revenue", "OtherOperatingIncome", "NetRevenue", "SalesRevenue"],
-    "cost_of_sales": ["CostOfMaterials", "CostOfSales", "CostOfServices", "PersonnelExpense", "DepreciationAndAmortisation", "OtherOperatingExpense"],
-    "operating_profit": ["OperatingProfitEBIT", "OperatingProfitOrLoss", "EarningsBeforeInterestAndTax"],
-    "financial_result": ["FinancialIncome", "FinancialExpense", "NetFinancialResult", "InterestIncome", "InterestExpense"],
-    "profit": ["ProfitBeforeTax", "IncomeTaxExpense", "ProfitForThePeriod", "ProfitForThePeriodAttributableToShareholders", "NonControllingInterests", "EarningsPerShareBasic", "EarningsPerShareDiluted"],
-    "intangible_assets": ["IntangibleAssets", "Goodwill", "OtherIntangibleAssets", "CapitalisedDevelopmentCosts", "Software"],
-    "ppe": ["PropertyPlantAndEquipment", "LandAndBuildings", "PlantAndEquipment", "InvestmentProperty", "RightOfUseAssets", "AccumulatedDepreciation"],
-    "current_assets": ["Inventories", "RawMaterials", "FinishedGoods", "TradeReceivables", "OtherReceivables", "PrepaidExpenses", "ContractAssets", "CashAndCashEquivalents"],
-    "non_current": ["NonCurrentReceivables", "NonCurrentContractAssets", "InvestmentsInEquityAccountedEntities", "OtherNonCurrentFinancialAssets", "DeferredTaxAssets"],
-    "equity": ["SubscribedCapital", "SharePremium", "RetainedEarnings", "TreasuryShares", "OtherReserves", "EquityAttributableToShareholders", "NonControllingInterestEquity", "TotalEquity"],
-    "non_current_liabilities": ["NonCurrentBondsAndLiabilities", "NonCurrentBankLoans", "NonCurrentLeaseLiabilities", "DeferredTaxLiabilities", "PensionProvisions", "OtherNonCurrentProvisions"],
-    "current_liabilities": ["CurrentBondsAndLiabilities", "CurrentBankLoans", "CurrentLeaseLiabilities", "TradePayables", "OtherPayables", "TaxPayables", "CurrentProvisions", "ContractLiabilities", "AccruedLiabilities"],
-    "cash_flow": ["CashFlowFromOperatingActivities", "CashFlowFromInvestingActivities", "CashFlowFromFinancingActivities", "ChangeInCashAndCashEquivalents", "CashAndCashEquivalentsOpeningBalance", "CashAndCashEquivalentsClosingBalance", "DepreciationCashFlowAdjustment", "ChangeInWorkingCapital", "DividendsPaid", "CapitalExpenditure", "ProceedsFromDisposals"],
-    "leases_ifrs16": ["LeasePayments", "LeaseIncome", "InterestOnLeaseLiabilities", "DepreciationOfRightOfUseAssets"],
-    "revenue_ifrs15": ["ContractLiabilityRevenueRecognised", "PerformanceObligationSatisfied", "TransactionPriceAllocated"]
+    "revenue": [
+      "Revenue",
+      "OtherOperatingIncome",
+      "NetRevenue",
+      "SalesRevenue"
+    ],
+    "cost_of_sales": [
+      "CostOfMaterials",
+      "CostOfSales",
+      "CostOfServices",
+      "PersonnelExpense",
+      "DepreciationAndAmortisation",
+      "OtherOperatingExpense",
+      "AdministrativeExpense",
+      "DistributionCosts",
+      "ResearchAndDevelopmentExpense",
+      "RestructuringExpense",
+      "ImpairmentLoss",
+      "ShareBasedPaymentExpense",
+      "LossOnDisposal",
+      "FairValueLoss",
+      "ForeignExchangeLoss",
+      "LitigationExpense",
+      "IntegrationCosts",
+      "ExplorationExpense",
+      "AuditFee",
+      "InventoryWriteDowns"
+    ],
+    "operating_profit": [
+      "OperatingProfitEBIT",
+      "OperatingProfitOrLoss",
+      "EarningsBeforeInterestAndTax",
+      "EBITDA"
+    ],
+    "financial_result": [
+      "FinancialIncome",
+      "FinancialExpense",
+      "NetFinancialResult",
+      "InterestIncome",
+      "InterestExpense"
+    ],
+    "profit": [
+      "ProfitBeforeTax",
+      "IncomeTaxExpense",
+      "ProfitForThePeriod",
+      "ProfitForThePeriodAttributableToShareholders",
+      "NonControllingInterests",
+      "EarningsPerShareBasic",
+      "EarningsPerShareDiluted"
+    ],
+    "intangible_assets": [
+      "IntangibleAssets",
+      "Goodwill",
+      "OtherIntangibleAssets",
+      "CapitalisedDevelopmentCosts",
+      "Software"
+    ],
+    "ppe": [
+      "PropertyPlantAndEquipment",
+      "LandAndBuildings",
+      "PlantAndEquipment",
+      "InvestmentProperty",
+      "RightOfUseAssets",
+      "AccumulatedDepreciation"
+    ],
+    "current_assets": [
+      "Inventories",
+      "RawMaterials",
+      "FinishedGoods",
+      "TradeReceivables",
+      "OtherReceivables",
+      "PrepaidExpenses",
+      "ContractAssets",
+      "CashAndCashEquivalents",
+      "ReceivablesFromRelatedParties",
+      "TotalAssets"
+    ],
+    "non_current": [
+      "NonCurrentReceivables",
+      "NonCurrentContractAssets",
+      "InvestmentsInEquityAccountedEntities",
+      "OtherNonCurrentFinancialAssets",
+      "DeferredTaxAssets"
+    ],
+    "equity": [
+      "SubscribedCapital",
+      "SharePremium",
+      "RetainedEarnings",
+      "TreasuryShares",
+      "OtherReserves",
+      "EquityAttributableToShareholders",
+      "NonControllingInterestEquity",
+      "TotalEquity",
+      "HedgingReserve"
+    ],
+    "non_current_liabilities": [
+      "NonCurrentBondsAndLiabilities",
+      "NonCurrentBankLoans",
+      "NonCurrentLeaseLiabilities",
+      "DeferredTaxLiabilities",
+      "PensionProvisions",
+      "OtherNonCurrentProvisions",
+      "LeaseLiabilities",
+      "WarrantyProvisions",
+      "CapitalisedBorrowingCosts"
+    ],
+    "current_liabilities": [
+      "CurrentBondsAndLiabilities",
+      "CurrentBankLoans",
+      "CurrentLeaseLiabilities",
+      "TradePayables",
+      "OtherPayables",
+      "TaxPayables",
+      "CurrentProvisions",
+      "ContractLiabilities",
+      "AccruedLiabilities",
+      "RefundLiabilities"
+    ],
+    "cash_flow": [
+      "CashFlowFromOperatingActivities",
+      "CashFlowFromInvestingActivities",
+      "CashFlowFromFinancingActivities",
+      "ChangeInCashAndCashEquivalents",
+      "CashAndCashEquivalentsOpeningBalance",
+      "CashAndCashEquivalentsClosingBalance",
+      "DepreciationCashFlowAdjustment",
+      "ChangeInWorkingCapital",
+      "DividendsPaid",
+      "CapitalExpenditure",
+      "ProceedsFromDisposals"
+    ],
+    "leases_ifrs16": [
+      "LeasePayments",
+      "LeaseIncome",
+      "InterestOnLeaseLiabilities",
+      "DepreciationOfRightOfUseAssets"
+    ],
+    "revenue_ifrs15": [
+      "ContractLiabilityRevenueRecognised",
+      "PerformanceObligationSatisfied",
+      "TransactionPriceAllocated"
+    ]
   }
 }

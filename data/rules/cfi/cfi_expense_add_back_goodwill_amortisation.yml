@@ -1,20 +1,35 @@
 id: cfi.expense.add_back_goodwill_amortisation
-version: "1.0.0"
+version: 1.1.0
 name: Other intangible amortisation add-back
 ifrs_ref: IAS 38
 cfi_ref: CFI-EBITDA-1.19
 condition:
   op: and
   args:
-    - op: line_item.matches_canonical
-      canonical: [AmortisationExpense, IntangibleAmortisation]
+  - op: line_item.matches_canonical
+    canonical:
+    - DepreciationAndAmortisation
+  - op: or
+    args:
     - op: line_item.reported_label_contains
       needle: customer relationship
+    - op: line_item.reported_label_contains
+      needle: purchase price allocation
+    - op: line_item.reported_label_contains
+      needle: kundenbeziehungen
 action:
   type: adjustment
   target_line_item: self
-  delta: { op: negate, value: { op: line_item.value } }
-  impact_estimate: { op: abs, value: { op: line_item.value } }
+  delta:
+    op: negate
+    value:
+      op: line_item.value
+  impact_estimate:
+    op: abs
+    value:
+      op: line_item.value
   confidence_weight: 0.75
-  rationale: "Acquisition-related intangible amortisation may be added back for deal comparability (IAS 38)."
+  rationale: Acquisition-related intangible amortisation may be added back for deal comparability (IAS
+    38).
 source: cfi-base
+rationale: ''

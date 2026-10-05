@@ -23,7 +23,7 @@ from fany_rules.store import InMemoryRuleStore
 
 TARGET = "01J0ADJ00000000000000AD01"
 RULE_ID = "cfi.expense.add_back.one_off"
-RULE_VERSION = "1.0.0"
+RULE_VERSION = "1.1.0"
 
 
 class FakeRulesSubscriber:

@@ -34,6 +34,7 @@ def test_handle_event_debits_one_credit_for_completed_run() -> None:
     credits = CreditService(store, sink=NullNotificationSink())
     # Seed an org with 5 included deals.
     from fany_billing import BillingAccountCreate
+
     store.create_account(
         BillingAccountCreate(
             organization_id="01HK153X000000000000000009",
@@ -59,6 +60,7 @@ def test_handle_event_debits_fraction_for_screening_run() -> None:
     store = InMemoryBillingStore()
     credits = CreditService(store, sink=NullNotificationSink())
     from fany_billing import BillingAccountCreate
+
     store.create_account(
         BillingAccountCreate(
             organization_id="01HK153X000000000000000009",
@@ -84,6 +86,7 @@ def test_handle_event_skips_non_completed_runs() -> None:
     store = InMemoryBillingStore()
     credits = CreditService(store)
     from fany_billing import BillingAccountCreate
+
     store.create_account(
         BillingAccountCreate(
             organization_id="01HK153X000000000000000009",
@@ -109,6 +112,7 @@ def test_handle_event_dedupes_redelivered_run() -> None:
     store = InMemoryBillingStore()
     credits = CreditService(store)
     from fany_billing import BillingAccountCreate
+
     store.create_account(
         BillingAccountCreate(
             organization_id="01HK153X000000000000000009",
@@ -157,6 +161,7 @@ def test_consume_emits_credit_low_notification() -> None:
     sink = CapturingSink()
     credits = CreditService(store, sink=sink)
     from fany_billing import BillingAccountCreate
+
     store.create_account(
         BillingAccountCreate(
             organization_id="01HK153X000000000000000009",

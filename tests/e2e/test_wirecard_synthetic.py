@@ -1,4 +1,9 @@
-"""AGENTS_11 — the M9 release gate: full Wirecard pipeline end-to-end.
+"""Synthetic Wirecard regression (formerly the M9 gate; renamed per REVIEW_OPUS_OCT C6).
+
+The inputs are hand-built Docling-shaped JSON (``data/datasets/wirecard``),
+not the public PDFs, and the LLM is a keyword stand-in — so this proves the
+pipeline wiring and locks behaviour, not that Fany reads real filings. The
+real-PDF gate is ``make demo-real`` (``scripts/demo_real_wirecard.py``).
 
 Success criteria (AGENTS_11 §Success criteria):
 - Full pipeline run produces a valid ``AdjustedFinancials``.
@@ -59,9 +64,25 @@ def test_adjusted_financials_contract_is_valid(wirecard_run) -> None:
     assert af.adjustments or af.flags, "run produced no adjustments or flags"
     # Rule versions are stamped on the contract (EU AI Act record-keeping).
     assert af.rule_versions, "AdjustedFinancials must carry rule_versions"
-    # Adjusted EBITDA is derivable (reported EBIT + D&A) and is finite.
     assert af.reported.line_items, "reported line items populated"
     assert af.adjusted.line_items, "adjusted line items populated"
+
+
+def test_reported_ebitda_is_fy2018_not_a_multi_year_sum(wirecard_run) -> None:
+    """REVIEW_OPUS_OCT C1: FY2018 EBIT 420m + D&A 240m; was 770.3 (3 years of EBIT)."""
+    af = wirecard_run["adjusted_financials"]
+    assert af.reported.period == "2018"
+    assert af.reported.ebitda == 660_000_000.0
+    assert af.reported.revenue == 2_000_000_000.0
+
+
+def test_bridge_closes(wirecard_run) -> None:
+    """REVIEW_OPUS_OCT C2: adjusted = reported + the in-scope adjustment deltas."""
+    af = wirecard_run["adjusted_financials"]
+    scoped = af.bridge_adjustments()
+    assert scoped, "the related-party revenue removal must reach the bridge"
+    assert af.adjusted.ebitda == af.reported.ebitda + sum(a.delta_amount for a in scoped)
+    assert af.adjusted.ebitda != af.reported.ebitda
 
 
 def test_models_produce_defensible_outputs(wirecard_run) -> None:

@@ -29,7 +29,7 @@ package import). There is no `deer-flow` service in
 `infra/docker-compose.yml` at all: the shim runs inside the agents process, so
 no separate container (placeholder or otherwise) is needed.
 
-The M9 E2E gate (`make e2e` / `tests/e2e/test_wirecard.py`) passes against the
+The M9 E2E gate (`make e2e` / `tests/e2e/test_wirecard_synthetic.py`) passes against the
 in-process shim.
 
 ## Decision

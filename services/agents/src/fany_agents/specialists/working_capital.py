@@ -24,22 +24,22 @@ from __future__ import annotations
 
 from typing import Any
 
+from fany_config.financials import REVENUE_CANONICALS
+
 from fany_agents.protocol import Adjustment, Flag
 from fany_agents.specialists.base import (
     BaseSpecialist,
-    line_items,
+    current_items,
     node_extra,
     node_value,
-    quote,
-    related_nodes,
     source_refs,
 )
 
 #: Canonical IFRS names this specialist owns.
-_RECEIVABLES_CANONICALS = {"TradeReceivables", "AccountsReceivable", "OtherReceivables"}
+_RECEIVABLES_CANONICALS = {"TradeReceivables", "OtherReceivables"}
 _INVENTORY_CANONICALS = {"Inventories", "RawMaterials", "FinishedGoods"}
 _PAYABLES_CANONICALS = {"TradePayables", "OtherPayables"}
-_REVENUE_CANONICALS = {"Revenue", "RevenueFromContracts", "NetRevenue", "SalesRevenue"}
+_REVENUE_CANONICALS = set(REVENUE_CANONICALS)
 _COGS_CANONICALS = {"CostOfSales", "CostOfMaterials", "CostOfServices"}
 
 #: Rule flag categories that fall in this specialist's domain.
@@ -71,7 +71,7 @@ class WorkingCapitalSpecialist(BaseSpecialist):
         rule_flags: list[dict[str, Any]],
         context: dict[str, Any],
     ) -> tuple[list[Adjustment], list[Flag], float]:
-        nodes = line_items(graph_slice)
+        nodes = current_items(graph_slice)
         revenue = self._sum(nodes, _REVENUE_CANONICALS)
         cogs = self._sum(nodes, _COGS_CANONICALS)
         receivables = self._sum(nodes, _RECEIVABLES_CANONICALS)
@@ -128,15 +128,12 @@ class WorkingCapitalSpecialist(BaseSpecialist):
     # ----------------------------------------------------------- metrics
     @staticmethod
     def _sum(nodes: list[dict[str, Any]], canonicals: set[str]) -> float:
-        total = 0.0
-        found = False
-        for node in nodes:
-            if node.get("canonical_ifrs") in canonicals:
-                value = node_value(node)
-                if value is not None:
-                    total += value
-                    found = True
-        return total if found else 0.0
+        """Magnitude of the headline-period lines (costs are stored negative)."""
+        return sum(
+            abs(v)
+            for n in nodes
+            if n.get("canonical_ifrs") in canonicals and (v := node_value(n)) is not None
+        )
 
     @staticmethod
     def _days(numerator: float, denominator: float) -> float | None:
@@ -157,30 +154,6 @@ class WorkingCapitalSpecialist(BaseSpecialist):
         return None
 
     # ----------------------------------------------------------- helpers
-    def _evidence_quote(self, graph_slice: dict[str, Any], target_ulid: str) -> str:
-        for relation in ("QUALIFIES", "EXPLAINS", "REFERS_TO"):
-            for linked in related_nodes(graph_slice, target_ulid, edge_type=relation):
-                text = self._node_text(linked)
-                if text:
-                    return quote(text)
-        return ""
-
-    @staticmethod
-    def _linked_quotes(graph_slice: dict[str, Any], target_ulid: str) -> list[str]:
-        out: list[str] = []
-        for relation in ("QUALIFIES", "EXPLAINS", "REFERS_TO", "CONTRADICTS"):
-            for linked in related_nodes(
-                graph_slice, target_ulid, edge_type=relation, direction="both"
-            ):
-                out.append(str(linked.get("ulid", "")))
-        return out
-
-    @staticmethod
-    def _node_text(node: dict[str, Any]) -> str:
-        extra = node.get("extra") or {}
-        if isinstance(extra, dict) and extra.get("text"):
-            return str(extra["text"])
-        return str(node.get("name") or "")
 
     @staticmethod
     def _verification(category: str, metric: float | None, evidence_quote: str) -> str:
@@ -216,7 +189,7 @@ class WorkingCapitalSpecialist(BaseSpecialist):
         PRD: "flag trend reversals". Computed from the graph: current DSO vs
         prior DSO derived from ``extra.prior_value`` on receivables + revenue.
         """
-        nodes = line_items(graph_slice)
+        nodes = current_items(graph_slice)
         revenue = self._sum(nodes, _REVENUE_CANONICALS)
         receivables = self._sum(nodes, _RECEIVABLES_CANONICALS)
         prior_revenue = self._prior_sum(nodes, _REVENUE_CANONICALS)
@@ -233,16 +206,7 @@ class WorkingCapitalSpecialist(BaseSpecialist):
         if delta_days < _DSO_DETERIORATION_DAYS and delta_ratio < _DSO_DETERIORATION_RATIO:
             return None
         target_ulid = self._first_ulid(nodes, _RECEIVABLES_CANONICALS)
-        self.judge(
-            category=self.judgment_category,
-            prompt=(
-                f"DSO rose from {prior_dso:.0f} to {dso:.0f} days "
-                f"(+{delta_days:.0f}d, +{delta_ratio:.0%}). Assess whether this "
-                "reflects revenue pull-forward or uncollected receivables (IFRS 15). "
-                "Reply RISK=<low|medium|high>;RATIONALE=<one sentence>."
-            ),
-        )
-        return Flag(
+        flag = Flag(
             target_ulid=target_ulid,
             category="dso_deterioration",
             materiality="high",
@@ -254,10 +218,19 @@ class WorkingCapitalSpecialist(BaseSpecialist):
             ifrs_ref=self.ifrs_domain,
             source_refs=source_refs(target_ulid),
         )
+        return self.assess(
+            flag,
+            prompt=(
+                f"DSO rose from {prior_dso:.0f} to {dso:.0f} days "
+                f"(+{delta_days:.0f}d, +{delta_ratio:.0%}). Assess whether this "
+                "reflects revenue pull-forward or uncollected receivables (IFRS 15). "
+                "Reply RISK=<low|medium|high>;RATIONALE=<one sentence>."
+            ),
+        )
 
     def _factoring_covenant_flag(self, graph_slice: dict[str, Any]) -> Flag | None:
         """Flag factoring disclosures (with/without recourse) for covenant impact."""
-        nodes = line_items(graph_slice)
+        nodes = current_items(graph_slice)
         receivable_nodes = [n for n in nodes if n.get("canonical_ifrs") in _RECEIVABLES_CANONICALS]
         factored = [n for n in receivable_nodes if node_extra(n).get("factored")]
         if not factored:
@@ -286,7 +259,7 @@ class WorkingCapitalSpecialist(BaseSpecialist):
             if node.get("canonical_ifrs") in canonicals:
                 prior = node_extra(node).get("prior_value")
                 if isinstance(prior, int | float):
-                    total += float(prior)
+                    total += abs(float(prior))
                     found = True
         return total if found else 0.0
 

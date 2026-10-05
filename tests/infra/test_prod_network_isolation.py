@@ -53,9 +53,7 @@ def _compose_config() -> dict:
 def test_prod_override_drops_internal_host_ports() -> None:
     config = _compose_config()
     services = config.get("services", {})
-    exposed = {
-        name for name, svc in services.items() if svc.get("ports")
-    }
+    exposed = {name for name, svc in services.items() if svc.get("ports")}
     # Only the portal BFF (the browser ingress) may carry a host port binding.
     extra = exposed - _EDGE_SERVICES
     assert not extra, (
@@ -82,14 +80,14 @@ def test_portal_is_attached_to_both_networks() -> None:
     base = yaml.safe_load(BASE.read_text())
     portal = base["services"]["portal"]
     nets = portal.get("networks", [])
-    assert "fany.internal" in nets and "fany.edge" in nets, (
-        "portal must be on both networks so it is the sole browser ingress"
-    )
+    assert (
+        "fany.internal" in nets and "fany.edge" in nets
+    ), "portal must be on both networks so it is the sole browser ingress"
     # No other service is on the edge network.
     for name, svc in base["services"].items():
         if name == "portal":
             continue
         svc_nets = svc.get("networks", [])
-        assert "fany.edge" not in svc_nets, (
-            f"{name} must not be on fany.edge (portal is the sole ingress)"
-        )
+        assert (
+            "fany.edge" not in svc_nets
+        ), f"{name} must not be on fany.edge (portal is the sole ingress)"

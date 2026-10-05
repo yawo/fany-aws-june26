@@ -1,7 +1,7 @@
 {
-  "version": "1.1.0",
-  "ifrs_mapping_version": "1.1.0",
-  "description": "Versioned cross-jurisdiction reported-label -> canonical IFRS mappings. Append-only; deterministic map is queried first, fuzzy + LLM fallback after (AGENTS_02). Jurisdictions: EN (IFRS/IAS), FR (French PCG/IFRS), DE (German HGB/IFRS), IT (Italian OIC/IFRS), ES (Spanish PGC/IFRS), NL (Dutch IFRS). v1.1.0 (AGENTS_11) adds German + English cash-flow, capex and auditor-fee mappings so the Wirecard 2016-2018 dataset resolves every line item deterministically.",
+  "version": "1.2.0",
+  "ifrs_mapping_version": "1.2.0",
+  "description": "Versioned cross-jurisdiction reported-label -> canonical IFRS mappings. Append-only; deterministic map is queried first, fuzzy + LLM fallback after (AGENTS_02). Jurisdictions: EN (IFRS/IAS), FR (French PCG/IFRS), DE (German HGB/IFRS), IT (Italian OIC/IFRS), ES (Spanish PGC/IFRS), NL (Dutch IFRS). v1.1.0 (AGENTS_11) adds German + English cash-flow, capex and auditor-fee mappings so the Wirecard 2016-2018 dataset resolves every line item deterministically. v1.2.0 (REVIEW_OPUS_OCT C3/C4): face-of-statement labels for EN/DE/FR/NL/BE annual reports, the add-back expense lines and EBITDA.",
   "mappings": [
     {
       "reported_label": "Chiffre d'affaires",
@@ -604,6 +604,3814 @@
       "statement": "pl",
       "canonical_ifrs": "DepreciationAndAmortisation",
       "rule_id": "de.depreciation.3"
+    },
+    {
+      "reported_label": "Revenues",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "Revenue",
+      "rule_id": "en.revenue.v12.1"
+    },
+    {
+      "reported_label": "Sales",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "Revenue",
+      "rule_id": "en.revenue.v12.2"
+    },
+    {
+      "reported_label": "Sales revenue",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "Revenue",
+      "rule_id": "en.revenue.v12.3"
+    },
+    {
+      "reported_label": "Net sales",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "Revenue",
+      "rule_id": "en.revenue.v12.4"
+    },
+    {
+      "reported_label": "Turnover",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "Revenue",
+      "rule_id": "en.revenue.v12.5"
+    },
+    {
+      "reported_label": "Other income",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingIncome",
+      "rule_id": "en.otherOperatingIncome.v12.1"
+    },
+    {
+      "reported_label": "Cost of revenue",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "CostOfSales",
+      "rule_id": "en.costOfSales.v12.1"
+    },
+    {
+      "reported_label": "Costs of sales",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "CostOfSales",
+      "rule_id": "en.costOfSales.v12.2"
+    },
+    {
+      "reported_label": "Cost of goods sold",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "CostOfSales",
+      "rule_id": "en.costOfSales.v12.3"
+    },
+    {
+      "reported_label": "Raw materials and consumables used",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "CostOfMaterials",
+      "rule_id": "en.costOfMaterials.v12.1"
+    },
+    {
+      "reported_label": "Material expenses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "CostOfMaterials",
+      "rule_id": "en.costOfMaterials.v12.2"
+    },
+    {
+      "reported_label": "Personnel expenses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "PersonnelExpense",
+      "rule_id": "en.personnelExpense.v12.1"
+    },
+    {
+      "reported_label": "Staff costs",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "PersonnelExpense",
+      "rule_id": "en.personnelExpense.v12.2"
+    },
+    {
+      "reported_label": "Employee benefit expenses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "PersonnelExpense",
+      "rule_id": "en.personnelExpense.v12.3"
+    },
+    {
+      "reported_label": "Personnel costs",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "PersonnelExpense",
+      "rule_id": "en.personnelExpense.v12.4"
+    },
+    {
+      "reported_label": "Distribution costs",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "DistributionCosts",
+      "rule_id": "en.distributionCosts.v12.1"
+    },
+    {
+      "reported_label": "Selling expenses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "DistributionCosts",
+      "rule_id": "en.distributionCosts.v12.2"
+    },
+    {
+      "reported_label": "Selling and distribution expenses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "DistributionCosts",
+      "rule_id": "en.distributionCosts.v12.3"
+    },
+    {
+      "reported_label": "Sales and marketing expenses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "DistributionCosts",
+      "rule_id": "en.distributionCosts.v12.4"
+    },
+    {
+      "reported_label": "Administrative expenses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "AdministrativeExpense",
+      "rule_id": "en.administrativeExpense.v12.1"
+    },
+    {
+      "reported_label": "General and administrative expenses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "AdministrativeExpense",
+      "rule_id": "en.administrativeExpense.v12.2"
+    },
+    {
+      "reported_label": "General administrative expenses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "AdministrativeExpense",
+      "rule_id": "en.administrativeExpense.v12.3"
+    },
+    {
+      "reported_label": "Research and development expenses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ResearchAndDevelopmentExpense",
+      "rule_id": "en.researchAndDevelopmentExpense.v12.1"
+    },
+    {
+      "reported_label": "Research and development costs",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ResearchAndDevelopmentExpense",
+      "rule_id": "en.researchAndDevelopmentExpense.v12.2"
+    },
+    {
+      "reported_label": "R&D expenses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ResearchAndDevelopmentExpense",
+      "rule_id": "en.researchAndDevelopmentExpense.v12.3"
+    },
+    {
+      "reported_label": "Other expenses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingExpense",
+      "rule_id": "en.otherOperatingExpense.v12.1"
+    },
+    {
+      "reported_label": "Restructuring costs",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "RestructuringExpense",
+      "rule_id": "en.restructuringExpense.v12.1"
+    },
+    {
+      "reported_label": "Restructuring expenses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "RestructuringExpense",
+      "rule_id": "en.restructuringExpense.v12.2"
+    },
+    {
+      "reported_label": "Restructuring charges",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "RestructuringExpense",
+      "rule_id": "en.restructuringExpense.v12.3"
+    },
+    {
+      "reported_label": "Restructuring and integration costs",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "RestructuringExpense",
+      "rule_id": "en.restructuringExpense.v12.4"
+    },
+    {
+      "reported_label": "Impairment losses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ImpairmentLoss",
+      "rule_id": "en.impairmentLoss.v12.1"
+    },
+    {
+      "reported_label": "Impairment of goodwill",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ImpairmentLoss",
+      "rule_id": "en.impairmentLoss.v12.2"
+    },
+    {
+      "reported_label": "Goodwill impairment",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ImpairmentLoss",
+      "rule_id": "en.impairmentLoss.v12.3"
+    },
+    {
+      "reported_label": "Impairment of non-current assets",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ImpairmentLoss",
+      "rule_id": "en.impairmentLoss.v12.4"
+    },
+    {
+      "reported_label": "Impairment charges",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ImpairmentLoss",
+      "rule_id": "en.impairmentLoss.v12.5"
+    },
+    {
+      "reported_label": "Share-based payment expense",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ShareBasedPaymentExpense",
+      "rule_id": "en.shareBasedPaymentExpense.v12.1"
+    },
+    {
+      "reported_label": "Share-based compensation",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ShareBasedPaymentExpense",
+      "rule_id": "en.shareBasedPaymentExpense.v12.2"
+    },
+    {
+      "reported_label": "Stock-based compensation",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ShareBasedPaymentExpense",
+      "rule_id": "en.shareBasedPaymentExpense.v12.3"
+    },
+    {
+      "reported_label": "Cash-settled share-based payment expense",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ShareBasedPaymentExpense",
+      "rule_id": "en.shareBasedPaymentExpense.v12.4"
+    },
+    {
+      "reported_label": "Loss on disposal of assets",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "LossOnDisposal",
+      "rule_id": "en.lossOnDisposal.v12.1"
+    },
+    {
+      "reported_label": "Loss on disposal of subsidiaries",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "LossOnDisposal",
+      "rule_id": "en.lossOnDisposal.v12.2"
+    },
+    {
+      "reported_label": "Losses on disposal",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "LossOnDisposal",
+      "rule_id": "en.lossOnDisposal.v12.3"
+    },
+    {
+      "reported_label": "Fair value losses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "FairValueLoss",
+      "rule_id": "en.fairValueLoss.v12.1"
+    },
+    {
+      "reported_label": "Loss from changes in fair value",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "FairValueLoss",
+      "rule_id": "en.fairValueLoss.v12.2"
+    },
+    {
+      "reported_label": "Unrealised fair value losses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "FairValueLoss",
+      "rule_id": "en.fairValueLoss.v12.3"
+    },
+    {
+      "reported_label": "Foreign exchange losses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ForeignExchangeLoss",
+      "rule_id": "en.foreignExchangeLoss.v12.1"
+    },
+    {
+      "reported_label": "Currency translation losses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ForeignExchangeLoss",
+      "rule_id": "en.foreignExchangeLoss.v12.2"
+    },
+    {
+      "reported_label": "Net foreign exchange loss",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ForeignExchangeLoss",
+      "rule_id": "en.foreignExchangeLoss.v12.3"
+    },
+    {
+      "reported_label": "Litigation expenses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "LitigationExpense",
+      "rule_id": "en.litigationExpense.v12.1"
+    },
+    {
+      "reported_label": "Litigation costs",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "LitigationExpense",
+      "rule_id": "en.litigationExpense.v12.2"
+    },
+    {
+      "reported_label": "Legal settlement costs",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "LitigationExpense",
+      "rule_id": "en.litigationExpense.v12.3"
+    },
+    {
+      "reported_label": "Integration costs",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "IntegrationCosts",
+      "rule_id": "en.integrationCosts.v12.1"
+    },
+    {
+      "reported_label": "Acquisition and integration costs",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "IntegrationCosts",
+      "rule_id": "en.integrationCosts.v12.2"
+    },
+    {
+      "reported_label": "Transaction and integration costs",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "IntegrationCosts",
+      "rule_id": "en.integrationCosts.v12.3"
+    },
+    {
+      "reported_label": "Exploration and evaluation expenses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ExplorationExpense",
+      "rule_id": "en.explorationExpense.v12.1"
+    },
+    {
+      "reported_label": "Exploration expenses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ExplorationExpense",
+      "rule_id": "en.explorationExpense.v12.2"
+    },
+    {
+      "reported_label": "Depreciation, amortisation and impairment",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "en.depreciationAndAmortisation.v12.1"
+    },
+    {
+      "reported_label": "Depreciation and amortization",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "en.depreciationAndAmortisation.v12.2"
+    },
+    {
+      "reported_label": "Amortisation of intangible assets",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "en.depreciationAndAmortisation.v12.3"
+    },
+    {
+      "reported_label": "Depreciation of property, plant and equipment",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "en.depreciationAndAmortisation.v12.4"
+    },
+    {
+      "reported_label": "Amortisation of customer relationships",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "en.depreciationAndAmortisation.v12.5"
+    },
+    {
+      "reported_label": "EBITDA",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "EBITDA",
+      "rule_id": "en.eBITDA.v12.1"
+    },
+    {
+      "reported_label": "Earnings before interest, taxes, depreciation and amortisation",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "EBITDA",
+      "rule_id": "en.eBITDA.v12.2"
+    },
+    {
+      "reported_label": "Earnings before interest, taxes, depreciation and amortisation (EBITDA)",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "EBITDA",
+      "rule_id": "en.eBITDA.v12.3"
+    },
+    {
+      "reported_label": "Earnings before interest, tax, depreciation and amortisation (EBITDA)",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "EBITDA",
+      "rule_id": "en.eBITDA.v12.4"
+    },
+    {
+      "reported_label": "EBIT",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "OperatingProfitEBIT",
+      "rule_id": "en.operatingProfitEBIT.v12.1"
+    },
+    {
+      "reported_label": "Earnings before interest and taxes (EBIT)",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "OperatingProfitEBIT",
+      "rule_id": "en.operatingProfitEBIT.v12.2"
+    },
+    {
+      "reported_label": "Earnings before interest and taxes",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "OperatingProfitEBIT",
+      "rule_id": "en.operatingProfitEBIT.v12.3"
+    },
+    {
+      "reported_label": "Operating result",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "OperatingProfitEBIT",
+      "rule_id": "en.operatingProfitEBIT.v12.4"
+    },
+    {
+      "reported_label": "Operating income",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "OperatingProfitEBIT",
+      "rule_id": "en.operatingProfitEBIT.v12.5"
+    },
+    {
+      "reported_label": "Results from operating activities",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "OperatingProfitEBIT",
+      "rule_id": "en.operatingProfitEBIT.v12.6"
+    },
+    {
+      "reported_label": "Finance income",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "FinancialIncome",
+      "rule_id": "en.financialIncome.v12.1"
+    },
+    {
+      "reported_label": "Financial income",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "FinancialIncome",
+      "rule_id": "en.financialIncome.v12.2"
+    },
+    {
+      "reported_label": "Interest income",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "FinancialIncome",
+      "rule_id": "en.financialIncome.v12.3"
+    },
+    {
+      "reported_label": "Finance costs",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "FinancialExpense",
+      "rule_id": "en.financialExpense.v12.1"
+    },
+    {
+      "reported_label": "Financial expenses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "FinancialExpense",
+      "rule_id": "en.financialExpense.v12.2"
+    },
+    {
+      "reported_label": "Interest expense",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "FinancialExpense",
+      "rule_id": "en.financialExpense.v12.3"
+    },
+    {
+      "reported_label": "Interest expenses",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "FinancialExpense",
+      "rule_id": "en.financialExpense.v12.4"
+    },
+    {
+      "reported_label": "Financial result",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "NetFinancialResult",
+      "rule_id": "en.netFinancialResult.v12.1"
+    },
+    {
+      "reported_label": "Net finance costs",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "NetFinancialResult",
+      "rule_id": "en.netFinancialResult.v12.2"
+    },
+    {
+      "reported_label": "Net financial result",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "NetFinancialResult",
+      "rule_id": "en.netFinancialResult.v12.3"
+    },
+    {
+      "reported_label": "Earnings before taxes",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitBeforeTax",
+      "rule_id": "en.profitBeforeTax.v12.1"
+    },
+    {
+      "reported_label": "Earnings before taxes (EBT)",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitBeforeTax",
+      "rule_id": "en.profitBeforeTax.v12.2"
+    },
+    {
+      "reported_label": "Profit before income tax",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitBeforeTax",
+      "rule_id": "en.profitBeforeTax.v12.3"
+    },
+    {
+      "reported_label": "Income before taxes",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitBeforeTax",
+      "rule_id": "en.profitBeforeTax.v12.4"
+    },
+    {
+      "reported_label": "Income taxes",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "IncomeTaxExpense",
+      "rule_id": "en.incomeTaxExpense.v12.1"
+    },
+    {
+      "reported_label": "Income tax",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "IncomeTaxExpense",
+      "rule_id": "en.incomeTaxExpense.v12.2"
+    },
+    {
+      "reported_label": "Taxes on income",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "IncomeTaxExpense",
+      "rule_id": "en.incomeTaxExpense.v12.3"
+    },
+    {
+      "reported_label": "Net profit",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "en.profitForThePeriod.v12.1"
+    },
+    {
+      "reported_label": "Net income",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "en.profitForThePeriod.v12.2"
+    },
+    {
+      "reported_label": "Profit for the year",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "en.profitForThePeriod.v12.3"
+    },
+    {
+      "reported_label": "Profit after tax",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "en.profitForThePeriod.v12.4"
+    },
+    {
+      "reported_label": "Net profit for the year",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "en.profitForThePeriod.v12.5"
+    },
+    {
+      "reported_label": "Consolidated profit",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "en.profitForThePeriod.v12.6"
+    },
+    {
+      "reported_label": "Earnings per share (basic)",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "EarningsPerShareBasic",
+      "rule_id": "en.earningsPerShareBasic.v12.1"
+    },
+    {
+      "reported_label": "Basic earnings per share",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "EarningsPerShareBasic",
+      "rule_id": "en.earningsPerShareBasic.v12.2"
+    },
+    {
+      "reported_label": "Earnings per share (diluted)",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "EarningsPerShareDiluted",
+      "rule_id": "en.earningsPerShareDiluted.v12.1"
+    },
+    {
+      "reported_label": "Diluted earnings per share",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "EarningsPerShareDiluted",
+      "rule_id": "en.earningsPerShareDiluted.v12.2"
+    },
+    {
+      "reported_label": "Audit fees",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "AuditFee",
+      "rule_id": "en.auditFee.v12.1"
+    },
+    {
+      "reported_label": "Other intangible assets",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "IntangibleAssets",
+      "rule_id": "en.intangibleAssets.v12.1"
+    },
+    {
+      "reported_label": "Property plant and equipment",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "PropertyPlantAndEquipment",
+      "rule_id": "en.propertyPlantAndEquipment.v12.1"
+    },
+    {
+      "reported_label": "Right-of-use assets",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "RightOfUseAssets",
+      "rule_id": "en.rightOfUseAssets.v12.1"
+    },
+    {
+      "reported_label": "Right of use assets",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "RightOfUseAssets",
+      "rule_id": "en.rightOfUseAssets.v12.2"
+    },
+    {
+      "reported_label": "Deferred tax assets",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "DeferredTaxAssets",
+      "rule_id": "en.deferredTaxAssets.v12.1"
+    },
+    {
+      "reported_label": "Inventory",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "Inventories",
+      "rule_id": "en.inventories.v12.1"
+    },
+    {
+      "reported_label": "Trade receivables",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "TradeReceivables",
+      "rule_id": "en.tradeReceivables.v12.1"
+    },
+    {
+      "reported_label": "Accounts receivable",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "TradeReceivables",
+      "rule_id": "en.tradeReceivables.v12.2"
+    },
+    {
+      "reported_label": "Receivables from related parties",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "ReceivablesFromRelatedParties",
+      "rule_id": "en.receivablesFromRelatedParties.v12.1"
+    },
+    {
+      "reported_label": "Loans to related parties",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "ReceivablesFromRelatedParties",
+      "rule_id": "en.receivablesFromRelatedParties.v12.2"
+    },
+    {
+      "reported_label": "Amounts due from related parties",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "ReceivablesFromRelatedParties",
+      "rule_id": "en.receivablesFromRelatedParties.v12.3"
+    },
+    {
+      "reported_label": "Other receivables",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "OtherReceivables",
+      "rule_id": "en.otherReceivables.v12.1"
+    },
+    {
+      "reported_label": "Other current assets",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "OtherReceivables",
+      "rule_id": "en.otherReceivables.v12.2"
+    },
+    {
+      "reported_label": "Prepaid expenses",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "PrepaidExpenses",
+      "rule_id": "en.prepaidExpenses.v12.1"
+    },
+    {
+      "reported_label": "Prepayments",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "PrepaidExpenses",
+      "rule_id": "en.prepaidExpenses.v12.2"
+    },
+    {
+      "reported_label": "Contract assets",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "ContractAssets",
+      "rule_id": "en.contractAssets.v12.1"
+    },
+    {
+      "reported_label": "Cash",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "CashAndCashEquivalents",
+      "rule_id": "en.cashAndCashEquivalents.v12.1"
+    },
+    {
+      "reported_label": "Total assets",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "TotalAssets",
+      "rule_id": "en.totalAssets.v12.1"
+    },
+    {
+      "reported_label": "Total equity and liabilities",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "TotalAssets",
+      "rule_id": "en.totalAssets.v12.2"
+    },
+    {
+      "reported_label": "Share capital",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "SubscribedCapital",
+      "rule_id": "en.subscribedCapital.v12.1"
+    },
+    {
+      "reported_label": "Subscribed capital",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "SubscribedCapital",
+      "rule_id": "en.subscribedCapital.v12.2"
+    },
+    {
+      "reported_label": "Issued capital",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "SubscribedCapital",
+      "rule_id": "en.subscribedCapital.v12.3"
+    },
+    {
+      "reported_label": "Share premium",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "SharePremium",
+      "rule_id": "en.sharePremium.v12.1"
+    },
+    {
+      "reported_label": "Capital reserve",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "SharePremium",
+      "rule_id": "en.sharePremium.v12.2"
+    },
+    {
+      "reported_label": "Retained earnings",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "RetainedEarnings",
+      "rule_id": "en.retainedEarnings.v12.1"
+    },
+    {
+      "reported_label": "Hedging reserve",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "HedgingReserve",
+      "rule_id": "en.hedgingReserve.v12.1"
+    },
+    {
+      "reported_label": "Cash flow hedge reserve",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "HedgingReserve",
+      "rule_id": "en.hedgingReserve.v12.2"
+    },
+    {
+      "reported_label": "Equity",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "TotalEquity",
+      "rule_id": "en.totalEquity.v12.1"
+    },
+    {
+      "reported_label": "Shareholders' equity",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "TotalEquity",
+      "rule_id": "en.totalEquity.v12.2"
+    },
+    {
+      "reported_label": "Non-controlling interests",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "NonControllingInterestEquity",
+      "rule_id": "en.nonControllingInterestEquity.v12.1"
+    },
+    {
+      "reported_label": "Pension provisions",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "PensionProvisions",
+      "rule_id": "en.pensionProvisions.v12.1"
+    },
+    {
+      "reported_label": "Provisions for pensions",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "PensionProvisions",
+      "rule_id": "en.pensionProvisions.v12.2"
+    },
+    {
+      "reported_label": "Defined benefit obligations",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "PensionProvisions",
+      "rule_id": "en.pensionProvisions.v12.3"
+    },
+    {
+      "reported_label": "Employee benefit obligations",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "PensionProvisions",
+      "rule_id": "en.pensionProvisions.v12.4"
+    },
+    {
+      "reported_label": "Deferred tax liabilities",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "DeferredTaxLiabilities",
+      "rule_id": "en.deferredTaxLiabilities.v12.1"
+    },
+    {
+      "reported_label": "Lease liabilities",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "LeaseLiabilities",
+      "rule_id": "en.leaseLiabilities.v12.1"
+    },
+    {
+      "reported_label": "Non-current lease liabilities",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "NonCurrentLeaseLiabilities",
+      "rule_id": "en.nonCurrentLeaseLiabilities.v12.1"
+    },
+    {
+      "reported_label": "Current lease liabilities",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "CurrentLeaseLiabilities",
+      "rule_id": "en.currentLeaseLiabilities.v12.1"
+    },
+    {
+      "reported_label": "Non-current borrowings",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "NonCurrentBankLoans",
+      "rule_id": "en.nonCurrentBankLoans.v12.1"
+    },
+    {
+      "reported_label": "Non-current financial liabilities",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "NonCurrentBankLoans",
+      "rule_id": "en.nonCurrentBankLoans.v12.2"
+    },
+    {
+      "reported_label": "Long-term borrowings",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "NonCurrentBankLoans",
+      "rule_id": "en.nonCurrentBankLoans.v12.3"
+    },
+    {
+      "reported_label": "Current borrowings",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "CurrentBankLoans",
+      "rule_id": "en.currentBankLoans.v12.1"
+    },
+    {
+      "reported_label": "Current financial liabilities",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "CurrentBankLoans",
+      "rule_id": "en.currentBankLoans.v12.2"
+    },
+    {
+      "reported_label": "Short-term borrowings",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "CurrentBankLoans",
+      "rule_id": "en.currentBankLoans.v12.3"
+    },
+    {
+      "reported_label": "Trade payables",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "TradePayables",
+      "rule_id": "en.tradePayables.v12.1"
+    },
+    {
+      "reported_label": "Accounts payable",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "TradePayables",
+      "rule_id": "en.tradePayables.v12.2"
+    },
+    {
+      "reported_label": "Other payables",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "OtherPayables",
+      "rule_id": "en.otherPayables.v12.1"
+    },
+    {
+      "reported_label": "Other liabilities",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "OtherPayables",
+      "rule_id": "en.otherPayables.v12.2"
+    },
+    {
+      "reported_label": "Contract liabilities",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "ContractLiabilities",
+      "rule_id": "en.contractLiabilities.v12.1"
+    },
+    {
+      "reported_label": "Deferred revenue",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "ContractLiabilities",
+      "rule_id": "en.contractLiabilities.v12.2"
+    },
+    {
+      "reported_label": "Deferred income",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "ContractLiabilities",
+      "rule_id": "en.contractLiabilities.v12.3"
+    },
+    {
+      "reported_label": "Refund liabilities",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "RefundLiabilities",
+      "rule_id": "en.refundLiabilities.v12.1"
+    },
+    {
+      "reported_label": "Warranty provisions",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "WarrantyProvisions",
+      "rule_id": "en.warrantyProvisions.v12.1"
+    },
+    {
+      "reported_label": "Provisions for warranties",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "WarrantyProvisions",
+      "rule_id": "en.warrantyProvisions.v12.2"
+    },
+    {
+      "reported_label": "Accrued liabilities",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "AccruedLiabilities",
+      "rule_id": "en.accruedLiabilities.v12.1"
+    },
+    {
+      "reported_label": "Accruals",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "AccruedLiabilities",
+      "rule_id": "en.accruedLiabilities.v12.2"
+    },
+    {
+      "reported_label": "Tax liabilities",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "TaxPayables",
+      "rule_id": "en.taxPayables.v12.1"
+    },
+    {
+      "reported_label": "Income tax liabilities",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "TaxPayables",
+      "rule_id": "en.taxPayables.v12.2"
+    },
+    {
+      "reported_label": "Current tax liabilities",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "TaxPayables",
+      "rule_id": "en.taxPayables.v12.3"
+    },
+    {
+      "reported_label": "Current provisions",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "CurrentProvisions",
+      "rule_id": "en.currentProvisions.v12.1"
+    },
+    {
+      "reported_label": "Provisions",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "CurrentProvisions",
+      "rule_id": "en.currentProvisions.v12.2"
+    },
+    {
+      "reported_label": "Capitalised development costs",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "CapitalisedDevelopmentCosts",
+      "rule_id": "en.capitalisedDevelopmentCosts.v12.1"
+    },
+    {
+      "reported_label": "Development costs",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "CapitalisedDevelopmentCosts",
+      "rule_id": "en.capitalisedDevelopmentCosts.v12.2"
+    },
+    {
+      "reported_label": "Software",
+      "jurisdiction": "EN",
+      "statement": "bs",
+      "canonical_ifrs": "Software",
+      "rule_id": "en.software.v12.1"
+    },
+    {
+      "reported_label": "Cash flow from operating activities",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromOperatingActivities",
+      "rule_id": "en.cashFlowFromOperatingActivities.v12.1"
+    },
+    {
+      "reported_label": "Cash flows from operating activities",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromOperatingActivities",
+      "rule_id": "en.cashFlowFromOperatingActivities.v12.2"
+    },
+    {
+      "reported_label": "Net cash generated from operating activities",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromOperatingActivities",
+      "rule_id": "en.cashFlowFromOperatingActivities.v12.3"
+    },
+    {
+      "reported_label": "Net cash flows from operating activities",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromOperatingActivities",
+      "rule_id": "en.cashFlowFromOperatingActivities.v12.4"
+    },
+    {
+      "reported_label": "Cash flow from investing activities",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromInvestingActivities",
+      "rule_id": "en.cashFlowFromInvestingActivities.v12.1"
+    },
+    {
+      "reported_label": "Cash flows from investing activities",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromInvestingActivities",
+      "rule_id": "en.cashFlowFromInvestingActivities.v12.2"
+    },
+    {
+      "reported_label": "Net cash used in investing activities",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromInvestingActivities",
+      "rule_id": "en.cashFlowFromInvestingActivities.v12.3"
+    },
+    {
+      "reported_label": "Cash flow from financing activities",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromFinancingActivities",
+      "rule_id": "en.cashFlowFromFinancingActivities.v12.1"
+    },
+    {
+      "reported_label": "Cash flows from financing activities",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromFinancingActivities",
+      "rule_id": "en.cashFlowFromFinancingActivities.v12.2"
+    },
+    {
+      "reported_label": "Net cash used in financing activities",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromFinancingActivities",
+      "rule_id": "en.cashFlowFromFinancingActivities.v12.3"
+    },
+    {
+      "reported_label": "Depreciation and amortisation",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "DepreciationCashFlowAdjustment",
+      "rule_id": "en.depreciationCashFlowAdjustment.v12.1"
+    },
+    {
+      "reported_label": "Depreciation and amortization",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "DepreciationCashFlowAdjustment",
+      "rule_id": "en.depreciationCashFlowAdjustment.v12.2"
+    },
+    {
+      "reported_label": "Depreciation, amortisation and impairment",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "DepreciationCashFlowAdjustment",
+      "rule_id": "en.depreciationCashFlowAdjustment.v12.3"
+    },
+    {
+      "reported_label": "Purchase of property, plant and equipment",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "CapitalExpenditure",
+      "rule_id": "en.capitalExpenditure.v12.1"
+    },
+    {
+      "reported_label": "Capital expenditure",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "CapitalExpenditure",
+      "rule_id": "en.capitalExpenditure.v12.2"
+    },
+    {
+      "reported_label": "Payments for property, plant and equipment",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "CapitalExpenditure",
+      "rule_id": "en.capitalExpenditure.v12.3"
+    },
+    {
+      "reported_label": "Acquisition of property, plant and equipment",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "CapitalExpenditure",
+      "rule_id": "en.capitalExpenditure.v12.4"
+    },
+    {
+      "reported_label": "Dividends paid",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "DividendsPaid",
+      "rule_id": "en.dividendsPaid.v12.1"
+    },
+    {
+      "reported_label": "Repayment of lease liabilities",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "LeasePayments",
+      "rule_id": "en.leasePayments.v12.1"
+    },
+    {
+      "reported_label": "Payment of lease liabilities",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "LeasePayments",
+      "rule_id": "en.leasePayments.v12.2"
+    },
+    {
+      "reported_label": "Principal elements of lease payments",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "LeasePayments",
+      "rule_id": "en.leasePayments.v12.3"
+    },
+    {
+      "reported_label": "Change in working capital",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "ChangeInWorkingCapital",
+      "rule_id": "en.changeInWorkingCapital.v12.1"
+    },
+    {
+      "reported_label": "Changes in working capital",
+      "jurisdiction": "EN",
+      "statement": "cf",
+      "canonical_ifrs": "ChangeInWorkingCapital",
+      "rule_id": "en.changeInWorkingCapital.v12.2"
+    },
+    {
+      "reported_label": "Borrowing costs capitalised",
+      "jurisdiction": "EN",
+      "statement": "notes",
+      "canonical_ifrs": "CapitalisedBorrowingCosts",
+      "rule_id": "en.capitalisedBorrowingCosts.v12.1"
+    },
+    {
+      "reported_label": "Capitalised borrowing costs",
+      "jurisdiction": "EN",
+      "statement": "notes",
+      "canonical_ifrs": "CapitalisedBorrowingCosts",
+      "rule_id": "en.capitalisedBorrowingCosts.v12.2"
+    },
+    {
+      "reported_label": "Write-downs of inventories",
+      "jurisdiction": "EN",
+      "statement": "notes",
+      "canonical_ifrs": "InventoryWriteDowns",
+      "rule_id": "en.inventoryWriteDowns.v12.1"
+    },
+    {
+      "reported_label": "Inventory write-downs",
+      "jurisdiction": "EN",
+      "statement": "notes",
+      "canonical_ifrs": "InventoryWriteDowns",
+      "rule_id": "en.inventoryWriteDowns.v12.2"
+    },
+    {
+      "reported_label": "Umsatz",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "Revenue",
+      "rule_id": "de.revenue.v12.1"
+    },
+    {
+      "reported_label": "Umsatzerlöse aus Verträgen mit Kunden",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "Revenue",
+      "rule_id": "de.revenue.v12.2"
+    },
+    {
+      "reported_label": "Erlöse",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "Revenue",
+      "rule_id": "de.revenue.v12.3"
+    },
+    {
+      "reported_label": "Umsatzkosten",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "CostOfSales",
+      "rule_id": "de.costOfSales.v12.1"
+    },
+    {
+      "reported_label": "Herstellungskosten der zur Erzielung der Umsatzerlöse erbrachten Leistungen",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "CostOfSales",
+      "rule_id": "de.costOfSales.v12.2"
+    },
+    {
+      "reported_label": "Herstellungskosten",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "CostOfSales",
+      "rule_id": "de.costOfSales.v12.3"
+    },
+    {
+      "reported_label": "Aufwendungen für Roh-, Hilfs- und Betriebsstoffe",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "CostOfMaterials",
+      "rule_id": "de.costOfMaterials.v12.1"
+    },
+    {
+      "reported_label": "Personalaufwendungen",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "PersonnelExpense",
+      "rule_id": "de.personnelExpense.v12.1"
+    },
+    {
+      "reported_label": "Vertriebskosten",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "DistributionCosts",
+      "rule_id": "de.distributionCosts.v12.1"
+    },
+    {
+      "reported_label": "Allgemeine Verwaltungskosten",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "AdministrativeExpense",
+      "rule_id": "de.administrativeExpense.v12.1"
+    },
+    {
+      "reported_label": "Verwaltungskosten",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "AdministrativeExpense",
+      "rule_id": "de.administrativeExpense.v12.2"
+    },
+    {
+      "reported_label": "Verwaltungsaufwendungen",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "AdministrativeExpense",
+      "rule_id": "de.administrativeExpense.v12.3"
+    },
+    {
+      "reported_label": "Forschungs- und Entwicklungskosten",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "ResearchAndDevelopmentExpense",
+      "rule_id": "de.researchAndDevelopmentExpense.v12.1"
+    },
+    {
+      "reported_label": "Forschungs- und Entwicklungsaufwand",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "ResearchAndDevelopmentExpense",
+      "rule_id": "de.researchAndDevelopmentExpense.v12.2"
+    },
+    {
+      "reported_label": "Restrukturierungsaufwand",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "RestructuringExpense",
+      "rule_id": "de.restructuringExpense.v12.1"
+    },
+    {
+      "reported_label": "Restrukturierungsaufwendungen",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "RestructuringExpense",
+      "rule_id": "de.restructuringExpense.v12.2"
+    },
+    {
+      "reported_label": "Restrukturierungskosten",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "RestructuringExpense",
+      "rule_id": "de.restructuringExpense.v12.3"
+    },
+    {
+      "reported_label": "Wertminderungen",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "ImpairmentLoss",
+      "rule_id": "de.impairmentLoss.v12.1"
+    },
+    {
+      "reported_label": "Wertminderungsaufwand",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "ImpairmentLoss",
+      "rule_id": "de.impairmentLoss.v12.2"
+    },
+    {
+      "reported_label": "Wertminderung des Geschäfts- oder Firmenwerts",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "ImpairmentLoss",
+      "rule_id": "de.impairmentLoss.v12.3"
+    },
+    {
+      "reported_label": "Außerplanmäßige Abschreibungen",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "ImpairmentLoss",
+      "rule_id": "de.impairmentLoss.v12.4"
+    },
+    {
+      "reported_label": "Aufwand aus aktienbasierter Vergütung",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "ShareBasedPaymentExpense",
+      "rule_id": "de.shareBasedPaymentExpense.v12.1"
+    },
+    {
+      "reported_label": "Aktienbasierte Vergütung",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "ShareBasedPaymentExpense",
+      "rule_id": "de.shareBasedPaymentExpense.v12.2"
+    },
+    {
+      "reported_label": "Verluste aus Anlagenabgängen",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "LossOnDisposal",
+      "rule_id": "de.lossOnDisposal.v12.1"
+    },
+    {
+      "reported_label": "Verluste aus dem Abgang von Vermögenswerten",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "LossOnDisposal",
+      "rule_id": "de.lossOnDisposal.v12.2"
+    },
+    {
+      "reported_label": "Verluste aus Zeitwertänderungen",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "FairValueLoss",
+      "rule_id": "de.fairValueLoss.v12.1"
+    },
+    {
+      "reported_label": "Aufwand aus der Bewertung zum beizulegenden Zeitwert",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "FairValueLoss",
+      "rule_id": "de.fairValueLoss.v12.2"
+    },
+    {
+      "reported_label": "Kursverluste",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "ForeignExchangeLoss",
+      "rule_id": "de.foreignExchangeLoss.v12.1"
+    },
+    {
+      "reported_label": "Währungsverluste",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "ForeignExchangeLoss",
+      "rule_id": "de.foreignExchangeLoss.v12.2"
+    },
+    {
+      "reported_label": "Aufwendungen aus Währungsumrechnung",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "ForeignExchangeLoss",
+      "rule_id": "de.foreignExchangeLoss.v12.3"
+    },
+    {
+      "reported_label": "Prozesskosten",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "LitigationExpense",
+      "rule_id": "de.litigationExpense.v12.1"
+    },
+    {
+      "reported_label": "Aufwendungen für Rechtsstreitigkeiten",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "LitigationExpense",
+      "rule_id": "de.litigationExpense.v12.2"
+    },
+    {
+      "reported_label": "Integrationskosten",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "IntegrationCosts",
+      "rule_id": "de.integrationCosts.v12.1"
+    },
+    {
+      "reported_label": "Akquisitions- und Integrationskosten",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "IntegrationCosts",
+      "rule_id": "de.integrationCosts.v12.2"
+    },
+    {
+      "reported_label": "Abschreibungen",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "de.depreciationAndAmortisation.v12.1"
+    },
+    {
+      "reported_label": "Abschreibungen und Wertminderungen",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "de.depreciationAndAmortisation.v12.2"
+    },
+    {
+      "reported_label": "Abschreibungen auf Sachanlagen",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "de.depreciationAndAmortisation.v12.3"
+    },
+    {
+      "reported_label": "Abschreibungen auf immaterielle Vermögenswerte",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "de.depreciationAndAmortisation.v12.4"
+    },
+    {
+      "reported_label": "EBITDA",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "EBITDA",
+      "rule_id": "de.eBITDA.v12.1"
+    },
+    {
+      "reported_label": "Ergebnis vor Zinsen, Steuern und Abschreibungen",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "EBITDA",
+      "rule_id": "de.eBITDA.v12.2"
+    },
+    {
+      "reported_label": "Ergebnis vor Zinsen, Steuern und Abschreibungen (EBITDA)",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "EBITDA",
+      "rule_id": "de.eBITDA.v12.3"
+    },
+    {
+      "reported_label": "Ergebnis vor Zinsen, Steuern, Abschreibungen",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "EBITDA",
+      "rule_id": "de.eBITDA.v12.4"
+    },
+    {
+      "reported_label": "EBIT",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "OperatingProfitEBIT",
+      "rule_id": "de.operatingProfitEBIT.v12.1"
+    },
+    {
+      "reported_label": "Ergebnis vor Zinsen und Steuern",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "OperatingProfitEBIT",
+      "rule_id": "de.operatingProfitEBIT.v12.2"
+    },
+    {
+      "reported_label": "Ergebnis vor Zinsen und Steuern (EBIT)",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "OperatingProfitEBIT",
+      "rule_id": "de.operatingProfitEBIT.v12.3"
+    },
+    {
+      "reported_label": "Operatives Ergebnis",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "OperatingProfitEBIT",
+      "rule_id": "de.operatingProfitEBIT.v12.4"
+    },
+    {
+      "reported_label": "Finanzerträge",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "FinancialIncome",
+      "rule_id": "de.financialIncome.v12.1"
+    },
+    {
+      "reported_label": "Zinserträge",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "FinancialIncome",
+      "rule_id": "de.financialIncome.v12.2"
+    },
+    {
+      "reported_label": "Sonstige Zinsen und ähnliche Erträge",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "FinancialIncome",
+      "rule_id": "de.financialIncome.v12.3"
+    },
+    {
+      "reported_label": "Finanzaufwendungen",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "FinancialExpense",
+      "rule_id": "de.financialExpense.v12.1"
+    },
+    {
+      "reported_label": "Zinsaufwendungen",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "FinancialExpense",
+      "rule_id": "de.financialExpense.v12.2"
+    },
+    {
+      "reported_label": "Zinsen und ähnliche Aufwendungen",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "FinancialExpense",
+      "rule_id": "de.financialExpense.v12.3"
+    },
+    {
+      "reported_label": "Ergebnis vor Ertragsteuern",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitBeforeTax",
+      "rule_id": "de.profitBeforeTax.v12.1"
+    },
+    {
+      "reported_label": "Ergebnis vor Steuern (EBT)",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitBeforeTax",
+      "rule_id": "de.profitBeforeTax.v12.2"
+    },
+    {
+      "reported_label": "Ergebnis der gewöhnlichen Geschäftstätigkeit",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitBeforeTax",
+      "rule_id": "de.profitBeforeTax.v12.3"
+    },
+    {
+      "reported_label": "Ertragsteuern",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "IncomeTaxExpense",
+      "rule_id": "de.incomeTaxExpense.v12.1"
+    },
+    {
+      "reported_label": "Steuern vom Einkommen und vom Ertrag",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "IncomeTaxExpense",
+      "rule_id": "de.incomeTaxExpense.v12.2"
+    },
+    {
+      "reported_label": "Ertragsteueraufwand",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "IncomeTaxExpense",
+      "rule_id": "de.incomeTaxExpense.v12.3"
+    },
+    {
+      "reported_label": "Konzernergebnis",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "de.profitForThePeriod.v12.1"
+    },
+    {
+      "reported_label": "Ergebnis nach Steuern",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "de.profitForThePeriod.v12.2"
+    },
+    {
+      "reported_label": "Konzernjahresüberschuss",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "de.profitForThePeriod.v12.3"
+    },
+    {
+      "reported_label": "Periodenergebnis",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "de.profitForThePeriod.v12.4"
+    },
+    {
+      "reported_label": "Ergebnis je Aktie (unverwässert)",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "EarningsPerShareBasic",
+      "rule_id": "de.earningsPerShareBasic.v12.1"
+    },
+    {
+      "reported_label": "Unverwässertes Ergebnis je Aktie",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "EarningsPerShareBasic",
+      "rule_id": "de.earningsPerShareBasic.v12.2"
+    },
+    {
+      "reported_label": "Ergebnis je Aktie (verwässert)",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "EarningsPerShareDiluted",
+      "rule_id": "de.earningsPerShareDiluted.v12.1"
+    },
+    {
+      "reported_label": "Verwässertes Ergebnis je Aktie",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "EarningsPerShareDiluted",
+      "rule_id": "de.earningsPerShareDiluted.v12.2"
+    },
+    {
+      "reported_label": "Geschäfts- oder Firmenwert",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "Goodwill",
+      "rule_id": "de.goodwill.v12.1"
+    },
+    {
+      "reported_label": "Geschäfts- oder Firmenwerte",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "Goodwill",
+      "rule_id": "de.goodwill.v12.2"
+    },
+    {
+      "reported_label": "Firmenwert",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "Goodwill",
+      "rule_id": "de.goodwill.v12.3"
+    },
+    {
+      "reported_label": "Goodwill",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "Goodwill",
+      "rule_id": "de.goodwill.v12.4"
+    },
+    {
+      "reported_label": "Immaterielle Vermögenswerte",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "IntangibleAssets",
+      "rule_id": "de.intangibleAssets.v12.1"
+    },
+    {
+      "reported_label": "Sonstige immaterielle Vermögenswerte",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "IntangibleAssets",
+      "rule_id": "de.intangibleAssets.v12.2"
+    },
+    {
+      "reported_label": "Nutzungsrechte",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "RightOfUseAssets",
+      "rule_id": "de.rightOfUseAssets.v12.1"
+    },
+    {
+      "reported_label": "Nutzungsrechte aus Leasingverhältnissen",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "RightOfUseAssets",
+      "rule_id": "de.rightOfUseAssets.v12.2"
+    },
+    {
+      "reported_label": "Latente Steueransprüche",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "DeferredTaxAssets",
+      "rule_id": "de.deferredTaxAssets.v12.1"
+    },
+    {
+      "reported_label": "Aktive latente Steuern",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "DeferredTaxAssets",
+      "rule_id": "de.deferredTaxAssets.v12.2"
+    },
+    {
+      "reported_label": "Forderungen gegen verbundene Unternehmen",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "ReceivablesFromRelatedParties",
+      "rule_id": "de.receivablesFromRelatedParties.v12.1"
+    },
+    {
+      "reported_label": "Forderungen gegenüber nahestehenden Unternehmen und Personen",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "ReceivablesFromRelatedParties",
+      "rule_id": "de.receivablesFromRelatedParties.v12.2"
+    },
+    {
+      "reported_label": "Sonstige Forderungen",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "OtherReceivables",
+      "rule_id": "de.otherReceivables.v12.1"
+    },
+    {
+      "reported_label": "Sonstige Vermögenswerte",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "OtherReceivables",
+      "rule_id": "de.otherReceivables.v12.2"
+    },
+    {
+      "reported_label": "Vertragsvermögenswerte",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "ContractAssets",
+      "rule_id": "de.contractAssets.v12.1"
+    },
+    {
+      "reported_label": "Zahlungsmittel und Zahlungsmitteläquivalente",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "CashAndCashEquivalents",
+      "rule_id": "de.cashAndCashEquivalents.v12.1"
+    },
+    {
+      "reported_label": "Kassenbestand und Guthaben bei Kreditinstituten",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "CashAndCashEquivalents",
+      "rule_id": "de.cashAndCashEquivalents.v12.2"
+    },
+    {
+      "reported_label": "Bilanzsumme",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "TotalAssets",
+      "rule_id": "de.totalAssets.v12.1"
+    },
+    {
+      "reported_label": "Summe Aktiva",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "TotalAssets",
+      "rule_id": "de.totalAssets.v12.2"
+    },
+    {
+      "reported_label": "Summe Vermögenswerte",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "TotalAssets",
+      "rule_id": "de.totalAssets.v12.3"
+    },
+    {
+      "reported_label": "Summe Passiva",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "TotalAssets",
+      "rule_id": "de.totalAssets.v12.4"
+    },
+    {
+      "reported_label": "Gezeichnetes Kapital",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "SubscribedCapital",
+      "rule_id": "de.subscribedCapital.v12.1"
+    },
+    {
+      "reported_label": "Grundkapital",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "SubscribedCapital",
+      "rule_id": "de.subscribedCapital.v12.2"
+    },
+    {
+      "reported_label": "Kapitalrücklage",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "SharePremium",
+      "rule_id": "de.sharePremium.v12.1"
+    },
+    {
+      "reported_label": "Gewinnrücklagen",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "RetainedEarnings",
+      "rule_id": "de.retainedEarnings.v12.1"
+    },
+    {
+      "reported_label": "Bilanzgewinn",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "RetainedEarnings",
+      "rule_id": "de.retainedEarnings.v12.2"
+    },
+    {
+      "reported_label": "Rücklage für Cashflow-Hedges",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "HedgingReserve",
+      "rule_id": "de.hedgingReserve.v12.1"
+    },
+    {
+      "reported_label": "Sicherungsrücklage",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "HedgingReserve",
+      "rule_id": "de.hedgingReserve.v12.2"
+    },
+    {
+      "reported_label": "Summe Eigenkapital",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "TotalEquity",
+      "rule_id": "de.totalEquity.v12.1"
+    },
+    {
+      "reported_label": "Konzerneigenkapital",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "TotalEquity",
+      "rule_id": "de.totalEquity.v12.2"
+    },
+    {
+      "reported_label": "Nicht beherrschende Anteile",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "NonControllingInterestEquity",
+      "rule_id": "de.nonControllingInterestEquity.v12.1"
+    },
+    {
+      "reported_label": "Anteile anderer Gesellschafter",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "NonControllingInterestEquity",
+      "rule_id": "de.nonControllingInterestEquity.v12.2"
+    },
+    {
+      "reported_label": "Pensionsrückstellungen",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "PensionProvisions",
+      "rule_id": "de.pensionProvisions.v12.1"
+    },
+    {
+      "reported_label": "Rückstellungen für Pensionen",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "PensionProvisions",
+      "rule_id": "de.pensionProvisions.v12.2"
+    },
+    {
+      "reported_label": "Rückstellungen für Pensionen und ähnliche Verpflichtungen",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "PensionProvisions",
+      "rule_id": "de.pensionProvisions.v12.3"
+    },
+    {
+      "reported_label": "Latente Steuerschulden",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "DeferredTaxLiabilities",
+      "rule_id": "de.deferredTaxLiabilities.v12.1"
+    },
+    {
+      "reported_label": "Passive latente Steuern",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "DeferredTaxLiabilities",
+      "rule_id": "de.deferredTaxLiabilities.v12.2"
+    },
+    {
+      "reported_label": "Leasingverbindlichkeiten",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "LeaseLiabilities",
+      "rule_id": "de.leaseLiabilities.v12.1"
+    },
+    {
+      "reported_label": "Langfristige Finanzverbindlichkeiten",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "NonCurrentBankLoans",
+      "rule_id": "de.nonCurrentBankLoans.v12.1"
+    },
+    {
+      "reported_label": "Verbindlichkeiten gegenüber Kreditinstituten",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "NonCurrentBankLoans",
+      "rule_id": "de.nonCurrentBankLoans.v12.2"
+    },
+    {
+      "reported_label": "Kurzfristige Finanzverbindlichkeiten",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "CurrentBankLoans",
+      "rule_id": "de.currentBankLoans.v12.1"
+    },
+    {
+      "reported_label": "Verbindlichkeiten aus Lieferungen und Leistungen",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "TradePayables",
+      "rule_id": "de.tradePayables.v12.1"
+    },
+    {
+      "reported_label": "Sonstige Verbindlichkeiten",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "OtherPayables",
+      "rule_id": "de.otherPayables.v12.1"
+    },
+    {
+      "reported_label": "Vertragsverbindlichkeiten",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "ContractLiabilities",
+      "rule_id": "de.contractLiabilities.v12.1"
+    },
+    {
+      "reported_label": "Erhaltene Anzahlungen",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "ContractLiabilities",
+      "rule_id": "de.contractLiabilities.v12.2"
+    },
+    {
+      "reported_label": "Passive Rechnungsabgrenzungsposten",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "ContractLiabilities",
+      "rule_id": "de.contractLiabilities.v12.3"
+    },
+    {
+      "reported_label": "Gewährleistungsrückstellungen",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "WarrantyProvisions",
+      "rule_id": "de.warrantyProvisions.v12.1"
+    },
+    {
+      "reported_label": "Rückstellungen für Gewährleistungen",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "WarrantyProvisions",
+      "rule_id": "de.warrantyProvisions.v12.2"
+    },
+    {
+      "reported_label": "Rückerstattungsverbindlichkeiten",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "RefundLiabilities",
+      "rule_id": "de.refundLiabilities.v12.1"
+    },
+    {
+      "reported_label": "Steuerverbindlichkeiten",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "TaxPayables",
+      "rule_id": "de.taxPayables.v12.1"
+    },
+    {
+      "reported_label": "Ertragsteuerverbindlichkeiten",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "TaxPayables",
+      "rule_id": "de.taxPayables.v12.2"
+    },
+    {
+      "reported_label": "Sonstige Rückstellungen",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "CurrentProvisions",
+      "rule_id": "de.currentProvisions.v12.1"
+    },
+    {
+      "reported_label": "Rückstellungen",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "CurrentProvisions",
+      "rule_id": "de.currentProvisions.v12.2"
+    },
+    {
+      "reported_label": "Aktive Rechnungsabgrenzungsposten",
+      "jurisdiction": "DE",
+      "statement": "bs",
+      "canonical_ifrs": "PrepaidExpenses",
+      "rule_id": "de.prepaidExpenses.v12.1"
+    },
+    {
+      "reported_label": "Cashflow aus laufender Geschäftstätigkeit",
+      "jurisdiction": "DE",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromOperatingActivities",
+      "rule_id": "de.cashFlowFromOperatingActivities.v12.1"
+    },
+    {
+      "reported_label": "Mittelzufluss aus laufender Geschäftstätigkeit",
+      "jurisdiction": "DE",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromOperatingActivities",
+      "rule_id": "de.cashFlowFromOperatingActivities.v12.2"
+    },
+    {
+      "reported_label": "Abschreibungen",
+      "jurisdiction": "DE",
+      "statement": "cf",
+      "canonical_ifrs": "DepreciationCashFlowAdjustment",
+      "rule_id": "de.depreciationCashFlowAdjustment.v12.1"
+    },
+    {
+      "reported_label": "Abschreibungen auf Gegenstände des Anlagevermögens",
+      "jurisdiction": "DE",
+      "statement": "cf",
+      "canonical_ifrs": "DepreciationCashFlowAdjustment",
+      "rule_id": "de.depreciationCashFlowAdjustment.v12.2"
+    },
+    {
+      "reported_label": "Abschreibungen und Wertminderungen",
+      "jurisdiction": "DE",
+      "statement": "cf",
+      "canonical_ifrs": "DepreciationCashFlowAdjustment",
+      "rule_id": "de.depreciationCashFlowAdjustment.v12.3"
+    },
+    {
+      "reported_label": "Auszahlungen für Investitionen in Sachanlagen",
+      "jurisdiction": "DE",
+      "statement": "cf",
+      "canonical_ifrs": "CapitalExpenditure",
+      "rule_id": "de.capitalExpenditure.v12.1"
+    },
+    {
+      "reported_label": "Investitionen in Sachanlagen",
+      "jurisdiction": "DE",
+      "statement": "cf",
+      "canonical_ifrs": "CapitalExpenditure",
+      "rule_id": "de.capitalExpenditure.v12.2"
+    },
+    {
+      "reported_label": "Dividendenzahlungen",
+      "jurisdiction": "DE",
+      "statement": "cf",
+      "canonical_ifrs": "DividendsPaid",
+      "rule_id": "de.dividendsPaid.v12.1"
+    },
+    {
+      "reported_label": "Ausschüttungen an Aktionäre",
+      "jurisdiction": "DE",
+      "statement": "cf",
+      "canonical_ifrs": "DividendsPaid",
+      "rule_id": "de.dividendsPaid.v12.2"
+    },
+    {
+      "reported_label": "Tilgung von Leasingverbindlichkeiten",
+      "jurisdiction": "DE",
+      "statement": "cf",
+      "canonical_ifrs": "LeasePayments",
+      "rule_id": "de.leasePayments.v12.1"
+    },
+    {
+      "reported_label": "Auszahlungen für Leasingverbindlichkeiten",
+      "jurisdiction": "DE",
+      "statement": "cf",
+      "canonical_ifrs": "LeasePayments",
+      "rule_id": "de.leasePayments.v12.2"
+    },
+    {
+      "reported_label": "Produits des activités ordinaires",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "Revenue",
+      "rule_id": "fr.revenue.v12.1"
+    },
+    {
+      "reported_label": "Chiffre d'affaires net",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "Revenue",
+      "rule_id": "fr.revenue.v12.2"
+    },
+    {
+      "reported_label": "Ventes",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "Revenue",
+      "rule_id": "fr.revenue.v12.3"
+    },
+    {
+      "reported_label": "Coût des ventes",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "CostOfSales",
+      "rule_id": "fr.costOfSales.v12.1"
+    },
+    {
+      "reported_label": "Coût des produits vendus",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "CostOfSales",
+      "rule_id": "fr.costOfSales.v12.2"
+    },
+    {
+      "reported_label": "Achats de marchandises",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "CostOfMaterials",
+      "rule_id": "fr.costOfMaterials.v12.1"
+    },
+    {
+      "reported_label": "Achats de matières premières",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "CostOfMaterials",
+      "rule_id": "fr.costOfMaterials.v12.2"
+    },
+    {
+      "reported_label": "Frais de personnel",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "PersonnelExpense",
+      "rule_id": "fr.personnelExpense.v12.1"
+    },
+    {
+      "reported_label": "Frais commerciaux",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "DistributionCosts",
+      "rule_id": "fr.distributionCosts.v12.1"
+    },
+    {
+      "reported_label": "Frais de distribution",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "DistributionCosts",
+      "rule_id": "fr.distributionCosts.v12.2"
+    },
+    {
+      "reported_label": "Coûts commerciaux",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "DistributionCosts",
+      "rule_id": "fr.distributionCosts.v12.3"
+    },
+    {
+      "reported_label": "Frais administratifs",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "AdministrativeExpense",
+      "rule_id": "fr.administrativeExpense.v12.1"
+    },
+    {
+      "reported_label": "Frais généraux et administratifs",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "AdministrativeExpense",
+      "rule_id": "fr.administrativeExpense.v12.2"
+    },
+    {
+      "reported_label": "Frais généraux",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "AdministrativeExpense",
+      "rule_id": "fr.administrativeExpense.v12.3"
+    },
+    {
+      "reported_label": "Frais de recherche et développement",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "ResearchAndDevelopmentExpense",
+      "rule_id": "fr.researchAndDevelopmentExpense.v12.1"
+    },
+    {
+      "reported_label": "Frais de recherche et de développement",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "ResearchAndDevelopmentExpense",
+      "rule_id": "fr.researchAndDevelopmentExpense.v12.2"
+    },
+    {
+      "reported_label": "Autres produits opérationnels",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingIncome",
+      "rule_id": "fr.otherOperatingIncome.v12.1"
+    },
+    {
+      "reported_label": "Autres produits",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingIncome",
+      "rule_id": "fr.otherOperatingIncome.v12.2"
+    },
+    {
+      "reported_label": "Autres charges opérationnelles",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingExpense",
+      "rule_id": "fr.otherOperatingExpense.v12.1"
+    },
+    {
+      "reported_label": "Autres charges",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingExpense",
+      "rule_id": "fr.otherOperatingExpense.v12.2"
+    },
+    {
+      "reported_label": "Charges externes",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingExpense",
+      "rule_id": "fr.otherOperatingExpense.v12.3"
+    },
+    {
+      "reported_label": "Autres achats et charges externes",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingExpense",
+      "rule_id": "fr.otherOperatingExpense.v12.4"
+    },
+    {
+      "reported_label": "Coûts de restructuration",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "RestructuringExpense",
+      "rule_id": "fr.restructuringExpense.v12.1"
+    },
+    {
+      "reported_label": "Charges de restructuration",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "RestructuringExpense",
+      "rule_id": "fr.restructuringExpense.v12.2"
+    },
+    {
+      "reported_label": "Dépréciations",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "ImpairmentLoss",
+      "rule_id": "fr.impairmentLoss.v12.1"
+    },
+    {
+      "reported_label": "Pertes de valeur",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "ImpairmentLoss",
+      "rule_id": "fr.impairmentLoss.v12.2"
+    },
+    {
+      "reported_label": "Dépréciation des écarts d'acquisition",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "ImpairmentLoss",
+      "rule_id": "fr.impairmentLoss.v12.3"
+    },
+    {
+      "reported_label": "Perte de valeur sur goodwill",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "ImpairmentLoss",
+      "rule_id": "fr.impairmentLoss.v12.4"
+    },
+    {
+      "reported_label": "Paiements fondés sur des actions",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "ShareBasedPaymentExpense",
+      "rule_id": "fr.shareBasedPaymentExpense.v12.1"
+    },
+    {
+      "reported_label": "Charges liées aux paiements en actions",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "ShareBasedPaymentExpense",
+      "rule_id": "fr.shareBasedPaymentExpense.v12.2"
+    },
+    {
+      "reported_label": "Moins-values de cession",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "LossOnDisposal",
+      "rule_id": "fr.lossOnDisposal.v12.1"
+    },
+    {
+      "reported_label": "Résultat de cession d'actifs",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "LossOnDisposal",
+      "rule_id": "fr.lossOnDisposal.v12.2"
+    },
+    {
+      "reported_label": "Pertes de juste valeur",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "FairValueLoss",
+      "rule_id": "fr.fairValueLoss.v12.1"
+    },
+    {
+      "reported_label": "Variation de juste valeur",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "FairValueLoss",
+      "rule_id": "fr.fairValueLoss.v12.2"
+    },
+    {
+      "reported_label": "Pertes de change",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "ForeignExchangeLoss",
+      "rule_id": "fr.foreignExchangeLoss.v12.1"
+    },
+    {
+      "reported_label": "Résultat de change",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "ForeignExchangeLoss",
+      "rule_id": "fr.foreignExchangeLoss.v12.2"
+    },
+    {
+      "reported_label": "Frais de litiges",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "LitigationExpense",
+      "rule_id": "fr.litigationExpense.v12.1"
+    },
+    {
+      "reported_label": "Charges liées aux litiges",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "LitigationExpense",
+      "rule_id": "fr.litigationExpense.v12.2"
+    },
+    {
+      "reported_label": "Coûts d'intégration",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "IntegrationCosts",
+      "rule_id": "fr.integrationCosts.v12.1"
+    },
+    {
+      "reported_label": "Coûts d'acquisition et d'intégration",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "IntegrationCosts",
+      "rule_id": "fr.integrationCosts.v12.2"
+    },
+    {
+      "reported_label": "Dotations aux amortissements et provisions",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "fr.depreciationAndAmortisation.v12.1"
+    },
+    {
+      "reported_label": "Dotations aux amortissements et dépréciations",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "fr.depreciationAndAmortisation.v12.2"
+    },
+    {
+      "reported_label": "Amortissements",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "fr.depreciationAndAmortisation.v12.3"
+    },
+    {
+      "reported_label": "EBITDA",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "EBITDA",
+      "rule_id": "fr.eBITDA.v12.1"
+    },
+    {
+      "reported_label": "Excédent brut d'exploitation",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "EBITDA",
+      "rule_id": "fr.eBITDA.v12.2"
+    },
+    {
+      "reported_label": "EBE",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "EBITDA",
+      "rule_id": "fr.eBITDA.v12.3"
+    },
+    {
+      "reported_label": "Résultat opérationnel",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "OperatingProfitEBIT",
+      "rule_id": "fr.operatingProfitEBIT.v12.1"
+    },
+    {
+      "reported_label": "Résultat opérationnel courant",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "OperatingProfitEBIT",
+      "rule_id": "fr.operatingProfitEBIT.v12.2"
+    },
+    {
+      "reported_label": "Produits financiers",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "FinancialIncome",
+      "rule_id": "fr.financialIncome.v12.1"
+    },
+    {
+      "reported_label": "Charges financières",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "FinancialExpense",
+      "rule_id": "fr.financialExpense.v12.1"
+    },
+    {
+      "reported_label": "Coût de l'endettement financier net",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "FinancialExpense",
+      "rule_id": "fr.financialExpense.v12.2"
+    },
+    {
+      "reported_label": "Résultat avant impôts",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitBeforeTax",
+      "rule_id": "fr.profitBeforeTax.v12.1"
+    },
+    {
+      "reported_label": "Résultat courant avant impôts",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitBeforeTax",
+      "rule_id": "fr.profitBeforeTax.v12.2"
+    },
+    {
+      "reported_label": "Impôts sur les résultats",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "IncomeTaxExpense",
+      "rule_id": "fr.incomeTaxExpense.v12.1"
+    },
+    {
+      "reported_label": "Impôt sur le résultat",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "IncomeTaxExpense",
+      "rule_id": "fr.incomeTaxExpense.v12.2"
+    },
+    {
+      "reported_label": "Charge d'impôt",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "IncomeTaxExpense",
+      "rule_id": "fr.incomeTaxExpense.v12.3"
+    },
+    {
+      "reported_label": "Résultat net",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "fr.profitForThePeriod.v12.1"
+    },
+    {
+      "reported_label": "Résultat net consolidé",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "fr.profitForThePeriod.v12.2"
+    },
+    {
+      "reported_label": "Résultat net part du groupe",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "fr.profitForThePeriod.v12.3"
+    },
+    {
+      "reported_label": "Bénéfice net",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "fr.profitForThePeriod.v12.4"
+    },
+    {
+      "reported_label": "Résultat net par action",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "EarningsPerShareBasic",
+      "rule_id": "fr.earningsPerShareBasic.v12.1"
+    },
+    {
+      "reported_label": "Résultat de base par action",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "EarningsPerShareBasic",
+      "rule_id": "fr.earningsPerShareBasic.v12.2"
+    },
+    {
+      "reported_label": "Résultat dilué par action",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "EarningsPerShareDiluted",
+      "rule_id": "fr.earningsPerShareDiluted.v12.1"
+    },
+    {
+      "reported_label": "Écarts d'acquisition",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "Goodwill",
+      "rule_id": "fr.goodwill.v12.1"
+    },
+    {
+      "reported_label": "Goodwill",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "Goodwill",
+      "rule_id": "fr.goodwill.v12.2"
+    },
+    {
+      "reported_label": "Immobilisations incorporelles",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "IntangibleAssets",
+      "rule_id": "fr.intangibleAssets.v12.1"
+    },
+    {
+      "reported_label": "Autres immobilisations incorporelles",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "IntangibleAssets",
+      "rule_id": "fr.intangibleAssets.v12.2"
+    },
+    {
+      "reported_label": "Droits d'utilisation",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "RightOfUseAssets",
+      "rule_id": "fr.rightOfUseAssets.v12.1"
+    },
+    {
+      "reported_label": "Droits d'utilisation des actifs loués",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "RightOfUseAssets",
+      "rule_id": "fr.rightOfUseAssets.v12.2"
+    },
+    {
+      "reported_label": "Impôts différés actifs",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "DeferredTaxAssets",
+      "rule_id": "fr.deferredTaxAssets.v12.1"
+    },
+    {
+      "reported_label": "Stocks et en-cours",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "Inventories",
+      "rule_id": "fr.inventories.v12.1"
+    },
+    {
+      "reported_label": "Clients et comptes rattachés",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "TradeReceivables",
+      "rule_id": "fr.tradeReceivables.v12.1"
+    },
+    {
+      "reported_label": "Créances commerciales",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "TradeReceivables",
+      "rule_id": "fr.tradeReceivables.v12.2"
+    },
+    {
+      "reported_label": "Créances sur parties liées",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "ReceivablesFromRelatedParties",
+      "rule_id": "fr.receivablesFromRelatedParties.v12.1"
+    },
+    {
+      "reported_label": "Prêts aux parties liées",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "ReceivablesFromRelatedParties",
+      "rule_id": "fr.receivablesFromRelatedParties.v12.2"
+    },
+    {
+      "reported_label": "Autres créances",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "OtherReceivables",
+      "rule_id": "fr.otherReceivables.v12.1"
+    },
+    {
+      "reported_label": "Autres actifs courants",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "OtherReceivables",
+      "rule_id": "fr.otherReceivables.v12.2"
+    },
+    {
+      "reported_label": "Trésorerie et équivalents de trésorerie",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "CashAndCashEquivalents",
+      "rule_id": "fr.cashAndCashEquivalents.v12.1"
+    },
+    {
+      "reported_label": "Total actif",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "TotalAssets",
+      "rule_id": "fr.totalAssets.v12.1"
+    },
+    {
+      "reported_label": "Total du bilan",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "TotalAssets",
+      "rule_id": "fr.totalAssets.v12.2"
+    },
+    {
+      "reported_label": "Total passif",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "TotalAssets",
+      "rule_id": "fr.totalAssets.v12.3"
+    },
+    {
+      "reported_label": "Capital social",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "SubscribedCapital",
+      "rule_id": "fr.subscribedCapital.v12.1"
+    },
+    {
+      "reported_label": "Capital",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "SubscribedCapital",
+      "rule_id": "fr.subscribedCapital.v12.2"
+    },
+    {
+      "reported_label": "Primes d'émission",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "SharePremium",
+      "rule_id": "fr.sharePremium.v12.1"
+    },
+    {
+      "reported_label": "Primes",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "SharePremium",
+      "rule_id": "fr.sharePremium.v12.2"
+    },
+    {
+      "reported_label": "Réserves consolidées",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "RetainedEarnings",
+      "rule_id": "fr.retainedEarnings.v12.1"
+    },
+    {
+      "reported_label": "Réserves",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "RetainedEarnings",
+      "rule_id": "fr.retainedEarnings.v12.2"
+    },
+    {
+      "reported_label": "Capitaux propres part du groupe",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "TotalEquity",
+      "rule_id": "fr.totalEquity.v12.1"
+    },
+    {
+      "reported_label": "Total capitaux propres",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "TotalEquity",
+      "rule_id": "fr.totalEquity.v12.2"
+    },
+    {
+      "reported_label": "Intérêts minoritaires",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "NonControllingInterestEquity",
+      "rule_id": "fr.nonControllingInterestEquity.v12.1"
+    },
+    {
+      "reported_label": "Participations ne donnant pas le contrôle",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "NonControllingInterestEquity",
+      "rule_id": "fr.nonControllingInterestEquity.v12.2"
+    },
+    {
+      "reported_label": "Provisions pour retraites",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "PensionProvisions",
+      "rule_id": "fr.pensionProvisions.v12.1"
+    },
+    {
+      "reported_label": "Engagements de retraite",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "PensionProvisions",
+      "rule_id": "fr.pensionProvisions.v12.2"
+    },
+    {
+      "reported_label": "Provisions pour avantages au personnel",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "PensionProvisions",
+      "rule_id": "fr.pensionProvisions.v12.3"
+    },
+    {
+      "reported_label": "Impôts différés passifs",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "DeferredTaxLiabilities",
+      "rule_id": "fr.deferredTaxLiabilities.v12.1"
+    },
+    {
+      "reported_label": "Dettes locatives",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "LeaseLiabilities",
+      "rule_id": "fr.leaseLiabilities.v12.1"
+    },
+    {
+      "reported_label": "Obligations locatives",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "LeaseLiabilities",
+      "rule_id": "fr.leaseLiabilities.v12.2"
+    },
+    {
+      "reported_label": "Emprunts et dettes financières à long terme",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "NonCurrentBankLoans",
+      "rule_id": "fr.nonCurrentBankLoans.v12.1"
+    },
+    {
+      "reported_label": "Dettes financières non courantes",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "NonCurrentBankLoans",
+      "rule_id": "fr.nonCurrentBankLoans.v12.2"
+    },
+    {
+      "reported_label": "Emprunts et dettes financières à court terme",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "CurrentBankLoans",
+      "rule_id": "fr.currentBankLoans.v12.1"
+    },
+    {
+      "reported_label": "Dettes financières courantes",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "CurrentBankLoans",
+      "rule_id": "fr.currentBankLoans.v12.2"
+    },
+    {
+      "reported_label": "Dettes fournisseurs",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "TradePayables",
+      "rule_id": "fr.tradePayables.v12.1"
+    },
+    {
+      "reported_label": "Fournisseurs et comptes rattachés",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "TradePayables",
+      "rule_id": "fr.tradePayables.v12.2"
+    },
+    {
+      "reported_label": "Autres dettes",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "OtherPayables",
+      "rule_id": "fr.otherPayables.v12.1"
+    },
+    {
+      "reported_label": "Autres passifs courants",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "OtherPayables",
+      "rule_id": "fr.otherPayables.v12.2"
+    },
+    {
+      "reported_label": "Passifs sur contrats",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "ContractLiabilities",
+      "rule_id": "fr.contractLiabilities.v12.1"
+    },
+    {
+      "reported_label": "Produits constatés d'avance",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "ContractLiabilities",
+      "rule_id": "fr.contractLiabilities.v12.2"
+    },
+    {
+      "reported_label": "Provisions pour garanties",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "WarrantyProvisions",
+      "rule_id": "fr.warrantyProvisions.v12.1"
+    },
+    {
+      "reported_label": "Provisions courantes",
+      "jurisdiction": "FR",
+      "statement": "bs",
+      "canonical_ifrs": "CurrentProvisions",
+      "rule_id": "fr.currentProvisions.v12.1"
+    },
+    {
+      "reported_label": "Flux de trésorerie liés aux activités opérationnelles",
+      "jurisdiction": "FR",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromOperatingActivities",
+      "rule_id": "fr.cashFlowFromOperatingActivities.v12.1"
+    },
+    {
+      "reported_label": "Flux net de trésorerie généré par l'activité",
+      "jurisdiction": "FR",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromOperatingActivities",
+      "rule_id": "fr.cashFlowFromOperatingActivities.v12.2"
+    },
+    {
+      "reported_label": "Flux de trésorerie provenant des activités opérationnelles",
+      "jurisdiction": "FR",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromOperatingActivities",
+      "rule_id": "fr.cashFlowFromOperatingActivities.v12.3"
+    },
+    {
+      "reported_label": "Flux de trésorerie liés aux activités d'investissement",
+      "jurisdiction": "FR",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromInvestingActivities",
+      "rule_id": "fr.cashFlowFromInvestingActivities.v12.1"
+    },
+    {
+      "reported_label": "Flux de trésorerie liés aux activités de financement",
+      "jurisdiction": "FR",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromFinancingActivities",
+      "rule_id": "fr.cashFlowFromFinancingActivities.v12.1"
+    },
+    {
+      "reported_label": "Dotations aux amortissements et provisions",
+      "jurisdiction": "FR",
+      "statement": "cf",
+      "canonical_ifrs": "DepreciationCashFlowAdjustment",
+      "rule_id": "fr.depreciationCashFlowAdjustment.v12.1"
+    },
+    {
+      "reported_label": "Amortissements et provisions",
+      "jurisdiction": "FR",
+      "statement": "cf",
+      "canonical_ifrs": "DepreciationCashFlowAdjustment",
+      "rule_id": "fr.depreciationCashFlowAdjustment.v12.2"
+    },
+    {
+      "reported_label": "Acquisitions d'immobilisations corporelles et incorporelles",
+      "jurisdiction": "FR",
+      "statement": "cf",
+      "canonical_ifrs": "CapitalExpenditure",
+      "rule_id": "fr.capitalExpenditure.v12.1"
+    },
+    {
+      "reported_label": "Acquisitions d'immobilisations",
+      "jurisdiction": "FR",
+      "statement": "cf",
+      "canonical_ifrs": "CapitalExpenditure",
+      "rule_id": "fr.capitalExpenditure.v12.2"
+    },
+    {
+      "reported_label": "Dividendes versés",
+      "jurisdiction": "FR",
+      "statement": "cf",
+      "canonical_ifrs": "DividendsPaid",
+      "rule_id": "fr.dividendsPaid.v12.1"
+    },
+    {
+      "reported_label": "Remboursement des dettes locatives",
+      "jurisdiction": "FR",
+      "statement": "cf",
+      "canonical_ifrs": "LeasePayments",
+      "rule_id": "fr.leasePayments.v12.1"
+    },
+    {
+      "reported_label": "Remboursement des obligations locatives",
+      "jurisdiction": "FR",
+      "statement": "cf",
+      "canonical_ifrs": "LeasePayments",
+      "rule_id": "fr.leasePayments.v12.2"
+    },
+    {
+      "reported_label": "Omzet",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "Revenue",
+      "rule_id": "nl.revenue.v12.1"
+    },
+    {
+      "reported_label": "Opbrengsten",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "Revenue",
+      "rule_id": "nl.revenue.v12.2"
+    },
+    {
+      "reported_label": "Netto omzet",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "Revenue",
+      "rule_id": "nl.revenue.v12.3"
+    },
+    {
+      "reported_label": "Kostprijs van de omzet",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "CostOfSales",
+      "rule_id": "nl.costOfSales.v12.1"
+    },
+    {
+      "reported_label": "Kostprijs van de verkopen",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "CostOfSales",
+      "rule_id": "nl.costOfSales.v12.2"
+    },
+    {
+      "reported_label": "Kosten van grond- en hulpstoffen",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "CostOfMaterials",
+      "rule_id": "nl.costOfMaterials.v12.1"
+    },
+    {
+      "reported_label": "Inkoopwaarde van de omzet",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "CostOfMaterials",
+      "rule_id": "nl.costOfMaterials.v12.2"
+    },
+    {
+      "reported_label": "Verkoopkosten",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "DistributionCosts",
+      "rule_id": "nl.distributionCosts.v12.1"
+    },
+    {
+      "reported_label": "Algemene beheerskosten",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "AdministrativeExpense",
+      "rule_id": "nl.administrativeExpense.v12.1"
+    },
+    {
+      "reported_label": "Algemene kosten",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "AdministrativeExpense",
+      "rule_id": "nl.administrativeExpense.v12.2"
+    },
+    {
+      "reported_label": "Onderzoeks- en ontwikkelingskosten",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "ResearchAndDevelopmentExpense",
+      "rule_id": "nl.researchAndDevelopmentExpense.v12.1"
+    },
+    {
+      "reported_label": "Overige bedrijfsopbrengsten",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingIncome",
+      "rule_id": "nl.otherOperatingIncome.v12.1"
+    },
+    {
+      "reported_label": "Overige opbrengsten",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingIncome",
+      "rule_id": "nl.otherOperatingIncome.v12.2"
+    },
+    {
+      "reported_label": "Overige bedrijfskosten",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingExpense",
+      "rule_id": "nl.otherOperatingExpense.v12.1"
+    },
+    {
+      "reported_label": "Overige kosten",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingExpense",
+      "rule_id": "nl.otherOperatingExpense.v12.2"
+    },
+    {
+      "reported_label": "Reorganisatiekosten",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "RestructuringExpense",
+      "rule_id": "nl.restructuringExpense.v12.1"
+    },
+    {
+      "reported_label": "Herstructureringskosten",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "RestructuringExpense",
+      "rule_id": "nl.restructuringExpense.v12.2"
+    },
+    {
+      "reported_label": "Bijzondere waardeverminderingen",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "ImpairmentLoss",
+      "rule_id": "nl.impairmentLoss.v12.1"
+    },
+    {
+      "reported_label": "Bijzondere waardevermindering van goodwill",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "ImpairmentLoss",
+      "rule_id": "nl.impairmentLoss.v12.2"
+    },
+    {
+      "reported_label": "Afschrijvingen",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "nl.depreciationAndAmortisation.v12.1"
+    },
+    {
+      "reported_label": "Afschrijvingen en waardeverminderingen",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "nl.depreciationAndAmortisation.v12.2"
+    },
+    {
+      "reported_label": "Afschrijvingen op materiële en immateriële vaste activa",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "nl.depreciationAndAmortisation.v12.3"
+    },
+    {
+      "reported_label": "EBITDA",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "EBITDA",
+      "rule_id": "nl.eBITDA.v12.1"
+    },
+    {
+      "reported_label": "Bedrijfsresultaat",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "OperatingProfitEBIT",
+      "rule_id": "nl.operatingProfitEBIT.v12.1"
+    },
+    {
+      "reported_label": "Bedrijfswinst",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "OperatingProfitEBIT",
+      "rule_id": "nl.operatingProfitEBIT.v12.2"
+    },
+    {
+      "reported_label": "EBIT",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "OperatingProfitEBIT",
+      "rule_id": "nl.operatingProfitEBIT.v12.3"
+    },
+    {
+      "reported_label": "Financiële baten",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "FinancialIncome",
+      "rule_id": "nl.financialIncome.v12.1"
+    },
+    {
+      "reported_label": "Financiële lasten",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "FinancialExpense",
+      "rule_id": "nl.financialExpense.v12.1"
+    },
+    {
+      "reported_label": "Financieel resultaat",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "NetFinancialResult",
+      "rule_id": "nl.netFinancialResult.v12.1"
+    },
+    {
+      "reported_label": "Financiële baten en lasten",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "NetFinancialResult",
+      "rule_id": "nl.netFinancialResult.v12.2"
+    },
+    {
+      "reported_label": "Resultaat voor belastingen",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitBeforeTax",
+      "rule_id": "nl.profitBeforeTax.v12.1"
+    },
+    {
+      "reported_label": "Winst voor belastingen",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitBeforeTax",
+      "rule_id": "nl.profitBeforeTax.v12.2"
+    },
+    {
+      "reported_label": "Belastingen",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "IncomeTaxExpense",
+      "rule_id": "nl.incomeTaxExpense.v12.1"
+    },
+    {
+      "reported_label": "Vennootschapsbelasting",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "IncomeTaxExpense",
+      "rule_id": "nl.incomeTaxExpense.v12.2"
+    },
+    {
+      "reported_label": "Belastingen naar de winst",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "IncomeTaxExpense",
+      "rule_id": "nl.incomeTaxExpense.v12.3"
+    },
+    {
+      "reported_label": "Nettoresultaat",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "nl.profitForThePeriod.v12.1"
+    },
+    {
+      "reported_label": "Nettowinst",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "nl.profitForThePeriod.v12.2"
+    },
+    {
+      "reported_label": "Resultaat na belastingen",
+      "jurisdiction": "NL",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "nl.profitForThePeriod.v12.3"
+    },
+    {
+      "reported_label": "Goodwill",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "Goodwill",
+      "rule_id": "nl.goodwill.v12.1"
+    },
+    {
+      "reported_label": "Immateriële vaste activa",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "IntangibleAssets",
+      "rule_id": "nl.intangibleAssets.v12.1"
+    },
+    {
+      "reported_label": "Materiële vaste activa",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "PropertyPlantAndEquipment",
+      "rule_id": "nl.propertyPlantAndEquipment.v12.1"
+    },
+    {
+      "reported_label": "Gebruiksrechten",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "RightOfUseAssets",
+      "rule_id": "nl.rightOfUseAssets.v12.1"
+    },
+    {
+      "reported_label": "Gebruiksrechtactiva",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "RightOfUseAssets",
+      "rule_id": "nl.rightOfUseAssets.v12.2"
+    },
+    {
+      "reported_label": "Latente belastingvorderingen",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "DeferredTaxAssets",
+      "rule_id": "nl.deferredTaxAssets.v12.1"
+    },
+    {
+      "reported_label": "Voorraden",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "Inventories",
+      "rule_id": "nl.inventories.v12.1"
+    },
+    {
+      "reported_label": "Handelsvorderingen",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "TradeReceivables",
+      "rule_id": "nl.tradeReceivables.v12.1"
+    },
+    {
+      "reported_label": "Debiteuren",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "TradeReceivables",
+      "rule_id": "nl.tradeReceivables.v12.2"
+    },
+    {
+      "reported_label": "Handelsdebiteuren",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "TradeReceivables",
+      "rule_id": "nl.tradeReceivables.v12.3"
+    },
+    {
+      "reported_label": "Vorderingen op verbonden partijen",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "ReceivablesFromRelatedParties",
+      "rule_id": "nl.receivablesFromRelatedParties.v12.1"
+    },
+    {
+      "reported_label": "Vorderingen op groepsmaatschappijen",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "ReceivablesFromRelatedParties",
+      "rule_id": "nl.receivablesFromRelatedParties.v12.2"
+    },
+    {
+      "reported_label": "Overige vorderingen",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "OtherReceivables",
+      "rule_id": "nl.otherReceivables.v12.1"
+    },
+    {
+      "reported_label": "Liquide middelen",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "CashAndCashEquivalents",
+      "rule_id": "nl.cashAndCashEquivalents.v12.1"
+    },
+    {
+      "reported_label": "Geldmiddelen en kasequivalenten",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "CashAndCashEquivalents",
+      "rule_id": "nl.cashAndCashEquivalents.v12.2"
+    },
+    {
+      "reported_label": "Totaal activa",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "TotalAssets",
+      "rule_id": "nl.totalAssets.v12.1"
+    },
+    {
+      "reported_label": "Balanstotaal",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "TotalAssets",
+      "rule_id": "nl.totalAssets.v12.2"
+    },
+    {
+      "reported_label": "Totaal passiva",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "TotalAssets",
+      "rule_id": "nl.totalAssets.v12.3"
+    },
+    {
+      "reported_label": "Totaal eigen vermogen",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "TotalEquity",
+      "rule_id": "nl.totalEquity.v12.1"
+    },
+    {
+      "reported_label": "Groepsvermogen",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "TotalEquity",
+      "rule_id": "nl.totalEquity.v12.2"
+    },
+    {
+      "reported_label": "Minderheidsbelangen",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "NonControllingInterestEquity",
+      "rule_id": "nl.nonControllingInterestEquity.v12.1"
+    },
+    {
+      "reported_label": "Minderheidsbelang van derden",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "NonControllingInterestEquity",
+      "rule_id": "nl.nonControllingInterestEquity.v12.2"
+    },
+    {
+      "reported_label": "Pensioenvoorzieningen",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "PensionProvisions",
+      "rule_id": "nl.pensionProvisions.v12.1"
+    },
+    {
+      "reported_label": "Voorziening voor pensioenen",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "PensionProvisions",
+      "rule_id": "nl.pensionProvisions.v12.2"
+    },
+    {
+      "reported_label": "Latente belastingverplichtingen",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "DeferredTaxLiabilities",
+      "rule_id": "nl.deferredTaxLiabilities.v12.1"
+    },
+    {
+      "reported_label": "Leaseverplichtingen",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "LeaseLiabilities",
+      "rule_id": "nl.leaseLiabilities.v12.1"
+    },
+    {
+      "reported_label": "Langlopende schulden",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "NonCurrentBankLoans",
+      "rule_id": "nl.nonCurrentBankLoans.v12.1"
+    },
+    {
+      "reported_label": "Langlopende leningen",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "NonCurrentBankLoans",
+      "rule_id": "nl.nonCurrentBankLoans.v12.2"
+    },
+    {
+      "reported_label": "Kortlopende leningen",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "CurrentBankLoans",
+      "rule_id": "nl.currentBankLoans.v12.1"
+    },
+    {
+      "reported_label": "Schulden aan kredietinstellingen",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "CurrentBankLoans",
+      "rule_id": "nl.currentBankLoans.v12.2"
+    },
+    {
+      "reported_label": "Handelsschulden",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "TradePayables",
+      "rule_id": "nl.tradePayables.v12.1"
+    },
+    {
+      "reported_label": "Crediteuren",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "TradePayables",
+      "rule_id": "nl.tradePayables.v12.2"
+    },
+    {
+      "reported_label": "Schulden aan leveranciers",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "TradePayables",
+      "rule_id": "nl.tradePayables.v12.3"
+    },
+    {
+      "reported_label": "Overige schulden",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "OtherPayables",
+      "rule_id": "nl.otherPayables.v12.1"
+    },
+    {
+      "reported_label": "Overige kortlopende schulden",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "OtherPayables",
+      "rule_id": "nl.otherPayables.v12.2"
+    },
+    {
+      "reported_label": "Contractverplichtingen",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "ContractLiabilities",
+      "rule_id": "nl.contractLiabilities.v12.1"
+    },
+    {
+      "reported_label": "Vooruitontvangen bedragen",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "ContractLiabilities",
+      "rule_id": "nl.contractLiabilities.v12.2"
+    },
+    {
+      "reported_label": "Garantievoorzieningen",
+      "jurisdiction": "NL",
+      "statement": "bs",
+      "canonical_ifrs": "WarrantyProvisions",
+      "rule_id": "nl.warrantyProvisions.v12.1"
+    },
+    {
+      "reported_label": "Kasstroom uit operationele activiteiten",
+      "jurisdiction": "NL",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromOperatingActivities",
+      "rule_id": "nl.cashFlowFromOperatingActivities.v12.1"
+    },
+    {
+      "reported_label": "Kasstroom uit bedrijfsactiviteiten",
+      "jurisdiction": "NL",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromOperatingActivities",
+      "rule_id": "nl.cashFlowFromOperatingActivities.v12.2"
+    },
+    {
+      "reported_label": "Kasstroom uit bedrijfsoperaties",
+      "jurisdiction": "NL",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromOperatingActivities",
+      "rule_id": "nl.cashFlowFromOperatingActivities.v12.3"
+    },
+    {
+      "reported_label": "Kasstroom uit investeringsactiviteiten",
+      "jurisdiction": "NL",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromInvestingActivities",
+      "rule_id": "nl.cashFlowFromInvestingActivities.v12.1"
+    },
+    {
+      "reported_label": "Kasstroom uit financieringsactiviteiten",
+      "jurisdiction": "NL",
+      "statement": "cf",
+      "canonical_ifrs": "CashFlowFromFinancingActivities",
+      "rule_id": "nl.cashFlowFromFinancingActivities.v12.1"
+    },
+    {
+      "reported_label": "Afschrijvingen",
+      "jurisdiction": "NL",
+      "statement": "cf",
+      "canonical_ifrs": "DepreciationCashFlowAdjustment",
+      "rule_id": "nl.depreciationCashFlowAdjustment.v12.1"
+    },
+    {
+      "reported_label": "Afschrijvingen en waardeverminderingen",
+      "jurisdiction": "NL",
+      "statement": "cf",
+      "canonical_ifrs": "DepreciationCashFlowAdjustment",
+      "rule_id": "nl.depreciationCashFlowAdjustment.v12.2"
+    },
+    {
+      "reported_label": "Investeringen in materiële vaste activa",
+      "jurisdiction": "NL",
+      "statement": "cf",
+      "canonical_ifrs": "CapitalExpenditure",
+      "rule_id": "nl.capitalExpenditure.v12.1"
+    },
+    {
+      "reported_label": "Betaalde dividenden",
+      "jurisdiction": "NL",
+      "statement": "cf",
+      "canonical_ifrs": "DividendsPaid",
+      "rule_id": "nl.dividendsPaid.v12.1"
+    },
+    {
+      "reported_label": "Uitgekeerd dividend",
+      "jurisdiction": "NL",
+      "statement": "cf",
+      "canonical_ifrs": "DividendsPaid",
+      "rule_id": "nl.dividendsPaid.v12.2"
+    },
+    {
+      "reported_label": "Aflossing leaseverplichtingen",
+      "jurisdiction": "NL",
+      "statement": "cf",
+      "canonical_ifrs": "LeasePayments",
+      "rule_id": "nl.leasePayments.v12.1"
+    },
+    {
+      "reported_label": "Betaalde leasetermijnen",
+      "jurisdiction": "NL",
+      "statement": "cf",
+      "canonical_ifrs": "LeasePayments",
+      "rule_id": "nl.leasePayments.v12.2"
+    },
+    {
+      "reported_label": "Ventes et prestations",
+      "jurisdiction": "BE",
+      "statement": "pl",
+      "canonical_ifrs": "Revenue",
+      "rule_id": "be.revenue.v12.1"
+    },
+    {
+      "reported_label": "Bedrijfsopbrengsten",
+      "jurisdiction": "BE",
+      "statement": "pl",
+      "canonical_ifrs": "Revenue",
+      "rule_id": "be.revenue.v12.2"
+    },
+    {
+      "reported_label": "Approvisionnements et marchandises",
+      "jurisdiction": "BE",
+      "statement": "pl",
+      "canonical_ifrs": "CostOfMaterials",
+      "rule_id": "be.costOfMaterials.v12.1"
+    },
+    {
+      "reported_label": "Handelsgoederen, grond- en hulpstoffen",
+      "jurisdiction": "BE",
+      "statement": "pl",
+      "canonical_ifrs": "CostOfMaterials",
+      "rule_id": "be.costOfMaterials.v12.2"
+    },
+    {
+      "reported_label": "Services et biens divers",
+      "jurisdiction": "BE",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingExpense",
+      "rule_id": "be.otherOperatingExpense.v12.1"
+    },
+    {
+      "reported_label": "Diensten en diverse goederen",
+      "jurisdiction": "BE",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingExpense",
+      "rule_id": "be.otherOperatingExpense.v12.2"
+    },
+    {
+      "reported_label": "Rémunérations, charges sociales et pensions",
+      "jurisdiction": "BE",
+      "statement": "pl",
+      "canonical_ifrs": "PersonnelExpense",
+      "rule_id": "be.personnelExpense.v12.1"
+    },
+    {
+      "reported_label": "Bezoldigingen, sociale lasten en pensioenen",
+      "jurisdiction": "BE",
+      "statement": "pl",
+      "canonical_ifrs": "PersonnelExpense",
+      "rule_id": "be.personnelExpense.v12.2"
+    },
+    {
+      "reported_label": "Amortissements et réductions de valeur sur frais d'établissement, sur immobilisations incorporelles et corporelles",
+      "jurisdiction": "BE",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "be.depreciationAndAmortisation.v12.1"
+    },
+    {
+      "reported_label": "Afschrijvingen en waardeverminderingen op oprichtingskosten, op immateriële en materiële vaste activa",
+      "jurisdiction": "BE",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "be.depreciationAndAmortisation.v12.2"
+    },
+    {
+      "reported_label": "Bénéfice (Perte) d'exploitation",
+      "jurisdiction": "BE",
+      "statement": "pl",
+      "canonical_ifrs": "OperatingProfitOrLoss",
+      "rule_id": "be.operatingProfitOrLoss.v12.1"
+    },
+    {
+      "reported_label": "Bedrijfswinst (Bedrijfsverlies)",
+      "jurisdiction": "BE",
+      "statement": "pl",
+      "canonical_ifrs": "OperatingProfitOrLoss",
+      "rule_id": "be.operatingProfitOrLoss.v12.2"
+    },
+    {
+      "reported_label": "Bénéfice (Perte) de l'exercice",
+      "jurisdiction": "BE",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "be.profitForThePeriod.v12.1"
+    },
+    {
+      "reported_label": "Winst (Verlies) van het boekjaar",
+      "jurisdiction": "BE",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "be.profitForThePeriod.v12.2"
     }
   ]
 }

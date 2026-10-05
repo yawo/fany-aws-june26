@@ -1,17 +1,25 @@
 id: cfi.disclosure_prior_period_adjust
-version: "1.0.0"
+version: 1.1.0
 name: Prior period adjustment
 ifrs_ref: IAS 8
 cfi_ref: CFI-DISC-1.2
 condition:
-  op: and
-  args:
-    - op: line_item.matches_canonical
-      canonical: [PriorPeriodAdjustment, CorrectionOfError]
+  op: disclosure.text_contains
+  needles:
+  - restatement
+  - restated
+  - prior period error
+  - correction of an error
+  - fehlerkorrektur
+  - korrektur von fehlern
+  - retraité
+  - correction d'erreur
+  - foutherstel
 action:
   type: flag
   category: financial_statement_quality
   materiality: high
   confidence_weight: 0.85
-  recommended_verification: "Review nature of error; assess if restatement appropriate or disclosure required (IAS 8)."
+  recommended_verification: Review nature of error; assess if restatement appropriate or disclosure required
+    (IAS 8).
 source: cfi-base

@@ -1,20 +1,25 @@
 id: cfi.expense.add_back.restructuring
-version: "1.0.0"
+version: 1.1.0
 name: Restructuring charge add-back
 ifrs_ref: IAS 37
 cfi_ref: CFI-EBITDA-1.3
 condition:
   op: and
   args:
-    - op: line_item.matches_canonical
-      canonical: [RestructuringExpense, OtherExpense]
-    - op: line_item.reported_label_contains
-      needle: restructuring
+  - op: line_item.matches_canonical
+    canonical:
+    - RestructuringExpense
 action:
   type: adjustment
   target_line_item: self
-  delta: { op: negate, value: { op: line_item.value } }
-  impact_estimate: { op: abs, value: { op: line_item.value } }
+  delta:
+    op: negate
+    value:
+      op: line_item.value
+  impact_estimate:
+    op: abs
+    value:
+      op: line_item.value
   confidence_weight: 0.85
-rationale: "Restructuring charge is non-recurring; add back to normalised EBITDA (IAS 37)."
+rationale: Restructuring charge is non-recurring; add back to normalised EBITDA (IAS 37).
 source: cfi-base

@@ -51,32 +51,41 @@ class FCFFYear:
 
 
 def _line_value(af: AdjustedFinancials, canonical: str | set[str]) -> float:
-    """Sum the adjusted line items whose canonical_ifrs is in ``canonical``."""
-    items = af.adjusted.line_items
+    """Magnitude of the headline-period adjusted line items with ``canonical``.
+
+    One period only (never several years summed); magnitudes because costs and
+    cash outflows are stored negative (fany_config.financials sign convention).
+    """
+    from fany_config.financials import in_period
+
     canon = {canonical} if isinstance(canonical, str) else set(canonical)
-    total = 0.0
-    for li in items:
-        if li.get("canonical_ifrs") in canon:
-            v = li.get("value")
-            if isinstance(v, int | float):
-                total += float(v)
-    return total
+    items = in_period(af.adjusted.line_items, af.adjusted.period)
+    return sum(
+        abs(float(v))
+        for li in items
+        if li.get("canonical_ifrs") in canon and isinstance(v := li.get("value"), int | float)
+    )
 
 
 def _free_cash_flow_base(af: AdjustedFinancials) -> dict[str, float]:
     """Extract the base-year operating inputs from adjusted financials.
 
-    Uses reported EBITDA + revenue when present; otherwise sums line items.
-    D&A and capex are derived from cash-flow line items when reported, else
+    EBITDA and revenue are the adjusted headline figures (fany_config.financials);
+    D&A, capex and net debt come from the same period's line items, else
     defaults (PRD: "clearly label inputs derived vs reported").
     """
+    from fany_config.financials import EBIT_CANONICALS, REVENUE_CANONICALS
+
     ebitda = af.adjusted.ebitda
     if ebitda is None:
-        ebitda = _line_value(af, {"OperatingProfitEBIT", "EBITDA", "OperatingProfitOrLoss"})
+        ebitda = _line_value(af, set(EBIT_CANONICALS))
     revenue = af.adjusted.revenue
     if revenue is None:
-        revenue = _line_value(af, {"Revenue", "RevenueFromContracts", "SalesRevenue"})
-    da = _line_value(af, {"DepreciationAndAmortisation", "DepreciationCashFlowAdjustment"})
+        revenue = _line_value(af, set(REVENUE_CANONICALS))
+    # P&L D&A, falling back to the cash-flow add-back (never both).
+    da = _line_value(af, "DepreciationAndAmortisation") or _line_value(
+        af, "DepreciationCashFlowAdjustment"
+    )
     capex = _line_value(af, {"CapitalExpenditure"})
     # P3-1: remember whether capex was reported *before* applying the default,
     # so the assumption log labels a defaulted capex as derived (not reported).
@@ -84,9 +93,17 @@ def _free_cash_flow_base(af: AdjustedFinancials) -> dict[str, float]:
     if capex_defaulted:
         capex = 0.06 * revenue if revenue else 0.0
     tax_rate = 0.25  # EU mid-market blended rate; assumption records it.
-    # Net debt = total debt - cash. Derived from balance sheet line items.
-    total_debt = _line_value(af, {"BorrowingsTotal", "LongTermDebt", "ShortTermBorrowings"})
-    cash = _line_value(af, {"CashAndCashEquivalents", "Cash"})
+    # Net debt = financial debt - cash, from the same period's balance sheet.
+    total_debt = _line_value(
+        af,
+        {
+            "NonCurrentBankLoans",
+            "CurrentBankLoans",
+            "NonCurrentBondsAndLiabilities",
+            "CurrentBondsAndLiabilities",
+        },
+    )
+    cash = _line_value(af, {"CashAndCashEquivalents"})
     net_debt = total_debt - cash
     return {
         "revenue": revenue,
@@ -264,9 +281,7 @@ def _scenario_from_dict(d: dict[str, Any]) -> DCFScenarioResult:
     """Reconstruct a DCFScenarioResult from a serialised dict."""
     from fany_models.assumptions import ScenarioName
 
-    fcff_years = [
-        FCFFYear(**y) for y in (d.get("fcff_years") or [])
-    ]
+    fcff_years = [FCFFYear(**y) for y in (d.get("fcff_years") or [])]
     return DCFScenarioResult(
         scenario=ScenarioName(d.get("scenario", "base")),
         enterprise_value=d.get("enterprise_value", 0.0),

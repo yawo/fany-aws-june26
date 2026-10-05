@@ -1,21 +1,27 @@
 id: cfi.balance_sheet.intangible_overhang
-version: "1.0.0"
+version: 1.0.0
 name: High intangible asset concentration
 ifrs_ref: IAS 38
 cfi_ref: CFI-BS-4.3
 condition:
   op: and
   args:
-    - op: line_item.matches_canonical
-      canonical: [IntangibleAssets, Goodwill]
-    - op: ratio_gt
-      numerator: { op: line_item.value }
-      denominator: { op: relative.value, canonical: TotalAssets }
-      threshold: 0.5
+  - op: line_item.matches_canonical
+    canonical:
+    - IntangibleAssets
+    - Goodwill
+  - op: ratio_gt
+    numerator:
+      op: line_item.value
+    denominator:
+      op: relative.value
+      canonical: TotalAssets
+    threshold: 0.5
 action:
   type: flag
   category: asset_quality
   materiality: high
   confidence_weight: 0.75
-  recommended_verification: "Review intangible asset useful lives and impairment indicators; assess fair value assumptions (IAS 38)."
+  recommended_verification: Review intangible asset useful lives and impairment indicators; assess fair
+    value assumptions (IAS 38).
 source: cfi-base

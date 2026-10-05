@@ -8,7 +8,7 @@ from fany_rules.rule import FeedbackRequest, RuleStatus
 
 def test_rejected_feedback_stages_new_version(runner, active_store) -> None:
     rule_id = "cfi.expense.add_back.one_off"
-    rule_version = "1.0.0"
+    rule_version = "1.1.0"
     before = active_store.current_release()
     assert before is not None
     assert before.active
@@ -43,7 +43,7 @@ def test_rejected_feedback_stages_new_version(runner, active_store) -> None:
 
 def test_confirmed_feedback_does_not_stage(runner, active_store) -> None:
     rule_id = "cfi.revenue.related_party_concentration"
-    rule_version = "1.0.0"
+    rule_version = "1.1.0"
     record = runner.record_feedback(
         FeedbackRequest(
             rule_id=rule_id,
@@ -62,7 +62,7 @@ def test_confirmed_feedback_does_not_stage(runner, active_store) -> None:
 
 def test_modified_feedback_stages_with_modified_condition(runner, active_store) -> None:
     rule_id = "cfi.expense.add_back.restructuring"
-    rule_version = "1.0.0"
+    rule_version = "1.1.0"
     new_condition = {
         "op": "and",
         "args": [
@@ -93,7 +93,7 @@ def test_feedback_on_unknown_rule_rejected(runner) -> None:
         runner.record_feedback(
             FeedbackRequest(
                 rule_id="cfi.does_not.exist",
-                rule_version="1.0.0",
+                rule_version="1.1.0",
                 decision="rejected",
                 reason="no such rule",
                 analyst_id="analyst-1",

@@ -44,14 +44,15 @@ STATEMENT_TO_SPECIALIST: dict[str, str] = {
 CANONICAL_TO_SPECIALIST: dict[str, str] = {
     # revenue recognition
     "Revenue": "revenue",
-    "RevenueFromContracts": "revenue",
-    "DeferredRevenue": "revenue",
+    "NetRevenue": "revenue",
+    "SalesRevenue": "revenue",
+    "ContractLiabilities": "revenue",
     # expense normalisation
-    "OperatingExpense": "expense",
-    "AdminExpense": "expense",
-    "OtherExpense": "expense",
+    "OtherOperatingExpense": "expense",
+    "AdministrativeExpense": "expense",
     "CostOfSales": "expense",
-    "ResearchAndDevelopment": "expense",
+    "ResearchAndDevelopmentExpense": "expense",
+    "RestructuringExpense": "expense",
     "DepreciationAndAmortisation": "expense",
     # working capital
     "TradeReceivables": "working_capital",
@@ -60,7 +61,6 @@ CANONICAL_TO_SPECIALIST: dict[str, str] = {
     # balance sheet quality
     "Goodwill": "balance_sheet",
     "IntangibleAssets": "balance_sheet",
-    "PropertyPlantEquipment": "balance_sheet",
     "PropertyPlantAndEquipment": "balance_sheet",
 }
 
@@ -336,7 +336,8 @@ class RouterGraph:
         Specialists produce ``AgentResult`` (intermediate); this node is the
         single place that produces ``AdjustedFinancials``.
         """
-        from fany_config import AdjustedFinancials, AdjustmentLine, FlagLine, ReportedFinancials
+        from fany_config import AdjustedFinancials, ReportedFinancials
+        from fany_config.financials import summarise
 
         deal_id = state.get("deal_id", "")
         run_id = state.get("run_id", "")
@@ -351,153 +352,69 @@ class RouterGraph:
                 "value": n.get("value"),
                 "currency": n.get("currency"),
                 "statement_kind": n.get("statement_kind"),
+                "period": n.get("period"),
+                "source_document_ulid": n.get("source_document_ulid"),
             }
             for n in nodes
             if isinstance(n, dict) and n.get("label") == "LineItem"
         ]
-        reported = ReportedFinancials(
-            deal_id=deal_id,
-            line_items=reported_items,
-            ebitda=_sum_canonical(
-                reported_items,
-                {
-                    "OperatingProfitEBIT",
-                    "OperatingProfitOrLoss",
-                    "EarningsBeforeInterestAndTax",
-                    "EBITDA",
-                },
-            ),
-            revenue=_sum_canonical(reported_items, {"Revenue", "RevenueFromContracts"}),
-        )
 
-        def _one_off(adj: dict[str, Any]) -> bool | None:
-            # Structured classification: the producer (rule id token or the
-            # specialist's own flag) decides, so downstream consumers never
-            # have to parse the free-text rationale.
-            if adj.get("one_off") is not None:
-                return bool(adj["one_off"])
-            return True if "one_off" in (adj.get("rule_id") or "") else None
-
-        # Gather + dedupe adjustments/flags across all specialist results.
-        adjustments: list[AdjustmentLine] = []
-        flags: list[FlagLine] = []
-        seen_adj: set[tuple[Any, ...]] = set()
-        seen_flag: set[tuple[Any, ...]] = set()
-        rule_versions: set[str] = set()
-
-        # Carry rule outputs straight through (agent_name=None).
-        for adj in state.get("rule_adjustments", []):
-            line = AdjustmentLine(
-                deal_id=deal_id,
-                line_item_ulid=str(adj.get("line_item_ulid", "")),
-                delta_amount=float(adj.get("delta_amount", 0.0)),
-                rationale=str(adj.get("rationale", "")),
-                confidence=float(adj.get("confidence", 0.0)),
-                ifrs_ref=adj.get("ifrs_ref"),
-                rule_id=adj.get("rule_id"),
-                rule_version=adj.get("rule_version"),
-                agent_name=None,
-                source_refs=list(adj.get("source_refs", [])),
-                impact_estimate=adj.get("impact_estimate"),
-                one_off=_one_off(adj),
-            )
-            key = line.dedupe_key()
-            if key in seen_adj:
-                continue
-            seen_adj.add(key)
+        # Rule outputs first (agent_name=None), then each specialist's. A
+        # specialist that re-emits a rule's adjustment/flag (with evidence
+        # attached) supersedes the bare rule copy instead of doubling it.
+        sources: list[tuple[str | None, list[Any], list[Any]]] = [
+            (None, state.get("rule_adjustments", []), state.get("rule_flags", []))
+        ]
+        for name, raw in state.get("results", {}).items():
+            if isinstance(raw, dict) and raw.get("status") != "skipped":
+                sources.append((name, raw.get("adjustments") or [], raw.get("flags") or []))
+        adj_by_key: dict[tuple[Any, ...], Any] = {}
+        flag_by_key: dict[tuple[Any, ...], Any] = {}
+        for agent_name, raw_adjs, raw_flags in sources:
+            for adj in raw_adjs:
+                line = _adjustment_line(deal_id, adj, agent_name)
+                key = (line.line_item_ulid, line.rule_id) if line.rule_id else line.dedupe_key()
+                if key not in adj_by_key or agent_name is not None:
+                    adj_by_key[key] = line
+            for flag in raw_flags:
+                flag_line = _flag_line(deal_id, flag, agent_name)
+                key = (
+                    (flag_line.target_ulid, flag_line.rule_id)
+                    if flag_line.rule_id
+                    else flag_line.dedupe_key()
+                )
+                held = flag_by_key.get(key)
+                if (
+                    held is None
+                    or (agent_name is not None and held.agent_name is None)
+                    or (agent_name is not None and _flag_rank(flag_line) > _flag_rank(held))
+                ):
+                    flag_by_key[key] = flag_line
+        # A line item is added back by at most one rule: two rules matching the
+        # same expense line must not double the add-back in the bridge.
+        adjustments = []
+        added_back: set[str] = set()
+        for line in adj_by_key.values():
+            if line.rule_id:
+                if line.line_item_ulid in added_back:
+                    continue
+                added_back.add(line.line_item_ulid)
             adjustments.append(line)
-            if line.rule_version:
-                rule_versions.add(line.rule_version)
+        # One red flag per (target, category): two rules (or a rule and a
+        # specialist) raising the same concern on the same evidence collapse
+        # to the most severe, most confident one.
+        best: dict[tuple[str, str], Any] = {}
+        for flag_line in flag_by_key.values():
+            key = (flag_line.target_ulid, flag_line.category)
+            held = best.get(key)
+            if held is None or _flag_rank(flag_line) > _flag_rank(held):
+                best[key] = flag_line
+        flags = list(best.values())
+        rule_versions = {x.rule_version for x in [*adjustments, *flags] if x.rule_version}
 
-        for flag in state.get("rule_flags", []):
-            flag_line = FlagLine(
-                deal_id=deal_id,
-                target_ulid=str(flag.get("target_ulid", "")),
-                category=str(flag.get("category", "unspecified")),
-                materiality=str(flag.get("materiality", "medium")),
-                confidence=float(flag.get("confidence", 0.0)),
-                recommended_verification=str(flag.get("recommended_verification", "")),
-                ifrs_ref=flag.get("ifrs_ref"),
-                rule_id=flag.get("rule_id"),
-                rule_version=flag.get("rule_version"),
-                agent_name=None,
-                source_refs=list(flag.get("source_refs", [])),
-            )
-            key = flag_line.dedupe_key()
-            if key in seen_flag:
-                continue
-            seen_flag.add(key)
-            flags.append(flag_line)
-            if flag_line.rule_version:
-                rule_versions.add(flag_line.rule_version)
-
-        # Specialist-proposed adjustments/flags.
-        results = state.get("results", {})
-        for name, raw in results.items():
-            if not isinstance(raw, dict):
-                continue
-            if raw.get("status") == "skipped":
-                continue
-            for adj in raw.get("adjustments", []) or []:
-                line = AdjustmentLine(
-                    deal_id=deal_id,
-                    line_item_ulid=str(adj.get("line_item_ulid", "")),
-                    delta_amount=float(adj.get("delta_amount", 0.0)),
-                    rationale=str(adj.get("rationale", "")),
-                    confidence=float(adj.get("confidence", 0.0)),
-                    ifrs_ref=adj.get("ifrs_ref"),
-                    rule_id=adj.get("rule_id"),
-                    rule_version=adj.get("rule_version"),
-                    agent_name=name,
-                    source_refs=list(adj.get("source_refs", [])),
-                    impact_estimate=adj.get("impact_estimate"),
-                    one_off=_one_off(adj),
-                )
-                key = line.dedupe_key()
-                if key in seen_adj:
-                    continue
-                seen_adj.add(key)
-                adjustments.append(line)
-                if line.rule_version:
-                    rule_versions.add(line.rule_version)
-            for flag in raw.get("flags", []) or []:
-                flag_line = FlagLine(
-                    deal_id=deal_id,
-                    target_ulid=str(flag.get("target_ulid", "")),
-                    category=str(flag.get("category", "unspecified")),
-                    materiality=str(flag.get("materiality", "medium")),
-                    confidence=float(flag.get("confidence", 0.0)),
-                    recommended_verification=str(flag.get("recommended_verification", "")),
-                    ifrs_ref=flag.get("ifrs_ref"),
-                    rule_id=flag.get("rule_id"),
-                    rule_version=flag.get("rule_version"),
-                    agent_name=name,
-                    source_refs=list(flag.get("source_refs", [])),
-                )
-                key = flag_line.dedupe_key()
-                if key in seen_flag:
-                    continue
-                seen_flag.add(key)
-                flags.append(flag_line)
-                if flag_line.rule_version:
-                    rule_versions.add(flag_line.rule_version)
-
-        # Adjusted = reported + adjustment deltas applied per line item.
-        adjusted_items = _apply_deltas(reported_items, adjustments)
-        adjusted = ReportedFinancials(
-            deal_id=deal_id,
-            line_items=adjusted_items,
-            ebitda=_sum_canonical(
-                adjusted_items,
-                {
-                    "OperatingProfitEBIT",
-                    "OperatingProfitOrLoss",
-                    "EarningsBeforeInterestAndTax",
-                    "EBITDA",
-                },
-            ),
-            revenue=_sum_canonical(adjusted_items, {"Revenue", "RevenueFromContracts"}),
-        )
+        reported_view, adjusted_view = summarise(reported_items, adjustments)
+        reported = ReportedFinancials(deal_id=deal_id, **reported_view)
+        adjusted = ReportedFinancials(deal_id=deal_id, **adjusted_view)
 
         failed = bool(state.get("failed_agents", []))
         status = "partial" if failed else "completed"
@@ -599,36 +516,57 @@ class RouterGraph:
         return result
 
 
-def _sum_canonical(items: list[dict[str, Any]], canonicals: set[str]) -> float | None:
-    total = 0.0
-    found = False
-    for item in items:
-        if item.get("canonical_ifrs") in canonicals:
-            value = item.get("value")
-            if isinstance(value, int | float):
-                total += float(value)
-                found = True
-    return total if found else None
+_MATERIALITY_RANK = {"low": 0, "medium": 1, "high": 2, "critical": 3}
 
 
-def _apply_deltas(
-    reported_items: list[dict[str, Any]],
-    adjustments: list[Any],
-) -> list[dict[str, Any]]:
-    """Apply adjustment deltas to reported line items (non-destructive)."""
-    by_ulid: dict[str, dict[str, Any]] = {
-        str(item.get("ulid", "")): dict(item) for item in reported_items
-    }
-    for adj in adjustments:
-        ulid = getattr(adj, "line_item_ulid", None) or ""
-        delta = getattr(adj, "delta_amount", 0.0)
-        if ulid and ulid in by_ulid:
-            base = by_ulid[ulid].get("value")
-            if isinstance(base, int | float):
-                by_ulid[ulid]["value"] = float(base) + float(delta)
-            else:
-                by_ulid[ulid]["value"] = float(delta)
-    return list(by_ulid.values())
+def _flag_rank(flag: Any) -> tuple[int, float]:
+    return (_MATERIALITY_RANK.get(str(flag.materiality).lower(), 1), float(flag.confidence))
+
+
+def _one_off(adj: dict[str, Any]) -> bool | None:
+    # Structured classification: the producer (rule id token or the
+    # specialist's own flag) decides, so downstream consumers never have to
+    # parse the free-text rationale.
+    if adj.get("one_off") is not None:
+        return bool(adj["one_off"])
+    return True if "one_off" in (adj.get("rule_id") or "") else None
+
+
+def _adjustment_line(deal_id: str, adj: dict[str, Any], agent_name: str | None) -> Any:
+    from fany_config import AdjustmentLine
+
+    return AdjustmentLine(
+        deal_id=deal_id,
+        line_item_ulid=str(adj.get("line_item_ulid", "")),
+        delta_amount=float(adj.get("delta_amount", 0.0)),
+        rationale=str(adj.get("rationale", "")),
+        confidence=float(adj.get("confidence", 0.0)),
+        ifrs_ref=adj.get("ifrs_ref"),
+        rule_id=adj.get("rule_id"),
+        rule_version=adj.get("rule_version"),
+        agent_name=agent_name,
+        source_refs=list(adj.get("source_refs", [])),
+        impact_estimate=adj.get("impact_estimate"),
+        one_off=_one_off(adj),
+    )
+
+
+def _flag_line(deal_id: str, flag: dict[str, Any], agent_name: str | None) -> Any:
+    from fany_config import FlagLine
+
+    return FlagLine(
+        deal_id=deal_id,
+        target_ulid=str(flag.get("target_ulid", "")),
+        category=str(flag.get("category", "unspecified")),
+        materiality=str(flag.get("materiality", "medium")),
+        confidence=float(flag.get("confidence", 0.0)),
+        recommended_verification=str(flag.get("recommended_verification", "")),
+        ifrs_ref=flag.get("ifrs_ref"),
+        rule_id=flag.get("rule_id"),
+        rule_version=flag.get("rule_version"),
+        agent_name=agent_name,
+        source_refs=list(flag.get("source_refs", [])),
+    )
 
 
 __all__ = ["RouterGraph", "RouterState"]

@@ -1,19 +1,23 @@
 id: cfi.revenue.barter_transaction
-version: "1.0.0"
+version: 1.1.0
 name: Barter transaction offset risk
 ifrs_ref: IFRS 15
 cfi_ref: CFI-REV-2.5
 condition:
   op: and
   args:
-    - op: line_item.matches_canonical
-      canonical: [Revenue]
-    - op: line_item.reported_label_contains
-      needle: barter
+  - op: line_item.matches_canonical
+    canonical:
+    - Revenue
+    - NetRevenue
+    - SalesRevenue
+  - op: line_item.reported_label_contains
+    needle: barter
 action:
   type: flag
   category: revenue_quality
   materiality: medium
   confidence_weight: 0.8
-  recommended_verification: "Ensure fair value measurement; verify non-cash transactions are properly disclosed (IFRS 15)."
+  recommended_verification: Ensure fair value measurement; verify non-cash transactions are properly disclosed
+    (IFRS 15).
 source: cfi-base

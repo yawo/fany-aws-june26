@@ -1,17 +1,23 @@
 id: cfi.disclosure_events_after
-version: "1.0.0"
+version: 1.1.0
 name: Events after reporting period
 ifrs_ref: IAS 10
 cfi_ref: CFI-DISC-1.5
 condition:
-  op: and
-  args:
-    - op: line_item.matches_canonical
-      canonical: [EventsAfterReportingPeriod]
+  op: disclosure.text_contains
+  needles:
+  - events after the reporting period
+  - events after the balance sheet date
+  - subsequent event
+  - ereignisse nach dem bilanzstichtag
+  - nachtragsbericht
+  - événements postérieurs
+  - gebeurtenissen na balansdatum
 action:
   type: flag
   category: subsequent_event
   materiality: medium
   confidence_weight: 0.75
-  recommended_verification: "Review nature and financial impact; determine if adjusting or non-adjusting (IAS 10)."
+  recommended_verification: Review nature and financial impact; determine if adjusting or non-adjusting
+    (IAS 10).
 source: cfi-base

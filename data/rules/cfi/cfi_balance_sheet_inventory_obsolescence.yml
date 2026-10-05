@@ -1,21 +1,30 @@
 id: cfi.balance_sheet.inventory_obsolescence
-version: "1.0.0"
+version: 1.1.0
 name: Inventory obsolescence risk
 ifrs_ref: IAS 2
 cfi_ref: CFI-BS-3.1
 condition:
   op: and
   args:
-    - op: line_item.matches_canonical
-      canonical: [Inventory, RawMaterials, WorkInProgress]
-    - op: ratio_gt
-      numerator: { op: relative.value, canonical: InventoryWriteDown }
-      denominator: { op: line_item.value }
-      threshold: 0.1
+  - op: line_item.matches_canonical
+    canonical:
+    - Inventories
+    - RawMaterials
+    - FinishedGoods
+  - op: ratio_gt
+    numerator:
+      op: abs
+      value:
+        op: relative.value
+        canonical: InventoryWriteDowns
+    denominator:
+      op: line_item.value
+    threshold: 0.1
 action:
   type: flag
   category: inventory_quality
   materiality: medium
   confidence_weight: 0.75
-  recommended_verification: "Review NRV calculation basis; assess inventory turnover and ageing profile (IAS 2)."
+  recommended_verification: Review NRV calculation basis; assess inventory turnover and ageing profile
+    (IAS 2).
 source: cfi-base

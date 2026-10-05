@@ -42,7 +42,9 @@ def build_router(service: AuthService) -> APIRouter:
             raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
         return setup.model_dump(mode="json")
 
-    @router.post("/mfa/verify", response_model=MfaVerifyResponse, dependencies=[Depends(rate_limit)])
+    @router.post(
+        "/mfa/verify", response_model=MfaVerifyResponse, dependencies=[Depends(rate_limit)]
+    )
     async def verify_mfa(
         body: MfaVerifyRequest,
         user: Annotated[CurrentUser, Depends(get_current_user)],

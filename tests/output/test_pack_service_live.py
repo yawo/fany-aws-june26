@@ -7,7 +7,7 @@ one-page + analysis-pack PDFs, satisfying PLAN §6 ("services have an
 integration test against real containers") for the output service.
 
 The full Wirecard E2E gate already proves the container wiring is sound
-(``tests/e2e/test_wirecard.py::test_wirecard_pipeline_live_containers``); this
+(``tests/e2e/test_wirecard_synthetic.py::test_wirecard_pipeline_live_containers``); this
 test is the per-service §6 bar: it hits the output service's own contract
 endpoint rather than the stitched in-process pipeline.
 """

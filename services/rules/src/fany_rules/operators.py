@@ -156,25 +156,70 @@ def op_line_item_reported_label_contains(spec: dict[str, Any], ctx: Context) -> 
 
 
 def op_relative_value(spec: dict[str, Any], ctx: Context) -> float | None:
-    """Sum the values of line items related to ``self`` by canonical name."""
+    """Value of the line item(s) with ``canonical`` reported alongside ``self``.
+
+    Scoped to ``self``'s period (and, among documents reporting that period,
+    ``self``'s own document first) so a ratio never divides one year's figure
+    by several years summed. ``canonical`` may be a list: the matching values
+    of the chosen document are summed (e.g. current + non-current debt).
+    """
     canonical = spec.get("canonical")
     if isinstance(canonical, dict) and "op" in canonical:
         canonical = _arg(canonical, ctx)
+    wanted = {canonical} if isinstance(canonical, str) else set(canonical or [])
     nodes = ctx.graph_slice.get("nodes", [])
     if not isinstance(nodes, list):
         return None
-    total = 0.0
-    found = False
+    period = ctx.node.get("period")
+    own_doc = ctx.node.get("source_document_ulid")
+    by_doc: dict[str, list[dict[str, Any]]] = {}
     for n in nodes:
-        if not isinstance(n, dict):
+        if not isinstance(n, dict) or n.get("label", "LineItem") != "LineItem":
             continue
-        if n.get("canonical_ifrs") == canonical:
-            ctx.touch(n.get("ulid"))
-            val = n.get("value")
-            if isinstance(val, int | float):
-                total += float(val)
-                found = True
-    return total if found else None
+        if n.get("canonical_ifrs") not in wanted or not isinstance(n.get("value"), int | float):
+            continue
+        if period is not None and n.get("period") != period:
+            continue
+        if period is None and n.get("source_document_ulid") != own_doc:
+            continue
+        by_doc.setdefault(str(n.get("source_document_ulid") or ""), []).append(n)
+    if not by_doc:
+        return None
+    doc = str(own_doc) if own_doc in by_doc else min(by_doc)
+    total = 0.0
+    for n in by_doc[doc]:
+        ctx.touch(n.get("ulid"))
+        total += float(n["value"])
+    return total
+
+
+#: Node labels whose text a ``disclosure.text_contains`` rule reads.
+TEXT_LABELS: frozenset[str] = frozenset(
+    {"Footnote", "Disclosure", "ManagementStatement", "ExternalSignal"}
+)
+
+
+def op_disclosure_text_contains(spec: dict[str, Any], ctx: Context) -> bool:
+    """True when ``self`` is a footnote/disclosure/MD&A node mentioning any needle.
+
+    Lets a rule fire on what the notes *say* (going-concern uncertainty, an
+    unrecognised exposure, a CFO departure) — facts no line item carries.
+    """
+    if ctx.node.get("label") not in TEXT_LABELS:
+        return False
+    extra = ctx.node.get("extra") or {}
+    text = " ".join(
+        str(part)
+        for part in (ctx.node.get("name"), extra.get("text") if isinstance(extra, dict) else None)
+        if part
+    ).lower()
+    needles = spec.get("needles") or []
+    if isinstance(needles, str):
+        needles = [needles]
+    hit = any(str(n).lower() in text for n in needles)
+    if hit:
+        ctx.touch(ctx.node.get("ulid"))
+    return hit
 
 
 def op_negate(spec: dict[str, Any], ctx: Context) -> float | None:
@@ -230,6 +275,7 @@ REGISTRY: dict[str, Operator] = {
     "line_item.matches_canonical": op_line_item_matches_canonical,
     "line_item.reported_label_contains": op_line_item_reported_label_contains,
     "relative.value": op_relative_value,
+    "disclosure.text_contains": op_disclosure_text_contains,
     "negate": op_negate,
     "abs": op_abs,
     "multiply": op_multiply,

@@ -57,6 +57,10 @@ class ExtractedLineItem:
     statement_kind: str
     jurisdiction: str
     provenance: Provenance
+    #: Fiscal period this value is for ("2018", "2018-Q3"); None when undated.
+    period: str | None = None
+    #: Derived fields (prior_value, prior_period, comparatives, scale).
+    extra: dict[str, Any] = field(default_factory=dict)
 
     def to_node(self) -> dict[str, Any]:
         return {
@@ -72,6 +76,8 @@ class ExtractedLineItem:
             "currency": self.currency,
             "statement_kind": self.statement_kind,
             "jurisdiction": self.jurisdiction,
+            "period": self.period,
+            "extra": dict(self.extra),
             **self.provenance.to_dict(),
         }
 

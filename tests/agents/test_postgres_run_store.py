@@ -37,9 +37,7 @@ def store() -> PostgresRunStore:
 def test_agent_runs_schema_is_present(store: PostgresRunStore) -> None:
     conn = store._connect()
     with conn.cursor() as cur:
-        cur.execute(
-            "SELECT 1 FROM information_schema.tables WHERE table_name = 'agent_runs'"
-        )
+        cur.execute("SELECT 1 FROM information_schema.tables WHERE table_name = 'agent_runs'")
         assert cur.fetchone() is not None
 
 

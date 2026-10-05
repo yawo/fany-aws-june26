@@ -36,7 +36,9 @@ EMBEDDING_MODELS: dict[str, int] = {
 }
 
 #: Default embedding dimension — derived from model when FANY_EMBED_DIM not set.
-DEFAULT_DIM = int(os.environ.get("FANY_EMBED_DIM", str(EMBEDDING_MODELS.get(_FANY_EMBEDDING_MODEL, 384))))
+DEFAULT_DIM = int(
+    os.environ.get("FANY_EMBED_DIM", str(EMBEDDING_MODELS.get(_FANY_EMBEDDING_MODEL, 384)))
+)
 
 #: Token pattern for the local hashing embedder: alnum runs of length >= 2.
 _TOKEN_RE = re.compile(r"[^\W_]{2,}", re.UNICODE)

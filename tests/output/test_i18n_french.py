@@ -28,7 +28,9 @@ def test_label_keys_are_parity_across_languages() -> None:
 
 
 def test_one_pager_renders_in_french(output_context: OutputContext) -> None:
-    rendered = PackRenderer().render(output_context, language="fr")
+    ctx = output_context.model_copy(deep=True)
+    ctx.signal.valuation.withheld = False  # exercise the valuation labels too
+    rendered = PackRenderer().render(ctx, language="fr")
     text = _text(rendered.one_page_pdf)
     # French chrome present.
     assert "EBITDA ajusté" in text

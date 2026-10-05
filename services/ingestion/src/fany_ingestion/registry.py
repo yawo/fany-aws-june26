@@ -238,7 +238,9 @@ class DocumentRegistry:
         if doc is None:
             raise KeyError(document_ulid)
         payload = json.dumps(extraction.to_dict()).encode("utf-8")
-        extraction_key = doc.extraction_key or f"{doc.deal_id}/{new_id()}/{doc.filename}.extraction.json.enc"
+        extraction_key = (
+            doc.extraction_key or f"{doc.deal_id}/{new_id()}/{doc.filename}.extraction.json.enc"
+        )
         self.storage.put(
             extraction_key,
             crypto.seal(payload, self.encryption_key, key_id=self.encryption_key_id),
@@ -280,9 +282,7 @@ class DocumentRegistry:
         negotiation can point at.
         """
         with self._sessionmaker() as session:
-            ulids = list(
-                session.scalars(select(Document.ulid).where(Document.deal_id == deal_id))
-            )
+            ulids = list(session.scalars(select(Document.ulid).where(Document.deal_id == deal_id)))
         for ulid in ulids:
             self.delete_document(ulid)
         return {

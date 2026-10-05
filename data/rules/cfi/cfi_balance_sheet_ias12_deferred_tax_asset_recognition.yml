@@ -1,21 +1,26 @@
 id: cfi.balance_sheet.ias12_dta_recognition
-version: "1.0.0"
+version: 1.0.0
 name: IAS 12 deferred tax asset recognition flag
 ifrs_ref: IAS 12
 cfi_ref: CFI-BS-4.6
 condition:
   op: and
   args:
-    - op: line_item.matches_canonical
-      canonical: [DeferredTaxAssets]
-    - op: ratio_gt
-      numerator: { op: line_item.value }
-      denominator: { op: relative.value, canonical: TotalEquity }
-      threshold: 0.15
+  - op: line_item.matches_canonical
+    canonical:
+    - DeferredTaxAssets
+  - op: ratio_gt
+    numerator:
+      op: line_item.value
+    denominator:
+      op: relative.value
+      canonical: TotalEquity
+    threshold: 0.15
 action:
   type: flag
   category: deferred_tax_recognition
   materiality: high
   confidence_weight: 0.8
-  recommended_verification: "Assess recoverability of the DTA against probable future taxable profit; review whether a valuation allowance should reduce it (IAS 12)."
+  recommended_verification: Assess recoverability of the DTA against probable future taxable profit; review
+    whether a valuation allowance should reduce it (IAS 12).
 source: cfi-base

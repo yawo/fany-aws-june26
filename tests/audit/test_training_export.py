@@ -45,7 +45,7 @@ def _graph_slice() -> dict:
             {
                 "ulid": LINE_ITEM,
                 "label": "LineItem",
-                "canonical_ifrs": "OperatingExpense",
+                "canonical_ifrs": "OtherOperatingExpense",
                 "value": 250_000.0,
                 "currency": "EUR",
                 "ifrs_confidence": 1.0,

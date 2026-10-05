@@ -90,11 +90,7 @@ class AuthSettings:
         self.jwt_public_key_path: str = os.environ.get("AUTH_JWT_PUBLIC_KEY_PATH", "")
         self.jwt_private_key: str | None = None
         self.jwt_public_key: str | None = None
-        if (
-            self.jwt_private_key_path
-            and self.jwt_public_key_path
-            and self.jwt_algorithm == "RS256"
-        ):
+        if self.jwt_private_key_path and self.jwt_public_key_path and self.jwt_algorithm == "RS256":
             try:
                 with open(self.jwt_private_key_path) as f:
                     self.jwt_private_key = f.read()
@@ -124,7 +120,6 @@ class AuthSettings:
             if oidc_redirect_uri is not None
             else os.environ.get("OIDC_REDIRECT_URI", "http://localhost:8089/auth/sso/callback")
         )
-
 
     def validate_production(self) -> None:
         """Refuse to boot with default secrets when not in dev."""

@@ -39,7 +39,10 @@ def test_chip_shows_percentile_with_enough_corpus(
     af_loader, models_loader, coverage_loader, audit_loader
 ) -> None:
     svc = _service(
-        af_loader, models_loader, coverage_loader, audit_loader,
+        af_loader,
+        models_loader,
+        coverage_loader,
+        audit_loader,
         lambda _t, _v: {"percentile": 78.0, "n": 23, "insufficient": False},
     )
     ctx = svc.build_context(DEAL)
@@ -53,7 +56,10 @@ def test_one_pager_shows_adjustment_intensity_line(
     """AGENTS_25: the one-pager carries the adjustment-intensity line under the
     EBITDA delta (the plan's 'quietly devastating in a demo' item)."""
     svc = _service(
-        af_loader, models_loader, coverage_loader, audit_loader,
+        af_loader,
+        models_loader,
+        coverage_loader,
+        audit_loader,
         lambda _t, _v: {"percentile": 78.0, "n": 23, "insufficient": False},
     )
     text = _one_page_text(svc.build_context(DEAL))
@@ -72,15 +78,16 @@ def test_chip_is_honest_on_small_corpus(
     af_loader, models_loader, coverage_loader, audit_loader
 ) -> None:
     svc = _service(
-        af_loader, models_loader, coverage_loader, audit_loader,
+        af_loader,
+        models_loader,
+        coverage_loader,
+        audit_loader,
         lambda _t, _v: {"percentile": None, "n": 3, "insufficient": True},
     )
     assert "insufficient corpus (n=3)" in _pack_text(svc.build_context(DEAL))
 
 
-def test_no_loader_means_no_chip(
-    af_loader, models_loader, coverage_loader, audit_loader
-) -> None:
+def test_no_loader_means_no_chip(af_loader, models_loader, coverage_loader, audit_loader) -> None:
     svc = _service(af_loader, models_loader, coverage_loader, audit_loader, None)
     assert all(r.benchmark is None for r in svc.build_context(DEAL).adjustments)
 

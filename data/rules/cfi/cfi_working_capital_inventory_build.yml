@@ -1,21 +1,30 @@
 id: cfi.working_capital.inventory_build
-version: "1.0.0"
+version: 1.1.0
 name: Inventory build-up (DIO deterioration)
 ifrs_ref: IAS 2
 cfi_ref: CFI-WC-3.4
 condition:
   op: and
   args:
-    - op: line_item.matches_canonical
-      canonical: [Inventory, FinishedGoods]
-    - op: ratio_gt
-      numerator: { op: line_item.value }
-      denominator: { op: relative.value, canonical: CostOfSales }
-      threshold: 0.3
+  - op: line_item.matches_canonical
+    canonical:
+    - Inventories
+    - FinishedGoods
+  - op: ratio_gt
+    numerator:
+      op: line_item.value
+    denominator:
+      op: abs
+      value:
+        op: relative.value
+        canonical:
+        - CostOfSales
+        - CostOfMaterials
+    threshold: 0.3
 action:
   type: flag
   category: inventory_build
   materiality: medium
   confidence_weight: 0.7
-  recommended_verification: "Compute DIO trend; assess obsolescence provision adequacy (IAS 2)."
+  recommended_verification: Compute DIO trend; assess obsolescence provision adequacy (IAS 2).
 source: cfi-base

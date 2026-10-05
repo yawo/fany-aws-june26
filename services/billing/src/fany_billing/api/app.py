@@ -173,9 +173,7 @@ def create_app(
         if seen is None:
             seen = set()
             app.state.credit_expiry_nudged = seen
-        emitted = sweep_expiring_credits(
-            app.state.store, app.state.sink, already_nudged=seen
-        )
+        emitted = sweep_expiring_credits(app.state.store, app.state.sink, already_nudged=seen)
         return {"nudged": len(emitted)}
 
     register_routes(

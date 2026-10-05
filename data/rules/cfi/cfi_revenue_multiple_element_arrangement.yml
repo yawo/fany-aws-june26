@@ -1,21 +1,30 @@
 id: cfi.revenue.multiple_element_arrangement
-version: "1.0.0"
+version: 1.1.0
 name: Multiple-element arrangement complexity
 ifrs_ref: IFRS 15
 cfi_ref: CFI-REV-3.1
 condition:
   op: and
   args:
-    - op: line_item.matches_canonical
-      canonical: [ContractAsset, ContractLiability]
-    - op: ratio_gt
-      numerator: { op: line_item.value }
-      denominator: { op: relative.value, canonical: Revenue }
-      threshold: 0.15
+  - op: line_item.matches_canonical
+    canonical:
+    - ContractAssets
+    - ContractLiabilities
+  - op: ratio_gt
+    numerator:
+      op: line_item.value
+    denominator:
+      op: relative.value
+      canonical:
+      - Revenue
+      - NetRevenue
+      - SalesRevenue
+    threshold: 0.15
 action:
   type: flag
   category: revenue_complexity
   materiality: medium
   confidence_weight: 0.75
-  recommended_verification: "Review standalone selling price allocation; test transaction price allocation (IFRS 15)."
+  recommended_verification: Review standalone selling price allocation; test transaction price allocation
+    (IFRS 15).
 source: cfi-base

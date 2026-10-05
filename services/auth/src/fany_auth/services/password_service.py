@@ -19,9 +19,7 @@ from argon2.exceptions import VerifyMismatchError
 log = logging.getLogger("fany_auth.password")
 
 #: S3: complexity regex — at least one lower, one upper, one digit, one special.
-_COMPLEXITY_RE = re.compile(
-    r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9]).+$"
-)
+_COMPLEXITY_RE = re.compile(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9]).+$")
 
 
 def validate_strength(password: str) -> None:
@@ -32,9 +30,7 @@ def validate_strength(password: str) -> None:
     if len(password) < 10:
         raise ValueError("password must be at least 10 characters")
     if not _COMPLEXITY_RE.match(password):
-        raise ValueError(
-            "password must contain uppercase, lowercase, digit, and special character"
-        )
+        raise ValueError("password must contain uppercase, lowercase, digit, and special character")
     # ponytail: HaveIBeenPwned k-anonymity check — best-effort, never blocks on failure
     _hibp_check(password)
 

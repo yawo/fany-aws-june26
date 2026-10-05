@@ -32,7 +32,9 @@ def test_worker_registers_consumer_functions() -> None:
 
 
 def test_worker_schedules_consumer_cron_jobs() -> None:
-    cron_names = {getattr(c, "name", "").removeprefix("cron:") for c in arq_worker.WorkerSettings.cron_jobs}
+    cron_names = {
+        getattr(c, "name", "").removeprefix("cron:") for c in arq_worker.WorkerSettings.cron_jobs
+    }
     assert "rules_consume_feedback_loop" in cron_names
     assert "audit_consume_bus_loop" in cron_names
     assert "scheduled_health_check" in cron_names
@@ -62,7 +64,9 @@ def test_worker_registers_sec_ingest_function() -> None:
 
 
 def test_worker_schedules_sec_ingest_cron_job() -> None:
-    cron_names = {getattr(c, "name", "").removeprefix("cron:") for c in arq_worker.WorkerSettings.cron_jobs}
+    cron_names = {
+        getattr(c, "name", "").removeprefix("cron:") for c in arq_worker.WorkerSettings.cron_jobs
+    }
     assert "ingest_sec_batch" in cron_names
 
 
@@ -84,7 +88,9 @@ def test_worker_registers_damodaran_refresh_function() -> None:
 
 
 def test_worker_schedules_damodaran_refresh_cron_job() -> None:
-    cron_names = {getattr(c, "name", "").removeprefix("cron:") for c in arq_worker.WorkerSettings.cron_jobs}
+    cron_names = {
+        getattr(c, "name", "").removeprefix("cron:") for c in arq_worker.WorkerSettings.cron_jobs
+    }
     assert "damodaran_refresh" in cron_names
 
 
@@ -107,7 +113,9 @@ def test_worker_registers_billing_deal_completion_function() -> None:
 
 
 def test_worker_schedules_billing_deal_completion_cron_job() -> None:
-    cron_names = {getattr(c, "name", "").removeprefix("cron:") for c in arq_worker.WorkerSettings.cron_jobs}
+    cron_names = {
+        getattr(c, "name", "").removeprefix("cron:") for c in arq_worker.WorkerSettings.cron_jobs
+    }
     assert "billing_consume_deal_completions_loop" in cron_names
 
 

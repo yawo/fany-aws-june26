@@ -45,7 +45,9 @@ def quote_cents(revenue_band: str, doc_count: int, depth: str = "standard") -> i
     Clamped to the PRD's published band.
     """
     if revenue_band not in _BAND_BASE_CENTS:
-        raise ValueError(f"unknown revenue_band {revenue_band!r}; expected {list(_BAND_BASE_CENTS)}")
+        raise ValueError(
+            f"unknown revenue_band {revenue_band!r}; expected {list(_BAND_BASE_CENTS)}"
+        )
     if depth not in _DEPTH_MULT:
         raise ValueError(f"unknown depth {depth!r}; expected {list(_DEPTH_MULT)}")
     base = _BAND_BASE_CENTS[revenue_band] + _PER_DOC_CENTS * max(doc_count, 0)

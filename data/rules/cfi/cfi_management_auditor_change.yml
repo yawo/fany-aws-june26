@@ -1,20 +1,24 @@
 id: cfi.management.auditor_change
-version: "1.0.0"
+version: 1.1.0
 name: Auditor change signal
 ifrs_ref: ISA 560
 cfi_ref: CFI-MGMT-5.1
 condition:
-  op: and
-  args:
-    - op: line_item.matches_canonical
-      canonical: [AuditFee, AuditorRemuneration]
-    - op: equals
-      left: { op: line_item.extra, key: auditor_changed }
-      right: true
+  op: disclosure.text_contains
+  needles:
+  - change of auditor
+  - change in auditor
+  - new auditor
+  - appointed as auditor
+  - auditor rotation
+  - wechsel des abschlussprüfers
+  - changement de commissaire
+  - wisseling van accountant
 action:
   type: flag
   category: auditor_change
   materiality: high
   confidence_weight: 0.9
-  recommended_verification: "Review prior auditor's going-concern / key audit matters; assess restatement risk (ISA 560)."
+  recommended_verification: Review prior auditor's going-concern / key audit matters; assess restatement
+    risk (ISA 560).
 source: cfi-base

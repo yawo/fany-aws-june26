@@ -1,19 +1,22 @@
 id: cfi.disclosure_going_concern
-version: "1.0.0"
+version: 1.1.0
 name: Going concern emphasis
 ifrs_ref: IAS 1
 cfi_ref: CFI-DISC-1.4
 condition:
-  op: and
-  args:
-    - op: line_item.matches_canonical
-      canonical: [GoingConcernDisclosure]
-    - op: line_item.reported_label_contains
-      needle: material uncertainty
+  op: disclosure.text_contains
+  needles:
+  - material uncertainty
+  - substantial doubt
+  - wesentliche unsicherheit
+  - bestandsgefährdend
+  - incertitude significative
+  - onzekerheid van materieel belang
 action:
   type: flag
   category: solvency_risk
   materiality: critical
   confidence_weight: 0.95
-  recommended_verification: "Review management plans; assess if conditions exist that create material uncertainty (IAS 1)."
+  recommended_verification: Review management plans; assess if conditions exist that create material uncertainty
+    (IAS 1).
 source: cfi-base

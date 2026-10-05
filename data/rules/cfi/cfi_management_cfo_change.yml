@@ -1,20 +1,32 @@
 id: cfi.management_cfo_change
-version: "1.0.0"
+version: 1.1.0
 name: CFO turnover signal
 ifrs_ref: IAS 1
 cfi_ref: CFI-MGT-1.3
 condition:
   op: and
   args:
-    - op: line_item.matches_canonical
-      canonical: [CFOTurnoverIndicator]
-    - op: equals
-      left: { op: line_item.value }
-      right: true
+  - op: disclosure.text_contains
+    needles:
+    - chief financial officer
+    - cfo
+    - finanzvorstand
+    - directeur financier
+  - op: disclosure.text_contains
+    needles:
+    - resign
+    - stepped down
+    - step down
+    - left the company
+    - departure
+    - ausgeschieden
+    - démission
+    - afgetreden
 action:
   type: flag
   category: governance_risk
   materiality: medium
   confidence_weight: 0.6
-  recommended_verification: "Review circumstances of CFO departure; assess impact on financial reporting (IAS 1)."
+  recommended_verification: Review circumstances of CFO departure; assess impact on financial reporting
+    (IAS 1).
 source: cfi-base

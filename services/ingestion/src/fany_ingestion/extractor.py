@@ -99,12 +99,23 @@ def _extract_with_docling(
         label = getattr(item, "label", "") or ""
         if label == "table":
             rows: list[list[str]] = []
+            caption: str | None = None
             try:
                 data = cast("Any", item).export_to_dataframe()
-                rows = [[str(c) for c in row] for row in data.values.tolist()]
+                # The header row (periods, "Note", scale) lives in the
+                # dataframe's columns; without it the statement parser cannot
+                # map columns to fiscal years (REVIEW_OPUS_OCT C3).
+                header = [str(c) for c in data.columns]
+                if any(not h.isdigit() for h in header):
+                    rows.append(header)
+                rows.extend([str(c) for c in row] for row in data.values.tolist())
             except Exception:  # docling table parse is best-effort
                 rows = []
-            tables.append(Table(rows=rows, page=page_no))
+            try:
+                caption = cast("Any", item).caption_text(doc) or None
+            except Exception:  # captions are optional
+                caption = None
+            tables.append(Table(rows=rows, page=page_no, caption=caption))
         else:
             text = getattr(item, "text", None)
             if text:

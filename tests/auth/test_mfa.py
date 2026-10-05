@@ -54,7 +54,9 @@ def mfa_client(mfa_settings):
 
 def test_enable_mfa_generates_secret_and_backup_codes(mfa_client) -> None:
     token = login_as(mfa_client, SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD)["access_token"]
-    resp = mfa_client.post("/auth/mfa/enable", json={"password": SEED_ADMIN_PASSWORD}, headers=auth_headers(token))
+    resp = mfa_client.post(
+        "/auth/mfa/enable", json={"password": SEED_ADMIN_PASSWORD}, headers=auth_headers(token)
+    )
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert "secret" in body
@@ -65,7 +67,9 @@ def test_enable_mfa_generates_secret_and_backup_codes(mfa_client) -> None:
 
 def test_verify_mfa_code_enables_mfa(mfa_client) -> None:
     token = login_as(mfa_client, SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD)["access_token"]
-    setup = mfa_client.post("/auth/mfa/enable", json={"password": SEED_ADMIN_PASSWORD}, headers=auth_headers(token)).json()
+    setup = mfa_client.post(
+        "/auth/mfa/enable", json={"password": SEED_ADMIN_PASSWORD}, headers=auth_headers(token)
+    ).json()
     code = pyotp.TOTP(setup["secret"]).now()
     resp = mfa_client.post("/auth/mfa/verify", json={"code": code}, headers=auth_headers(token))
     assert resp.status_code == 200, resp.text
@@ -74,7 +78,9 @@ def test_verify_mfa_code_enables_mfa(mfa_client) -> None:
 
 def test_verify_mfa_rejects_bad_code(mfa_client) -> None:
     token = login_as(mfa_client, SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD)["access_token"]
-    mfa_client.post("/auth/mfa/enable", json={"password": SEED_ADMIN_PASSWORD}, headers=auth_headers(token))
+    mfa_client.post(
+        "/auth/mfa/enable", json={"password": SEED_ADMIN_PASSWORD}, headers=auth_headers(token)
+    )
     resp = mfa_client.post("/auth/mfa/verify", json={"code": "000000"}, headers=auth_headers(token))
     assert resp.status_code == 200
     assert resp.json()["verified"] is False
@@ -82,7 +88,9 @@ def test_verify_mfa_rejects_bad_code(mfa_client) -> None:
 
 def test_login_requires_mfa_when_enabled(mfa_client) -> None:
     token = login_as(mfa_client, SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD)["access_token"]
-    setup = mfa_client.post("/auth/mfa/enable", json={"password": SEED_ADMIN_PASSWORD}, headers=auth_headers(token)).json()
+    setup = mfa_client.post(
+        "/auth/mfa/enable", json={"password": SEED_ADMIN_PASSWORD}, headers=auth_headers(token)
+    ).json()
     code = pyotp.TOTP(setup["secret"]).now()
     assert mfa_client.post(
         "/auth/mfa/verify", json={"code": code}, headers=auth_headers(token)
@@ -99,7 +107,9 @@ def test_login_requires_mfa_when_enabled(mfa_client) -> None:
 
 def test_login_with_mfa_completes(mfa_client) -> None:
     token = login_as(mfa_client, SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD)["access_token"]
-    setup = mfa_client.post("/auth/mfa/enable", json={"password": SEED_ADMIN_PASSWORD}, headers=auth_headers(token)).json()
+    setup = mfa_client.post(
+        "/auth/mfa/enable", json={"password": SEED_ADMIN_PASSWORD}, headers=auth_headers(token)
+    ).json()
     code = pyotp.TOTP(setup["secret"]).now()
     mfa_client.post("/auth/mfa/verify", json={"code": code}, headers=auth_headers(token))
 
@@ -119,7 +129,9 @@ def test_login_with_mfa_completes(mfa_client) -> None:
 
 def test_login_mfa_rejects_bad_code(mfa_client) -> None:
     token = login_as(mfa_client, SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD)["access_token"]
-    setup = mfa_client.post("/auth/mfa/enable", json={"password": SEED_ADMIN_PASSWORD}, headers=auth_headers(token)).json()
+    setup = mfa_client.post(
+        "/auth/mfa/enable", json={"password": SEED_ADMIN_PASSWORD}, headers=auth_headers(token)
+    ).json()
     code = pyotp.TOTP(setup["secret"]).now()
     mfa_client.post("/auth/mfa/verify", json={"code": code}, headers=auth_headers(token))
     resp = mfa_client.post(
@@ -135,7 +147,9 @@ def test_login_mfa_rejects_bad_code(mfa_client) -> None:
 
 def test_backup_code_works_as_login_fallback(mfa_client) -> None:
     token = login_as(mfa_client, SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD)["access_token"]
-    setup = mfa_client.post("/auth/mfa/enable", json={"password": SEED_ADMIN_PASSWORD}, headers=auth_headers(token)).json()
+    setup = mfa_client.post(
+        "/auth/mfa/enable", json={"password": SEED_ADMIN_PASSWORD}, headers=auth_headers(token)
+    ).json()
     code = pyotp.TOTP(setup["secret"]).now()
     mfa_client.post("/auth/mfa/verify", json={"code": code}, headers=auth_headers(token))
 
@@ -155,7 +169,9 @@ def test_backup_code_works_as_login_fallback(mfa_client) -> None:
 
 def test_backup_code_is_single_use(mfa_client) -> None:
     token = login_as(mfa_client, SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD)["access_token"]
-    setup = mfa_client.post("/auth/mfa/enable", json={"password": SEED_ADMIN_PASSWORD}, headers=auth_headers(token)).json()
+    setup = mfa_client.post(
+        "/auth/mfa/enable", json={"password": SEED_ADMIN_PASSWORD}, headers=auth_headers(token)
+    ).json()
     code = pyotp.TOTP(setup["secret"]).now()
     mfa_client.post("/auth/mfa/verify", json={"code": code}, headers=auth_headers(token))
 
@@ -186,7 +202,9 @@ def test_backup_code_is_single_use(mfa_client) -> None:
 
 def test_regenerate_backup_codes(mfa_client) -> None:
     token = login_as(mfa_client, SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD)["access_token"]
-    setup = mfa_client.post("/auth/mfa/enable", json={"password": SEED_ADMIN_PASSWORD}, headers=auth_headers(token)).json()
+    setup = mfa_client.post(
+        "/auth/mfa/enable", json={"password": SEED_ADMIN_PASSWORD}, headers=auth_headers(token)
+    ).json()
     code = pyotp.TOTP(setup["secret"]).now()
     mfa_client.post("/auth/mfa/verify", json={"code": code}, headers=auth_headers(token))
 
@@ -203,7 +221,9 @@ def test_regenerate_backup_codes(mfa_client) -> None:
 
 def test_disable_mfa(mfa_client) -> None:
     token = login_as(mfa_client, SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD)["access_token"]
-    setup = mfa_client.post("/auth/mfa/enable", json={"password": SEED_ADMIN_PASSWORD}, headers=auth_headers(token)).json()
+    setup = mfa_client.post(
+        "/auth/mfa/enable", json={"password": SEED_ADMIN_PASSWORD}, headers=auth_headers(token)
+    ).json()
     code = pyotp.TOTP(setup["secret"]).now()
     mfa_client.post("/auth/mfa/verify", json={"code": code}, headers=auth_headers(token))
 
@@ -224,7 +244,9 @@ def test_disable_mfa(mfa_client) -> None:
 
 def test_disable_mfa_rejects_wrong_password(mfa_client) -> None:
     token = login_as(mfa_client, SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD)["access_token"]
-    setup = mfa_client.post("/auth/mfa/enable", json={"password": SEED_ADMIN_PASSWORD}, headers=auth_headers(token)).json()
+    setup = mfa_client.post(
+        "/auth/mfa/enable", json={"password": SEED_ADMIN_PASSWORD}, headers=auth_headers(token)
+    ).json()
     code = pyotp.TOTP(setup["secret"]).now()
     mfa_client.post("/auth/mfa/verify", json={"code": code}, headers=auth_headers(token))
 

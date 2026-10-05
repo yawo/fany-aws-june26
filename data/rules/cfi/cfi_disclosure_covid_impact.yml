@@ -1,19 +1,23 @@
 id: cfi.disclosure_covid_impact
-version: "1.0.0"
+version: 1.1.0
 name: COVID-related disclosure adjustments
 ifrs_ref: IAS 1
 cfi_ref: CFI-DISC-1.1
 condition:
   op: and
   args:
-    - op: line_item.matches_canonical
-      canonical: [Revenue, ImpairmentLoss, OtherExpense]
-    - op: line_item.reported_label_contains
-      needle: COVID
+  - op: line_item.matches_canonical
+    canonical:
+    - Revenue
+    - ImpairmentLoss
+    - OtherOperatingExpense
+  - op: line_item.reported_label_contains
+    needle: covid
 action:
   type: flag
   category: exceptional_item
   materiality: medium
   confidence_weight: 0.85
-  recommended_verification: "Review COVID adjustments; ensure items disclosed separately with measurement basis (IAS 1)."
+  recommended_verification: Review COVID adjustments; ensure items disclosed separately with measurement
+    basis (IAS 1).
 source: cfi-base

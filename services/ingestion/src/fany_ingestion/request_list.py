@@ -17,45 +17,67 @@ from typing import Any
 _KIND_META: dict[str, dict[str, Any]] = {
     "annual_report": {
         "rank": 1,
-        "why": {"en": "Primary source for reported financials.",
-                "fr": "Source principale des états financiers publiés."},
-        "blocks": {"en": "EBITDA normalisation, quality of earnings",
-                   "fr": "Normalisation de l'EBITDA, qualité des résultats"},
+        "why": {
+            "en": "Primary source for reported financials.",
+            "fr": "Source principale des états financiers publiés.",
+        },
+        "blocks": {
+            "en": "EBITDA normalisation, quality of earnings",
+            "fr": "Normalisation de l'EBITDA, qualité des résultats",
+        },
     },
     "audit_opinion": {
         "rank": 2,
-        "why": {"en": "Confirms the financials were audited and any qualifications.",
-                "fr": "Confirme l'audit des comptes et d'éventuelles réserves."},
-        "blocks": {"en": "Confidence weighting, going-concern assessment",
-                   "fr": "Pondération de confiance, continuité d'exploitation"},
+        "why": {
+            "en": "Confirms the financials were audited and any qualifications.",
+            "fr": "Confirme l'audit des comptes et d'éventuelles réserves.",
+        },
+        "blocks": {
+            "en": "Confidence weighting, going-concern assessment",
+            "fr": "Pondération de confiance, continuité d'exploitation",
+        },
     },
     "covenant_compliance": {
         "rank": 3,
-        "why": {"en": "Needed to test headroom against lender covenants.",
-                "fr": "Nécessaire pour tester la marge sur les covenants."},
-        "blocks": {"en": "Covenant headroom, leverage analysis",
-                   "fr": "Marge de covenant, analyse de l'endettement"},
+        "why": {
+            "en": "Needed to test headroom against lender covenants.",
+            "fr": "Nécessaire pour tester la marge sur les covenants.",
+        },
+        "blocks": {
+            "en": "Covenant headroom, leverage analysis",
+            "fr": "Marge de covenant, analyse de l'endettement",
+        },
     },
     "interim": {
         "rank": 4,
-        "why": {"en": "Latest trading — bridges the gap since year-end.",
-                "fr": "Activité récente — comble l'écart depuis la clôture."},
-        "blocks": {"en": "Run-rate EBITDA, working-capital trend",
-                   "fr": "EBITDA en rythme annuel, tendance du BFR"},
+        "why": {
+            "en": "Latest trading — bridges the gap since year-end.",
+            "fr": "Activité récente — comble l'écart depuis la clôture.",
+        },
+        "blocks": {
+            "en": "Run-rate EBITDA, working-capital trend",
+            "fr": "EBITDA en rythme annuel, tendance du BFR",
+        },
     },
     "management_letter": {
         "rank": 5,
-        "why": {"en": "Surfaces control weaknesses the auditor raised.",
-                "fr": "Révèle les faiblesses de contrôle signalées par l'auditeur."},
-        "blocks": {"en": "Control-environment red flags",
-                   "fr": "Signaux d'alerte sur l'environnement de contrôle"},
+        "why": {
+            "en": "Surfaces control weaknesses the auditor raised.",
+            "fr": "Révèle les faiblesses de contrôle signalées par l'auditeur.",
+        },
+        "blocks": {
+            "en": "Control-environment red flags",
+            "fr": "Signaux d'alerte sur l'environnement de contrôle",
+        },
     },
 }
 
 _FALLBACK = {
     "rank": 9,
-    "why": {"en": "Requested to complete the data room.",
-            "fr": "Demandé pour compléter la data room."},
+    "why": {
+        "en": "Requested to complete the data room.",
+        "fr": "Demandé pour compléter la data room.",
+    },
     "blocks": {"en": "Overall coverage", "fr": "Couverture globale"},
 }
 
@@ -63,8 +85,12 @@ _FALLBACK = {
 # .txt and the letterhead PDF are the same advisor deliverable).
 _LABELS = {
     "en": {"title": "Document request list", "why": "Why", "blocks": "Blocks", "status": "Status"},
-    "fr": {"title": "Liste de documents demandés", "why": "Pourquoi",
-           "blocks": "Bloque", "status": "Statut"},
+    "fr": {
+        "title": "Liste de documents demandés",
+        "why": "Pourquoi",
+        "blocks": "Bloque",
+        "status": "Statut",
+    },
 }
 
 

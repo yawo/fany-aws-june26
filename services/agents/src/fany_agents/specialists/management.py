@@ -32,7 +32,7 @@ from typing import Any
 from fany_agents.protocol import Adjustment, Flag
 from fany_agents.specialists.base import (
     BaseSpecialist,
-    line_items,
+    current_items,
     node_extra,
     node_value,
     quote,
@@ -49,7 +49,8 @@ _OWNED_FLAG_CATEGORIES = {
 #: Canonical IFRS names whose values narrative claims often cite.
 _NUMERIC_NARRATIVE_CANONICALS = {
     "Revenue",
-    "RevenueFromContracts",
+    "NetRevenue",
+    "SalesRevenue",
     "ProfitBeforeTax",
     "ProfitForThePeriod",
 }
@@ -157,43 +158,44 @@ class ManagementIntegritySpecialist(BaseSpecialist):
             if mismatch < _CRITICAL_MISMATCH_PP:
                 continue
             is_critical = mismatch >= _CRITICAL_MISMATCH_PP * 2
+            flag = Flag(
+                target_ulid=str(statement.get("ulid", "")),
+                category="narrative_numbers_inconsistency",
+                materiality="critical" if is_critical else "high",
+                confidence=0.85 if is_critical else 0.8,
+                recommended_verification=(
+                    f"MD&A claims {canonical} grew {claimed_pct:.0f}% but reported "
+                    f"growth is {reported_growth:.0%} ({mismatch:.0f}pp gap); "
+                    "request the reconciliation from management (ISA 560)."
+                ),
+                ifrs_ref="ISA 560",
+                source_refs=source_refs(
+                    str(statement.get("ulid", "")),
+                    str(line_item.get("ulid", "")),
+                ),
+            )
             if is_critical:
-                self.judge(
-                    category=self.critical_category,
+                flag = self.assess(
+                    flag,
+                    critical=True,
                     prompt=(
                         f"MD&A claims {canonical} grew {claimed_pct:.0f}%; reported "
                         f"growth is {reported_growth:.0%} (mismatch {mismatch:.0f}pp). "
                         "Assess misstatement risk (ISA 240/560). Reply "
-                        "RISK=<low|medium|high>;ACTION=<one concrete verification step>."
+                        "RISK=<low|medium|high>;RATIONALE=<one sentence>;"
+                        "ACTION=<one verification step>."
                     ),
                 )
             else:
-                self.judge(
-                    category=self.judgment_category,
+                flag = self.assess(
+                    flag,
                     prompt=(
                         f"MD&A claims {canonical} grew {claimed_pct:.0f}%; reported "
                         f"growth is {reported_growth:.0%}. Assess narrative consistency. "
                         "Reply RISK=<low|medium|high>;RATIONALE=<one sentence>."
                     ),
                 )
-            out.append(
-                Flag(
-                    target_ulid=str(statement.get("ulid", "")),
-                    category="narrative_numbers_inconsistency",
-                    materiality="critical" if is_critical else "high",
-                    confidence=0.85 if is_critical else 0.8,
-                    recommended_verification=(
-                        f"MD&A claims {canonical} grew {claimed_pct:.0f}% but reported "
-                        f"growth is {reported_growth:.0%} ({mismatch:.0f}pp gap); "
-                        "request the reconciliation from management (ISA 560)."
-                    ),
-                    ifrs_ref="ISA 560",
-                    source_refs=source_refs(
-                        str(statement.get("ulid", "")),
-                        str(line_item.get("ulid", "")),
-                    ),
-                )
-            )
+            out.append(flag)
         return out
 
     @staticmethod
@@ -226,14 +228,14 @@ class ManagementIntegritySpecialist(BaseSpecialist):
         canonicals = (
             _NUMERIC_NARRATIVE_CANONICALS
             if canonical == "ProfitBeforeTax"
-            else {"Revenue", "RevenueFromContracts", "NetRevenue", "SalesRevenue"}
+            else {"Revenue", "NetRevenue", "SalesRevenue"}
         )
         for relation in ("QUALIFIES", "EXPLAINS", "REFERS_TO"):
             for linked in related_nodes(graph_slice, statement_ulid, edge_type=relation):
                 if linked.get("label") == "LineItem" and linked.get("canonical_ifrs") in canonicals:
                     return linked
-        # Fall back: any line item with the canonical name in the slice.
-        for node in line_items(graph_slice):
+        # Fall back: the headline-period line item with the canonical name.
+        for node in current_items(graph_slice):
             if node.get("canonical_ifrs") in canonicals:
                 return node
         return None
@@ -257,15 +259,7 @@ class ManagementIntegritySpecialist(BaseSpecialist):
             if any(phrase in lowered for phrase in _STANDARD_AUDITOR_PHRASES):
                 continue
             target_ulid = str(node.get("ulid", ""))
-            self.judge(
-                category=self.judgment_category,
-                prompt=(
-                    f"Auditor opinion text lacks standard confirmatory phrasing: "
-                    f'"{quote(text, limit=120)}". Assess restatement / going-concern '
-                    "risk (ISA 560). Reply RISK=<low|medium|high>;RATIONALE=<one sentence>."
-                ),
-            )
-            return Flag(
+            flag = Flag(
                 target_ulid=target_ulid,
                 category="auditor_language_deviation",
                 materiality="high",
@@ -277,6 +271,14 @@ class ManagementIntegritySpecialist(BaseSpecialist):
                 ),
                 ifrs_ref="ISA 560",
                 source_refs=source_refs(target_ulid),
+            )
+            return self.assess(
+                flag,
+                prompt=(
+                    f"Auditor opinion text lacks standard confirmatory phrasing: "
+                    f'"{quote(text, limit=120)}". Assess restatement / going-concern '
+                    "risk (ISA 560). Reply RISK=<low|medium|high>;RATIONALE=<one sentence>."
+                ),
             )
         return None
 
@@ -300,30 +302,6 @@ class ManagementIntegritySpecialist(BaseSpecialist):
         return out
 
     # ----------------------------------------------------------- shared helpers
-    def _evidence_quote(self, graph_slice: dict[str, Any], target_ulid: str) -> str:
-        for relation in ("QUALIFIES", "EXPLAINS", "REFERS_TO"):
-            for linked in related_nodes(graph_slice, target_ulid, edge_type=relation):
-                text = self._node_text(linked)
-                if text:
-                    return quote(text)
-        return ""
-
-    @staticmethod
-    def _linked_quotes(graph_slice: dict[str, Any], target_ulid: str) -> list[str]:
-        out: list[str] = []
-        for relation in ("QUALIFIES", "EXPLAINS", "REFERS_TO", "CONTRADICTS"):
-            for linked in related_nodes(
-                graph_slice, target_ulid, edge_type=relation, direction="both"
-            ):
-                out.append(str(linked.get("ulid", "")))
-        return out
-
-    @staticmethod
-    def _node_text(node: dict[str, Any]) -> str:
-        extra = node.get("extra") or {}
-        if isinstance(extra, dict) and extra.get("text"):
-            return str(extra["text"])
-        return str(node.get("name") or "")
 
     @staticmethod
     def _management_statements(graph_slice: dict[str, Any]) -> list[dict[str, Any]]:

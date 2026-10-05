@@ -9,7 +9,7 @@ The specialist:
   each rule adjustment into an evidence-backed specialist adjustment that cites
   the graph entity ULID + verbatim quote;
 - **adds specialist-only judgment** the rules cannot express: an IFRS 16 lease
-  capitalisation consistency check (RightOfUseAsset vs LeaseLiability mismatch
+  capitalisation consistency check (right-of-use asset vs lease liability mismatch
   signals an off-balance-sheet exposure) and an R&D capitalisation-vs-expensing
   policy flag when a capitalised-development line item grows faster than R&D
   expense (an earnings-management signal).
@@ -26,33 +26,21 @@ from typing import Any
 from fany_agents.protocol import Adjustment, Flag
 from fany_agents.specialists.base import (
     BaseSpecialist,
-    line_items,
+    current_items,
     node_extra,
     node_value,
-    quote,
-    related_nodes,
     source_refs,
 )
-
-#: Canonical IFRS names this specialist normalises.
-_EXPENSE_CANONICALS = {
-    "OperatingExpense",
-    "AdminExpense",
-    "OtherExpense",
-    "CostOfSales",
-    "ResearchAndDevelopment",
-    "DepreciationAndAmortisation",
-}
 
 #: Rule ids whose adjustments fall in this specialist's domain (one-off + add-backs).
 _OWNED_RULE_PREFIX = "cfi.expense.add_back"
 
 #: Lease capitalisation line items (IFRS 16).
-_ROU_CANONICALS = {"RightOfUseAssets", "RightOfUseAsset"}
+_ROU_CANONICALS = {"RightOfUseAssets"}
 _LEASE_LIABILITY_CANONICALS = {
     "CurrentLeaseLiabilities",
     "NonCurrentLeaseLiabilities",
-    "LeaseLiability",
+    "LeaseLiabilities",
 }
 
 #: R&D capitalisation vs expensing divergence threshold.
@@ -120,30 +108,6 @@ class ExpenseNormalisationSpecialist(BaseSpecialist):
         return adjustments, flags, confidence
 
     # ----------------------------------------------------------- helpers
-    def _evidence_quote(self, graph_slice: dict[str, Any], target_ulid: str) -> str:
-        for relation in ("QUALIFIES", "EXPLAINS", "REFERS_TO"):
-            for linked in related_nodes(graph_slice, target_ulid, edge_type=relation):
-                text = self._node_text(linked)
-                if text:
-                    return quote(text)
-        return ""
-
-    @staticmethod
-    def _linked_quotes(graph_slice: dict[str, Any], target_ulid: str) -> list[str]:
-        out: list[str] = []
-        for relation in ("QUALIFIES", "EXPLAINS", "REFERS_TO", "CONTRADICTS"):
-            for linked in related_nodes(
-                graph_slice, target_ulid, edge_type=relation, direction="both"
-            ):
-                out.append(str(linked.get("ulid", "")))
-        return out
-
-    @staticmethod
-    def _node_text(node: dict[str, Any]) -> str:
-        extra = node.get("extra") or {}
-        if isinstance(extra, dict) and extra.get("text"):
-            return str(extra["text"])
-        return str(node.get("name") or "")
 
     def _lease_capitalisation_flag(self, graph_slice: dict[str, Any]) -> Flag | None:
         """Flag an IFRS 16 ROU asset / lease liability mismatch.
@@ -152,12 +116,9 @@ class ExpenseNormalisationSpecialist(BaseSpecialist):
         versa) signals an off-balance-sheet exposure that the off-balance rule
         may have missed. Uses ``judgment`` to reason about the mismatch.
         """
-        rou = [n for n in line_items(graph_slice) if n.get("canonical_ifrs") in _ROU_CANONICALS]
-        liabilities = [
-            n
-            for n in line_items(graph_slice)
-            if n.get("canonical_ifrs") in _LEASE_LIABILITY_CANONICALS
-        ]
+        current = current_items(graph_slice)
+        rou = [n for n in current if n.get("canonical_ifrs") in _ROU_CANONICALS]
+        liabilities = [n for n in current if n.get("canonical_ifrs") in _LEASE_LIABILITY_CANONICALS]
         if not rou and not liabilities:
             return None
         rou_total = sum(v for n in rou if (v := node_value(n)) is not None)
@@ -169,15 +130,7 @@ class ExpenseNormalisationSpecialist(BaseSpecialist):
         if not mismatch:
             return None
         target_ulid = str(rou[0].get("ulid", "")) if rou else str(liabilities[0].get("ulid", ""))
-        self.judge(
-            category=self.judgment_category,
-            prompt=(
-                f"IFRS 16: RightOfUseAsset={rou_total}, LeaseLiability={liab_total}. "
-                "Assess off-balance-sheet exposure. Reply "
-                "RISK=<low|medium|high>;RATIONALE=<one sentence>."
-            ),
-        )
-        return Flag(
+        flag = Flag(
             target_ulid=target_ulid,
             category="lease_capitalisation_inconsistency",
             materiality="medium",
@@ -189,6 +142,14 @@ class ExpenseNormalisationSpecialist(BaseSpecialist):
             ifrs_ref="IFRS 16",
             source_refs=source_refs(target_ulid),
         )
+        return self.assess(
+            flag,
+            prompt=(
+                f"IFRS 16: RightOfUseAssets={rou_total}, LeaseLiabilities={liab_total}. "
+                "Assess off-balance-sheet exposure. Reply "
+                "RISK=<low|medium|high>;RATIONALE=<one sentence>."
+            ),
+        )
 
     def _rd_capitalisation_flag(self, graph_slice: dict[str, Any]) -> Flag | None:
         """Flag R&D capitalisation growing faster than R&D expense.
@@ -197,20 +158,13 @@ class ExpenseNormalisationSpecialist(BaseSpecialist):
         is an earnings-management signal (capitalising costs that should be
         expensed). Uses ``judgment`` to reason about the policy.
         """
+        current = current_items(graph_slice)
         rd_expense = next(
-            (
-                n
-                for n in line_items(graph_slice)
-                if n.get("canonical_ifrs") == "ResearchAndDevelopment"
-            ),
+            (n for n in current if n.get("canonical_ifrs") == "ResearchAndDevelopmentExpense"),
             None,
         )
         capitalised = next(
-            (
-                n
-                for n in line_items(graph_slice)
-                if n.get("canonical_ifrs") == "CapitalisedDevelopmentCosts"
-            ),
+            (n for n in current if n.get("canonical_ifrs") == "CapitalisedDevelopmentCosts"),
             None,
         )
         if rd_expense is None or capitalised is None:
@@ -222,15 +176,7 @@ class ExpenseNormalisationSpecialist(BaseSpecialist):
         growth = cap_value / float(cap_prior) - 1.0
         if growth < _RD_CAP_GROWTH_THRESHOLD:
             return None
-        self.judge(
-            category=self.judgment_category,
-            prompt=(
-                f"Capitalised development costs grew {growth:.0%} while R&D expense "
-                "is flat. Assess capitalisation-vs-expensing policy (IAS 38). Reply "
-                "RISK=<low|medium|high>;RATIONALE=<one sentence>."
-            ),
-        )
-        return Flag(
+        flag = Flag(
             target_ulid=str(capitalised.get("ulid", "")),
             category="rd_capitalisation_policy",
             materiality="medium",
@@ -243,6 +189,14 @@ class ExpenseNormalisationSpecialist(BaseSpecialist):
             source_refs=source_refs(
                 str(capitalised.get("ulid", "")),
                 str(rd_expense.get("ulid", "")),
+            ),
+        )
+        return self.assess(
+            flag,
+            prompt=(
+                f"Capitalised development costs grew {growth:.0%} while R&D expense "
+                "is flat. Assess capitalisation-vs-expensing policy (IAS 38). Reply "
+                "RISK=<low|medium|high>;RATIONALE=<one sentence>."
             ),
         )
 

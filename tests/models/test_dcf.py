@@ -33,7 +33,9 @@ def test_wacc_components_traceable_to_damodaran(dcf_model: DCFModel, adjusted_fi
     assert comp.beta == pytest.approx(1.28)
     # CAPM cost of equity = 0.025 + 1.28 * 0.055 = 0.0954.
     assert comp.cost_of_equity == pytest.approx(0.025 + 1.28 * 0.055)
-    assert result.wacc == pytest.approx(0.025 + 1.28 * 0.055)  # debt_weight=0 -> WACC = cost of equity
+    assert result.wacc == pytest.approx(
+        0.025 + 1.28 * 0.055
+    )  # debt_weight=0 -> WACC = cost of equity
 
 
 def test_sensitivity_moves_output_with_driving_assumption(

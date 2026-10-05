@@ -27,7 +27,7 @@ import urllib.request
 from datetime import UTC, datetime
 from typing import Any, Protocol, runtime_checkable
 
-from fany_config import AdjustedFinancials, AdjustmentLine, FlagLine, ReportedFinancials
+from fany_config import AdjustedFinancials, AdjustmentLine, FlagLine
 
 from fany_output.contracts import (
     TEMPLATE_VERSION,
@@ -46,6 +46,7 @@ from fany_output.contracts import (
     SensitivitySimulatorSpec,
     SourceRef,
     ValuationRange,
+    confidence_band,
     materiality_rank,
     qoe_rating,
     signal_for,
@@ -63,13 +64,10 @@ def _now() -> str:
 DEFAULT_MATERIALITY_THRESHOLD: float = float(os.environ.get("FANY_MATERIALITY_THRESHOLD", "0.05"))
 
 
-def _confidence_band(confidence: float) -> str:
-    """Map a [0,1] confidence to the PRD adjustment-log band."""
-    if confidence >= 0.8:
-        return "High"
-    if confidence >= 0.6:
-        return "Medium"
-    return "Requires Verification"
+#: REVIEW_OPUS_OCT H4: the DCF/LBO range is withheld from the deal signal
+#: until the adjusted-financials engine is validated on real filings. Set
+#: FANY_SIGNAL_VALUATION=1 to show it.
+SIGNAL_VALUATION_DEFAULT: bool = os.environ.get("FANY_SIGNAL_VALUATION", "0") == "1"
 
 
 def _line_value_for(af: AdjustedFinancials, line_item_ulid: str) -> float | None:
@@ -234,7 +232,9 @@ class HttpEvidenceLoader:
     def load(self, entity_id: str) -> list[SourceRef]:
         from urllib.parse import quote
 
-        data = _http_get_json(f"{self._base_url}/evidence/{quote(entity_id)}", timeout=self._timeout)
+        data = _http_get_json(
+            f"{self._base_url}/evidence/{quote(entity_id)}", timeout=self._timeout
+        )
         refs = data.get("source_refs")
         if not isinstance(refs, list):
             return []
@@ -332,8 +332,12 @@ class OutputPackService:
         materiality_threshold: float = DEFAULT_MATERIALITY_THRESHOLD,
         benchmark_loader: Any | None = None,
         evidence_loader: EvidenceLoader | None = None,
+        show_valuation: bool | None = None,
     ) -> None:
         self._af = af_loader
+        self._show_valuation = (
+            SIGNAL_VALUATION_DEFAULT if show_valuation is None else show_valuation
+        )
         self._models = models_loader
         self._coverage = coverage_loader
         self._audit = audit_loader
@@ -387,50 +391,52 @@ class OutputPackService:
 
     # --------------------------------------------------------- bridge
     def _build_bridge(self, af: AdjustedFinancials) -> EBITDABridge:
+        """Reported -> adjusted EBITDA walk for the headline period.
+
+        Steps are exactly the in-scope adjustments
+        (:meth:`AdjustedFinancials.bridge_adjustments`), so the walk always
+        ends on the adjusted figure; balance-sheet, prior-period and
+        below-EBITDA adjustments stay in the adjustment log only.
+        """
         reported = af.reported.ebitda
-        adjusted = af.adjusted.ebitda
-        if reported is None:
-            reported = self._sum_ebitda(af.reported)
-        if adjusted is None:
-            adjusted = self._sum_ebitda(af.adjusted)
+        scoped = sorted(
+            af.bridge_adjustments(), key=lambda a: (a.line_item_ulid, a.rule_id or "", a.ulid)
+        )
+        adjusted = None if reported is None else reported + sum(a.delta_amount for a in scoped)
         delta_pct = _delta_pct(reported, adjusted)
         materiality = (
             "material"
             if delta_pct is not None and abs(delta_pct) >= self._materiality_threshold
             else "immaterial"
         )
-        steps: list[BridgeStep] = [
-            BridgeStep(
-                label="Reported EBITDA",
-                delta=0.0,
-                running=reported,
-                is_reported=True,
+        steps: list[BridgeStep] = []
+        if reported is not None:
+            steps.append(
+                BridgeStep(label="Reported EBITDA", delta=0.0, running=reported, is_reported=True)
             )
-        ]
-        running = reported
-        # Group adjustments by line item so each step is one labelled adjustment.
-        for adj in self._ordered_adjustments(af):
-            running += adj.delta_amount
+            running = reported
+            for adj in scoped:
+                running += adj.delta_amount
+                steps.append(
+                    BridgeStep(
+                        label=self._step_label(adj, af),
+                        delta=adj.delta_amount,
+                        running=running,
+                        rule_id=adj.rule_id,
+                        ifrs_ref=adj.ifrs_ref,
+                        confidence=adj.confidence,
+                        citation=Citation(entity_ulid=adj.ulid, label="adjustment"),
+                    )
+                )
             steps.append(
                 BridgeStep(
-                    label=self._step_label(adj, af),
-                    delta=adj.delta_amount,
+                    label="Adjusted EBITDA",
+                    delta=0.0,
                     running=running,
-                    rule_id=adj.rule_id,
-                    ifrs_ref=adj.ifrs_ref,
-                    confidence=adj.confidence,
-                    citation=Citation(entity_ulid=adj.ulid, label="adjustment"),
+                    is_adjusted=True,
+                    citation=Citation(entity_ulid=af.run_id, label="adjusted_financials"),
                 )
             )
-        steps.append(
-            BridgeStep(
-                label="Adjusted EBITDA",
-                delta=0.0,
-                running=adjusted,
-                is_adjusted=True,
-                citation=Citation(entity_ulid=af.run_id, label="adjusted_financials"),
-            )
-        )
         return EBITDABridge(
             reported_ebitda=reported,
             adjusted_ebitda=adjusted,
@@ -438,20 +444,6 @@ class OutputPackService:
             materiality_flag=materiality,
             steps=steps,
         )
-
-    @staticmethod
-    def _sum_ebitda(reported: ReportedFinancials) -> float:
-        total = 0.0
-        for li in reported.line_items:
-            if li.get("canonical_ifrs") in {
-                "EBITDA",
-                "OperatingProfitEBIT",
-                "OperatingProfitOrLoss",
-            }:
-                v = li.get("value")
-                if isinstance(v, int | float):
-                    total += float(v)
-        return total
 
     @staticmethod
     def _ordered_adjustments(af: AdjustedFinancials) -> list[AdjustmentLine]:
@@ -487,7 +479,7 @@ class OutputPackService:
                     rule_id=adj.rule_id,
                     ifrs_ref=adj.ifrs_ref,
                     confidence=adj.confidence,
-                    confidence_band=_confidence_band(adj.confidence),
+                    confidence_band=confidence_band(adj.confidence),
                     agent_name=adj.agent_name,
                     citation=Citation(entity_ulid=adj.ulid, label="adjustment"),
                     source_refs=self._source_refs_for(adj.ulid, adj.source_refs),
@@ -531,9 +523,7 @@ class OutputPackService:
         adjustment_type = adj.rule_id or adj.agent_name
         if loader is None or not adjustment_type:
             return None
-        reported = af.reported.ebitda if af.reported.ebitda is not None else self._sum_ebitda(
-            af.reported
-        )
+        reported = af.reported.ebitda
         if not reported:
             return None
         intensity = round(abs(adj.delta_amount) / abs(reported) * 100.0, 3)
@@ -705,14 +695,18 @@ class OutputPackService:
             bridge.adjusted_ebitda,
         )
         qoe = qoe_rating(af.confidence, len(red_flags), bands)
-        valuation = ValuationRange(
-            entry_multiple=None,
-            dcf_equity_value=model_section.dcf_equity_value,
-            lbo_irr=model_section.lbo_irr,
-            lbo_moic=None,
-            dcf_run_id=model_section.dcf_run_id,
-            lbo_run_id=model_section.lbo_run_id,
-            citation=model_section.citation,
+        valuation = (
+            ValuationRange(
+                entry_multiple=None,
+                dcf_equity_value=model_section.dcf_equity_value,
+                lbo_irr=model_section.lbo_irr,
+                lbo_moic=None,
+                dcf_run_id=model_section.dcf_run_id,
+                lbo_run_id=model_section.lbo_run_id,
+                citation=model_section.citation,
+            )
+            if self._show_valuation
+            else ValuationRange(withheld=True)
         )
         top_flags = red_flags[:3]
         bottom = self._bottom_line(af, sig, qoe, bridge, red_flags)
@@ -759,7 +753,7 @@ class OutputPackService:
             flag_txt = "no material red flags were surfaced by the engine"
         return (
             f"Signal: {sig.value} with a {qoe.value} quality of earnings "
-            f"(run confidence {af.confidence:.0%}); {delta_txt}. {flag_txt}. "
+            f"(confidence: {confidence_band(af.confidence)}); {delta_txt}. {flag_txt}. "
             "See the analysis pack for the full EBITDA bridge, red-flags report, "
             "and model section; every number cites the audit trail."
         )

@@ -33,7 +33,7 @@ def test_two_stub_agents_aggregate_per_documented_formula(runner, registry) -> N
     registry.register(StubSpecialist("revenue", confidence=0.6, flags=1))
     graph = {
         "nodes": [
-            _line_item("OperatingExpense", 100_000.0),
+            _line_item("OtherOperatingExpense", 100_000.0),
             _line_item("Revenue", 1_000_000.0),
         ],
         "edges": [],
@@ -76,7 +76,7 @@ def test_failed_agent_contributes_zero_with_full_weight(runner, registry) -> Non
     registry.register(StubSpecialist("revenue", confidence=0.6, raise_on_call=True))
     graph = {
         "nodes": [
-            _line_item("OperatingExpense", 100_000.0),
+            _line_item("OtherOperatingExpense", 100_000.0),
             _line_item("Revenue", 1_000_000.0),
         ],
         "edges": [],
@@ -99,7 +99,7 @@ def test_rule_outputs_feed_rule_confidence_component(runner, registry) -> None:
 
     registry.register(StubSpecialist("expense", confidence=0.9, adjustments=1))
     graph = {
-        "nodes": [_line_item("OperatingExpense", 100_000.0)],
+        "nodes": [_line_item("OtherOperatingExpense", 100_000.0)],
         "edges": [],
     }
     rule_adjustments = [

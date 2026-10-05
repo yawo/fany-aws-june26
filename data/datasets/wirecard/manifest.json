@@ -3,7 +3,7 @@
   "description": "Wirecard AG demo/validation dataset (AGENTS_11). Synthetic, red-flag-bearing representation of Wirecard AG 2016-2018 public annual reports built from publicly documented fraud signals. Used to drive the M9 E2E gate (tests/e2e/test_wirecard.py) and the demo script (docs/demo/wirecard_demo.md).",
   "case": "Wirecard AG 2016-2018",
   "currency": "EUR",
-  "scale_note": "Figures are in millions of EUR, rounded for CI; the red-flag-bearing sections are preserved while the dataset stays small enough to run in CI (AGENTS_11 implementation note: subset pages if needed, keep the red-flag-bearing sections).",
+  "scale_note": "Figures are printed in millions of EUR (each table caption says \"in EUR m\" and carries a period header row, as real filings do); the extractor stores them in units. Rounded for CI.",
   "documents": [
     {
       "kind": "annual_report",

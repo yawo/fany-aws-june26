@@ -17,10 +17,13 @@ COPY pyproject.toml uv.lock* ./
 COPY packages ./packages
 COPY services/rules ./services/rules
 COPY data/rules ./data/rules
+# load_pack validates rule canonicals against the IFRS vocabulary.
+COPY data/ifrs ./data/ifrs
 
 RUN uv sync --package fany-rules
 
 ENV RULES_PORT=8084 \
-    FANY_RULES_DATA_ROOT=/app/data/rules
+    FANY_RULES_DATA_ROOT=/app/data/rules \
+    FANY_IFRS_DATA_ROOT=/app/data/ifrs
 
 CMD ["uv", "run", "uvicorn", "fany_rules.api.app:app", "--host", "0.0.0.0", "--port", "8084"]

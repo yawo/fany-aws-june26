@@ -7,7 +7,7 @@ deterministic ``judgment`` stand-in (no live LLM). The full pipeline
 output) runs without ``REQUIRES_INFRA=1`` so the M9 gate is runnable in CI.
 
 Live-container variants are gated by ``REQUIRES_INFRA=1`` (see
-``test_wirecard.py::test_*_live_containers``).
+``test_wirecard_synthetic.py::test_*_live_containers``).
 """
 
 from __future__ import annotations

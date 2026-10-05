@@ -34,7 +34,7 @@ def _graph() -> dict:
             {
                 "ulid": "01J0LI0000000000000000AA",
                 "label": "LineItem",
-                "canonical_ifrs": "OperatingExpense",
+                "canonical_ifrs": "OtherOperatingExpense",
                 "value": 250_000.0,
                 "currency": "EUR",
                 "ifrs_confidence": 1.0,

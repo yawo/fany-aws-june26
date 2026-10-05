@@ -366,7 +366,7 @@ docker"), and wires the state backend to a LangGraph checkpointer
   package (ADR-0001 records the migration path).
 - The contract surface is `DeerFlowHarness` + the LangGraph router; the loop
   is the same four-stage flow, implemented in-process.
-- The M9 E2E gate (`make e2e` / `tests/e2e/test_wirecard.py`) passes against
+- The M9 E2E gate (`make e2e` / `tests/e2e/test_wirecard_synthetic.py`) passes against
   the in-process shim, which is the proof that the contract is honoured.
 - Re-evaluate when bytedance/deer-flow publishes an embeddable python package
   with a compatible state model; the shim is the documented migration point.
@@ -790,7 +790,7 @@ Act compliance evidence pack. This is the single source of truth for "done" per
   2018 (public filings); at least one external contradicting signal (press /
   short-seller report) for the `CONTRADICTS` linker test; a manifest with
   sources + licence notes.
-- **E2E pipeline** (`tests/e2e/test_wirecard.py`): the M9 release gate. Upload
+- **E2E pipeline** (`tests/e2e/test_wirecard_synthetic.py`): the M9 release gate. Upload
   filings (AGENTS_01) → graph + IFRS normalise (AGENTS_02) → extract + link
   (AGENTS_03) → run rules (AGENTS_04) → run specialists (AGENTS_05/06) →
   models (AGENTS_07) → audit trail (AGENTS_08) → output pack (AGENTS_09).

@@ -1,17 +1,22 @@
 id: cfi.disclosure_policy_change
-version: "1.0.0"
+version: 1.1.0
 name: Accounting policy change
 ifrs_ref: IAS 8
 cfi_ref: CFI-DISC-1.3
 condition:
-  op: and
-  args:
-    - op: line_item.matches_canonical
-      canonical: [AccountingPolicyChange]
+  op: disclosure.text_contains
+  needles:
+  - change in accounting policy
+  - changes in accounting policies
+  - change in accounting policies
+  - änderung der bilanzierungs
+  - changement de méthode
+  - stelselwijziging
 action:
   type: flag
   category: accounting_policy
   materiality: medium
   confidence_weight: 0.8
-  recommended_verification: "Assess if change required by standard or voluntary; review impact on comparability (IAS 8)."
+  recommended_verification: Assess if change required by standard or voluntary; review impact on comparability
+    (IAS 8).
 source: cfi-base

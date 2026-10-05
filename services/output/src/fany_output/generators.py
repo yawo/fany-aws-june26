@@ -155,8 +155,11 @@ def _doc_legend(
         return []
     lines = "<br/>".join(
         f"[{code}] audit entity {ref}"
-        + (f" p.{', '.join(str(p) for p in sorted(pages.get(ref, set())))}"
-           if pages.get(ref) else "")
+        + (
+            f" p.{', '.join(str(p) for p in sorted(pages.get(ref, set())))}"
+            if pages.get(ref)
+            else ""
+        )
         for ref, code in codes.items()
     )
     return [
@@ -177,8 +180,13 @@ def _materiality_sort(flags: list[RedFlagRow]) -> list[RedFlagRow]:
 def _build(story: list[Any], *, title: str) -> bytes:
     buf = io.BytesIO()
     doc = SimpleDocTemplate(
-        buf, pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm,
-        topMargin=14 * mm, bottomMargin=14 * mm, title=title,
+        buf,
+        pagesize=A4,
+        leftMargin=15 * mm,
+        rightMargin=15 * mm,
+        topMargin=14 * mm,
+        bottomMargin=14 * mm,
+        title=title,
     )
     doc.build(story)
     return buf.getvalue()
@@ -239,8 +247,12 @@ def llm_question_fn(chat: Any | None = None) -> Any:
 
 
 def meeting_pack_pdf(
-    ctx: OutputContext, *, materiality_threshold: float = 0.0, language: str = "en",
-    brand: BrandConfig | None = None, question_fn: Any | None = None,
+    ctx: OutputContext,
+    *,
+    materiality_threshold: float = 0.0,
+    language: str = "en",
+    brand: BrandConfig | None = None,
+    question_fn: Any | None = None,
 ) -> bytes:
     """AGENTS_22 management-meeting pack: ranked, sourced questions + response boxes.
 
@@ -261,29 +273,37 @@ def meeting_pack_pdf(
     ]
     for i, f in enumerate(flags, start=1):
         rows = [
-            [Paragraph(f"<b>{i}. {lab['question']}</b>", s["body"]),
-             Paragraph(
-                 (question_fn(f, language) if question_fn is not None else None)
-                 or _question_for(f, lab),
-                 s["body"],
-             )],
+            [
+                Paragraph(f"<b>{i}. {lab['question']}</b>", s["body"]),
+                Paragraph(
+                    (question_fn(f, language) if question_fn is not None else None)
+                    or _question_for(f, lab),
+                    s["body"],
+                ),
+            ],
             [Paragraph(lab["why"], s["small"]), Paragraph(f.rationale, s["body"])],
-            [Paragraph(lab["impact"], s["small"]),
-             Paragraph(
-                 f"{_eur(f.impact_estimate)} · {lab['source']} {_footnote(f, codes, pages)}",
-                 s["body"],
-             )],
+            [
+                Paragraph(lab["impact"], s["small"]),
+                Paragraph(
+                    f"{_eur(f.impact_estimate)} · {lab['source']} {_footnote(f, codes, pages)}",
+                    s["body"],
+                ),
+            ],
             [Paragraph(lab["response"], s["small"]), Paragraph("&nbsp;" * 2, s["body"])],
         ]
         t = Table(rows, colWidths=[38 * mm, None])
-        t.setStyle(TableStyle([
-            ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("BOX", (0, 0), (-1, -1), 0.5, colors.grey),
-            ("INNERGRID", (0, 0), (-1, -1), 0.25, colors.lightgrey),
-            ("BACKGROUND", (0, 3), (0, 3), colors.whitesmoke),
-            ("TOPPADDING", (0, 0), (-1, -1), 5),
-            ("BOTTOMPADDING", (0, 3), (-1, 3), 22),  # blank response box
-        ]))
+        t.setStyle(
+            TableStyle(
+                [
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("BOX", (0, 0), (-1, -1), 0.5, colors.grey),
+                    ("INNERGRID", (0, 0), (-1, -1), 0.25, colors.lightgrey),
+                    ("BACKGROUND", (0, 3), (0, 3), colors.whitesmoke),
+                    ("TOPPADDING", (0, 0), (-1, -1), 5),
+                    ("BOTTOMPADDING", (0, 3), (-1, 3), 22),  # blank response box
+                ]
+            )
+        )
         story.append(t)
         story.append(Spacer(1, 8))
     story.extend(_doc_legend(codes, pages, lab, s))
@@ -303,20 +323,30 @@ def delta_memo_pdf(
         Spacer(1, 8),
     ]
     if ebitda is not None:
-        story.append(Paragraph(
-            f"<b>{lab['adj_ebitda']}</b> {lab['moved_from']} {_eur(ebitda.from_value)} "
-            f"{lab['to']} {_eur(ebitda.to_value)} ({_eur(ebitda.delta)}).", s["body"]))
+        story.append(
+            Paragraph(
+                f"<b>{lab['adj_ebitda']}</b> {lab['moved_from']} {_eur(ebitda.from_value)} "
+                f"{lab['to']} {_eur(ebitda.to_value)} ({_eur(ebitda.delta)}).",
+                s["body"],
+            )
+        )
     story.append(Paragraph(f"{lab['new_flags']}", s["h2"]))
-    story.append(Paragraph(
-        ", ".join(f.category for f in diff.flags_opened) or lab["none"], s["body"]))
+    story.append(
+        Paragraph(", ".join(f.category for f in diff.flags_opened) or lab["none"], s["body"])
+    )
     story.append(Paragraph(f"{lab['closed_flags']}", s["h2"]))
-    story.append(Paragraph(
-        ", ".join(f.category for f in diff.flags_closed) or lab["none"], s["body"]))
+    story.append(
+        Paragraph(", ".join(f.category for f in diff.flags_closed) or lab["none"], s["body"])
+    )
     story.append(Paragraph(f"{lab['changed_adj']}", s["h2"]))
     for ch in diff.adjustments_changed:
-        story.append(Paragraph(
-            f"{ch.line_item_ulid} ({ch.rule_id or '—'}): "
-            f"{_eur(ch.from_delta)} → {_eur(ch.to_delta)}", s["body"]))
+        story.append(
+            Paragraph(
+                f"{ch.line_item_ulid} ({ch.rule_id or '—'}): "
+                f"{_eur(ch.from_delta)} → {_eur(ch.to_delta)}",
+                s["body"],
+            )
+        )
     if not diff.adjustments_changed:
         story.append(Paragraph(lab["none"], s["body"]))
     return _build(story, title=f"{lab['memo_title']} — {diff.deal_id}")
@@ -328,33 +358,56 @@ def screening_pdf(
     """AGENTS_24 2-page screening scan with the honest NOT-FULL-FDD disclaimer."""
     lab = _labels(language)
     s = _styles(brand)
-    banner = Table([[Paragraph(f"<b>{lab['screening_banner']}</b>",
-                               ParagraphStyle("w", parent=s["body"], textColor=colors.white))]],
-                   colWidths=[None])
-    banner.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#B45309")),
-        ("TOPPADDING", (0, 0), (-1, -1), 6), ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-        ("LEFTPADDING", (0, 0), (-1, -1), 8),
-    ]))
+    banner = Table(
+        [
+            [
+                Paragraph(
+                    f"<b>{lab['screening_banner']}</b>",
+                    ParagraphStyle("w", parent=s["body"], textColor=colors.white),
+                )
+            ]
+        ],
+        colWidths=[None],
+    )
+    banner.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#B45309")),
+                ("TOPPADDING", (0, 0), (-1, -1), 6),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+                ("LEFTPADDING", (0, 0), (-1, -1), 8),
+            ]
+        )
+    )
     sig = ctx.signal
     story: list[Any] = [
         Paragraph(f"{lab['screening_title']} — {ctx.deal_id}", s["title"]),
-        Spacer(1, 4), banner, Spacer(1, 8),
+        Spacer(1, 4),
+        banner,
+        Spacer(1, 8),
         Paragraph(lab["provisional"], s["h2"]),
-        Paragraph(f"{sig.signal.value} · QoE {sig.qoe.value} · "
-                  f"{lab['adj_ebitda']} {_eur(sig.adjusted_ebitda)}", s["body"]),
+        Paragraph(
+            f"{sig.signal.value} · QoE {sig.qoe.value} · "
+            f"{lab['adj_ebitda']} {_eur(sig.adjusted_ebitda)}",
+            s["body"],
+        ),
         Paragraph(lab["top_flags"], s["h2"]),
     ]
     codes: dict[str, str] = {}
     pages: dict[str, set[int]] = {}
     for i, f in enumerate(_materiality_sort(ctx.red_flags)[:5], start=1):
-        story.append(Paragraph(
-            f"{i}. [{f.materiality}] {f.category} — {_eur(f.impact_estimate)} "
-            f"{_footnote(f, codes, pages)}", s["body"]))
+        story.append(
+            Paragraph(
+                f"{i}. [{f.materiality}] {f.category} — {_eur(f.impact_estimate)} "
+                f"{_footnote(f, codes, pages)}",
+                s["body"],
+            )
+        )
     story.append(Paragraph(lab["coverage"], s["h2"]))
     missing = ctx.coverage.missing or []
-    story.append(Paragraph(
-        ", ".join(str(m.get("doc_type", m)) for m in missing) or lab["none"], s["body"]))
+    story.append(
+        Paragraph(", ".join(str(m.get("doc_type", m)) for m in missing) or lab["none"], s["body"])
+    )
     story.extend(_doc_legend(codes, pages, lab, s))
     return _build(story, title=f"{lab['screening_title']} — {ctx.deal_id}")
 
@@ -414,10 +467,12 @@ def disclosure_annex_pdf(
         Paragraph(lab["models"], s["h2"]),
     ]
     models = data["models_by_category"]
-    story.append(Paragraph(
-        "; ".join(f"{cat}: {model}" for cat, model in sorted(models.items())) or lab["none"],
-        s["body"],
-    ))
+    story.append(
+        Paragraph(
+            "; ".join(f"{cat}: {model}" for cat, model in sorted(models.items())) or lab["none"],
+            s["body"],
+        )
+    )
     story.append(Paragraph(lab["rules"], s["h2"]))
     story.append(Paragraph(", ".join(data["rule_versions"]) or lab["none"], s["body"]))
     story.append(Paragraph(lab["confidence"], s["h2"]))
@@ -427,8 +482,9 @@ def disclosure_annex_pdf(
         story.append(Paragraph(f"• {point}", s["body"]))
     story.append(Paragraph(lab["data"], s["h2"]))
     story.append(Paragraph(str(data["data_handling"]), s["body"]))
-    story.append(Paragraph(
-        f"{lab['retention']}: {data['retention_years']} {lab['years']}.", s["small"]))
+    story.append(
+        Paragraph(f"{lab['retention']}: {data['retention_years']} {lab['years']}.", s["small"])
+    )
     return _build(story, title=f"{lab['annex_title']} — {data['deal_id']}")
 
 

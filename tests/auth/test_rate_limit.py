@@ -48,13 +48,17 @@ def app_client():
 class TestPerIpRateLimit:
     def test_allows_under_threshold(self, app_client: TestClient):
         for _ in range(int(rl._MAX_ATTEMPTS) - 1):
-            resp = app_client.post("/auth/login", json={"email": SEED_ADMIN_EMAIL, "password": SEED_ADMIN_PASSWORD})
+            resp = app_client.post(
+                "/auth/login", json={"email": SEED_ADMIN_EMAIL, "password": SEED_ADMIN_PASSWORD}
+            )
             assert resp.status_code == 200
 
     def test_rejects_over_threshold(self, app_client: TestClient):
         for _ in range(int(rl._MAX_ATTEMPTS)):
             app_client.post("/auth/login", json={"email": "x@x.com", "password": "wrong"})
-        resp = app_client.post("/auth/login", json={"email": SEED_ADMIN_EMAIL, "password": SEED_ADMIN_PASSWORD})
+        resp = app_client.post(
+            "/auth/login", json={"email": SEED_ADMIN_EMAIL, "password": SEED_ADMIN_PASSWORD}
+        )
         assert resp.status_code == 429
 
 
@@ -78,9 +82,13 @@ class TestPerAccountLockout:
         try:
             # Fail 3 times with wrong password
             for _ in range(3):
-                app_client.post("/auth/login", json={"email": SEED_ADMIN_EMAIL, "password": "wrong"})
+                app_client.post(
+                    "/auth/login", json={"email": SEED_ADMIN_EMAIL, "password": "wrong"}
+                )
             # Now even correct password should get 423
-            resp = app_client.post("/auth/login", json={"email": SEED_ADMIN_EMAIL, "password": SEED_ADMIN_PASSWORD})
+            resp = app_client.post(
+                "/auth/login", json={"email": SEED_ADMIN_EMAIL, "password": SEED_ADMIN_PASSWORD}
+            )
             assert resp.status_code == 423
         finally:
             rl._ACCOUNT_LOCKOUT_THRESHOLD = old_threshold
@@ -91,12 +99,18 @@ class TestPerAccountLockout:
         try:
             # 2 failures then a success should reset counter
             for _ in range(2):
-                app_client.post("/auth/login", json={"email": SEED_ADMIN_EMAIL, "password": "wrong"})
-            resp = app_client.post("/auth/login", json={"email": SEED_ADMIN_EMAIL, "password": SEED_ADMIN_PASSWORD})
+                app_client.post(
+                    "/auth/login", json={"email": SEED_ADMIN_EMAIL, "password": "wrong"}
+                )
+            resp = app_client.post(
+                "/auth/login", json={"email": SEED_ADMIN_EMAIL, "password": SEED_ADMIN_PASSWORD}
+            )
             assert resp.status_code == 200
             # Counter is cleared — 2 more failures should NOT lock
             for _ in range(2):
-                app_client.post("/auth/login", json={"email": SEED_ADMIN_EMAIL, "password": "wrong"})
+                app_client.post(
+                    "/auth/login", json={"email": SEED_ADMIN_EMAIL, "password": "wrong"}
+                )
             assert rl.is_account_locked(SEED_ADMIN_EMAIL) is False
         finally:
             rl._ACCOUNT_LOCKOUT_THRESHOLD = old_threshold

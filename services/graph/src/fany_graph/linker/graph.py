@@ -234,9 +234,7 @@ class LinkerGraph:
                 break
         # F5: rerank retrieved candidates for better precision
         if retrieved:
-            query_text = " ".join(
-                _node_text(pair["from"]) for pair in retrieved[:5]
-            )
+            query_text = " ".join(_node_text(pair["from"]) for pair in retrieved[:5])
             for pair in retrieved:
                 pair["text"] = _node_text(pair["to"])
             retrieved = rerank(query_text, retrieved, top_k=self.max_candidates)
@@ -457,6 +455,7 @@ def _default_vector_store() -> VectorStore:
         return InMemoryVectorStore()
     dsn = os.environ.get("FANY_VECTOR_STORE_DSN") or os.environ.get("POSTGRES_DSN")
     return build_vector_store(dsn=dsn, use_memory=not dsn)
+
 
 __all__ = [
     "CandidateEdge",

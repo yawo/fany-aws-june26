@@ -1,28 +1,34 @@
 {
   "adjusted": {
     "deal_id": "01J0DEALWIRE0000000000001",
-    "ebitda": 770.3,
+    "ebitda": 160000000.0,
     "line_items": [
       {
         "canonical_ifrs": "Revenue",
         "currency": "EUR",
+        "period": "2016",
         "reported_label": "Umsatzerl\u00f6se",
+        "source_document_ulid": "01J0DOCWIREAR201600000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 1300.0
+        "value": 1300000000.0
       },
       {
         "canonical_ifrs": "OperatingProfitOrLoss",
         "currency": "EUR",
+        "period": "2016",
         "reported_label": "Betriebsergebnis",
+        "source_document_ulid": "01J0DOCWIREAR201600000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 30.0
+        "value": 30000000.0
       },
       {
         "canonical_ifrs": "ProfitForThePeriod",
         "currency": "EUR",
+        "period": "2016",
         "reported_label": "Jahres\u00fcberschuss",
+        "source_document_ulid": "01J0DOCWIREAR201600000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
         "value": 0.0
@@ -30,296 +36,385 @@
       {
         "canonical_ifrs": "CashFlowFromOperatingActivities",
         "currency": "EUR",
+        "period": "2016",
         "reported_label": "Cashflow aus betrieblicher T\u00e4tigkeit",
+        "source_document_ulid": "01J0DOCWIREAR201600000001",
         "statement_kind": "cf",
         "ulid": "01J0ULID000",
-        "value": 230.0
+        "value": 230000000.0
       },
       {
         "canonical_ifrs": "Revenue",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Umsatzerl\u00f6se",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 1750.3
+        "value": 1350300000.0
       },
       {
         "canonical_ifrs": "OtherOperatingIncome",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Sonstige betriebliche Ertr\u00e4ge",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 120.0
+        "value": 120000000.0
       },
       {
         "canonical_ifrs": "CostOfMaterials",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Materialaufwand",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 700.0
+        "value": -700000000.0
       },
       {
         "canonical_ifrs": "PersonnelExpense",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Personalaufwand",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 450.0
+        "value": -450000000.0
       },
       {
         "canonical_ifrs": "DepreciationAndAmortisation",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Abschreibungen auf immaterielle Verm\u00f6gensgegenst\u00e4nde",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 220.0
+        "value": -220000000.0
       },
       {
         "canonical_ifrs": "OtherOperatingExpense",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Sonstige betriebliche Aufwendungen",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 180.0
+        "value": -180000000.0
       },
       {
         "canonical_ifrs": "OperatingProfitOrLoss",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Betriebsergebnis",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 320.3
+        "value": 320300000.0
       },
       {
         "canonical_ifrs": "NetFinancialResult",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Finanzergebnis",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": -20.0
+        "value": -20000000.0
       },
       {
         "canonical_ifrs": "ProfitBeforeTax",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Ergebnis vor Steuern",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 300.3
+        "value": 300300000.0
       },
       {
         "canonical_ifrs": "IncomeTaxExpense",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Steuern vom Einkommen und Ertrag",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 80.0
+        "value": -80000000.0
       },
       {
         "canonical_ifrs": "ProfitForThePeriod",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Jahres\u00fcberschuss",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 220.3
+        "value": 220300000.0
       },
       {
         "canonical_ifrs": "CashFlowFromOperatingActivities",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Cashflow aus betrieblicher T\u00e4tigkeit",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "cf",
         "ulid": "01J0ULID000",
-        "value": 180.0
+        "value": 180000000.0
       },
       {
         "canonical_ifrs": "CapitalExpenditure",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Auszahlungen f\u00fcr Sachanlagen",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "cf",
         "ulid": "01J0ULID000",
-        "value": 90.0
+        "value": -90000000.0
       },
       {
         "canonical_ifrs": "DividendsPaid",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Gezahlte Dividenden",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "cf",
         "ulid": "01J0ULID000",
-        "value": 60.0
+        "value": -60000000.0
       },
       {
         "canonical_ifrs": "Goodwill",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Goodwill",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "bs",
         "ulid": "01J0ULID000",
-        "value": 800.0
+        "value": 800000000.0
       },
       {
         "canonical_ifrs": "PropertyPlantAndEquipment",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Sachanlagen",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "bs",
         "ulid": "01J0ULID000",
-        "value": 500.0
+        "value": 500000000.0
       },
       {
         "canonical_ifrs": "TotalEquity",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Eigenkapital",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "bs",
         "ulid": "01J0ULID000",
-        "value": 900.0
+        "value": 900000000.0
       },
       {
         "canonical_ifrs": "Revenue",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Umsatzerl\u00f6se",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 1600.0
+        "value": 1500000000.0
       },
       {
         "canonical_ifrs": "OtherOperatingIncome",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Sonstige betriebliche Ertr\u00e4ge",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 150.0
+        "value": 150000000.0
       },
       {
         "canonical_ifrs": "CostOfMaterials",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Materialaufwand",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 820.0
+        "value": -820000000.0
       },
       {
         "canonical_ifrs": "PersonnelExpense",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Personalaufwand",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 470.0
+        "value": -470000000.0
       },
       {
         "canonical_ifrs": "DepreciationAndAmortisation",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Abschreibungen auf immaterielle Verm\u00f6gensgegenst\u00e4nde",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 240.0
+        "value": -240000000.0
       },
       {
         "canonical_ifrs": "OtherOperatingExpense",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Sonstige betriebliche Aufwendungen",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 200.0
+        "value": -200000000.0
       },
       {
         "canonical_ifrs": "OperatingProfitOrLoss",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Betriebsergebnis",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 420.0
+        "value": 420000000.0
       },
       {
         "canonical_ifrs": "NetFinancialResult",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Finanzergebnis",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": -30.0
+        "value": -30000000.0
       },
       {
         "canonical_ifrs": "ProfitBeforeTax",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Ergebnis vor Steuern",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 390.0
+        "value": 390000000.0
       },
       {
         "canonical_ifrs": "IncomeTaxExpense",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Steuern vom Einkommen und Ertrag",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 100.0
+        "value": -100000000.0
       },
       {
         "canonical_ifrs": "ProfitForThePeriod",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Jahres\u00fcberschuss",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 290.0
+        "value": 290000000.0
       },
       {
         "canonical_ifrs": "CashFlowFromOperatingActivities",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Cashflow aus betrieblicher T\u00e4tigkeit",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "cf",
         "ulid": "01J0ULID000",
-        "value": 170.0
+        "value": 170000000.0
       },
       {
         "canonical_ifrs": "CapitalExpenditure",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Auszahlungen f\u00fcr Sachanlagen",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "cf",
         "ulid": "01J0ULID000",
-        "value": 100.0
+        "value": -100000000.0
       },
       {
         "canonical_ifrs": "DividendsPaid",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Gezahlte Dividenden",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "cf",
         "ulid": "01J0ULID000",
-        "value": 80.0
+        "value": -80000000.0
       },
       {
         "canonical_ifrs": "Goodwill",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Goodwill",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "bs",
         "ulid": "01J0ULID000",
-        "value": 1100.0
+        "value": 1100000000.0
       },
       {
         "canonical_ifrs": "PropertyPlantAndEquipment",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Sachanlagen",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "bs",
         "ulid": "01J0ULID000",
-        "value": 540.0
+        "value": 540000000.0
       },
       {
         "canonical_ifrs": "TotalEquity",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Eigenkapital",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "bs",
         "ulid": "01J0ULID000",
-        "value": 1000.0
+        "value": 1000000000.0
       }
     ],
-    "revenue": 4650.3
+    "period": "2018",
+    "revenue": 1500000000.0
   },
   "adjustments": [
     {
       "agent_name": "revenue",
       "confidence": 0.85,
       "deal_id": "01J0DEALWIRE0000000000001",
-      "delta_amount": -400.0,
+      "delta_amount": -400000000.0,
       "ifrs_ref": "IAS 24",
-      "impact_estimate": 400.0,
+      "impact_estimate": 400000000.0,
       "line_item_ulid": "01J0ULID000",
-      "rationale": "Remove 20% related-party revenue from normalised revenue (arm's-length not confirmed; IFRS 15).",
+      "one_off": null,
+      "rationale": "Remove 23% related-party revenue from normalised revenue (arm's-length not confirmed; IFRS 15).",
+      "rule_id": null,
+      "rule_version": null,
+      "source_refs": [
+        "01J0ULID000"
+      ],
+      "ulid": "01J0ULID000"
+    },
+    {
+      "agent_name": "revenue",
+      "confidence": 0.85,
+      "deal_id": "01J0DEALWIRE0000000000001",
+      "delta_amount": -500000000.0,
+      "ifrs_ref": "IAS 24",
+      "impact_estimate": 500000000.0,
+      "line_item_ulid": "01J0ULID000",
+      "one_off": null,
+      "rationale": "Remove 25% related-party revenue from normalised revenue (arm's-length not confirmed; IFRS 15).",
       "rule_id": null,
       "rule_version": null,
       "source_refs": [
@@ -331,14 +426,14 @@
   "components": [
     {
       "component": "agent",
-      "contributed": 0.4038,
-      "value": 0.8075,
+      "contributed": 0.4001,
+      "value": 0.8001,
       "weight": 0.5
     },
     {
       "component": "rule",
-      "contributed": 0.255,
-      "value": 0.85,
+      "contributed": 0.2142,
+      "value": 0.714,
       "weight": 0.3
     },
     {
@@ -348,20 +443,77 @@
       "weight": 0.2
     }
   ],
-  "confidence": 0.8588,
+  "confidence": 0.8143,
   "deal_id": "01J0DEALWIRE0000000000001",
   "flags": [
     {
-      "agent_name": null,
-      "category": "related_party_concentration",
-      "confidence": 0.85,
+      "agent_name": "balance_sheet",
+      "category": "off_balance_sheet",
+      "confidence": 0.75,
       "deal_id": "01J0DEALWIRE0000000000001",
-      "ifrs_ref": null,
+      "ifrs_ref": "IFRS 7",
       "materiality": "high",
-      "recommended_verification": "Confirm related-party revenue is arm's-length (IAS 24); request counterparty breakdown.",
-      "rule_id": "cfi.revenue.related_party_concentration",
-      "rule_version": "1.0.0",
+      "recommended_verification": "Reconcile the disclosed contingent/third-party exposure to the balance sheet; assess whether the exposure is adequately recognised (IFRS 7, IAS 37).",
+      "rule_id": null,
+      "rule_version": null,
       "source_refs": [
+        "01J0ULID000"
+      ],
+      "target_ulid": "01J0ULID000",
+      "ulid": "01J0ULID000"
+    },
+    {
+      "agent_name": "balance_sheet",
+      "category": "off_balance_sheet",
+      "confidence": 0.68,
+      "deal_id": "01J0DEALWIRE0000000000001",
+      "ifrs_ref": "IAS 36",
+      "materiality": "high",
+      "recommended_verification": "Reconcile IFRS 16 ROU assets vs pre-IFRS 16 operating leases; assess EBITDA uplift consistency (IFRS 16).",
+      "rule_id": "cfi.balance_sheet.contingent_liability",
+      "rule_version": "1.1.0",
+      "source_refs": [
+        "01J0ULID000",
+        "01J0ULID000",
+        "01J0ULID000",
+        "01J0ULID000",
+        "01J0ULID000",
+        "01J0ULID000"
+      ],
+      "target_ulid": "01J0ULID000",
+      "ulid": "01J0ULID000"
+    },
+    {
+      "agent_name": "balance_sheet",
+      "category": "off_balance_sheet",
+      "confidence": 0.68,
+      "deal_id": "01J0DEALWIRE0000000000001",
+      "ifrs_ref": "IAS 36",
+      "materiality": "high",
+      "recommended_verification": "Reconcile IFRS 16 ROU assets vs pre-IFRS 16 operating leases; assess EBITDA uplift consistency (IFRS 16).",
+      "rule_id": "cfi.balance_sheet.contingent_liability",
+      "rule_version": "1.1.0",
+      "source_refs": [
+        "01J0ULID000",
+        "01J0ULID000",
+        "01J0ULID000"
+      ],
+      "target_ulid": "01J0ULID000",
+      "ulid": "01J0ULID000"
+    },
+    {
+      "agent_name": "balance_sheet",
+      "category": "off_balance_sheet",
+      "confidence": 0.68,
+      "deal_id": "01J0DEALWIRE0000000000001",
+      "ifrs_ref": "IAS 36",
+      "materiality": "high",
+      "recommended_verification": "Reconcile IFRS 16 ROU assets vs pre-IFRS 16 operating leases; assess EBITDA uplift consistency (IFRS 16).",
+      "rule_id": "cfi.balance_sheet.contingent_liability",
+      "rule_version": "1.1.0",
+      "source_refs": [
+        "01J0ULID000",
+        "01J0ULID000",
         "01J0ULID000"
       ],
       "target_ulid": "01J0ULID000",
@@ -374,9 +526,38 @@
       "deal_id": "01J0DEALWIRE0000000000001",
       "ifrs_ref": "IFRS 15",
       "materiality": "high",
-      "recommended_verification": "Confirm related-party revenue is arm's-length and recoverable; request counterparty breakdown + collectibility evidence (IAS 24, IFRS 15) (20% of revenue). Evidence: \"Note 1: Revenue comprises EUR 400m from related parties in the merchant acquiring segment.\".",
+      "recommended_verification": "Confirm related-party revenue is arm's-length and recoverable; request counterparty breakdown + collectibility evidence (IAS 24, IFRS 15) (23% of revenue). Evidence: \"Note 1: Revenue comprises EUR 400m from related parties in the merchant acquiring segment.\".",
       "rule_id": "cfi.revenue.related_party_concentration",
-      "rule_version": "1.0.0",
+      "rule_version": "1.1.0",
+      "source_refs": [
+        "01J0ULID000",
+        "01J0ULID000",
+        "01J0ULID000",
+        "01J0ULID000",
+        "01J0ULID000",
+        "01J0ULID000",
+        "01J0ULID000",
+        "01J0ULID000",
+        "01J0ULID000",
+        "01J0ULID000",
+        "01J0ULID000",
+        "01J0ULID000",
+        "01J0ULID000",
+        "01J0ULID000"
+      ],
+      "target_ulid": "01J0ULID000",
+      "ulid": "01J0ULID000"
+    },
+    {
+      "agent_name": "revenue",
+      "category": "related_party_concentration",
+      "confidence": 0.9,
+      "deal_id": "01J0DEALWIRE0000000000001",
+      "ifrs_ref": "IFRS 15",
+      "materiality": "critical",
+      "recommended_verification": "Confirm related-party revenue is arm's-length and recoverable; request counterparty breakdown + collectibility evidence (IAS 24, IFRS 15) (25% of revenue). Evidence: \"Note 1: Revenue comprises EUR 500m from related parties in the merchant acquiring segment.\". LLM assessment (risk=high, ref a64d109c430d27d9): deterministic; verify.",
+      "rule_id": "cfi.revenue.related_party_concentration",
+      "rule_version": "1.1.0",
       "source_refs": [
         "01J0ULID000",
         "01J0ULID000",
@@ -399,11 +580,11 @@
     {
       "agent_name": "revenue",
       "category": "revenue_cashflow_divergence",
-      "confidence": 0.8,
+      "confidence": 0.85,
       "deal_id": "01J0DEALWIRE0000000000001",
       "ifrs_ref": "IFRS 15",
       "materiality": "high",
-      "recommended_verification": "Reconcile the 24% revenue-vs-cashflow growth gap; test for revenue pull-forward or uncollected receivables (IFRS 15).",
+      "recommended_verification": "Reconcile the 20% revenue-vs-cashflow growth gap; test for revenue pull-forward or uncollected receivables (IFRS 15). LLM assessment (risk=high, ref b8f17f51fa36fa07): deterministic; verify.",
       "rule_id": null,
       "rule_version": null,
       "source_refs": [
@@ -416,59 +597,14 @@
     {
       "agent_name": "balance_sheet",
       "category": "goodwill_impairment_risk",
-      "confidence": 0.85,
+      "confidence": 0.9,
       "deal_id": "01J0DEALWIRE0000000000001",
       "ifrs_ref": "IAS 36",
       "materiality": "critical",
-      "recommended_verification": "Goodwill is 100% of equity; perform IAS 36 impairment test on the CGU and review recoverable-amount assumptions.",
+      "recommended_verification": "Goodwill is 110% of equity; perform IAS 36 impairment test on the CGU and review recoverable-amount assumptions. LLM assessment (risk=high, ref 27333c40d62184cf): deterministic; verify.",
       "rule_id": null,
       "rule_version": null,
       "source_refs": [
-        "01J0ULID000"
-      ],
-      "target_ulid": "01J0ULID000",
-      "ulid": "01J0ULID000"
-    },
-    {
-      "agent_name": "balance_sheet",
-      "category": "off_balance_sheet",
-      "confidence": 0.75,
-      "deal_id": "01J0DEALWIRE0000000000001",
-      "ifrs_ref": "IFRS 7",
-      "materiality": "high",
-      "recommended_verification": "Reconcile the disclosed contingent/third-party exposure to the balance sheet; assess whether the exposure is adequately recognised (IFRS 7, IAS 37).",
-      "rule_id": null,
-      "rule_version": null,
-      "source_refs": [
-        "01J0ULID000"
-      ],
-      "target_ulid": "01J0ULID000",
-      "ulid": "01J0ULID000"
-    },
-    {
-      "agent_name": "management",
-      "category": "related_party_concentration",
-      "confidence": 0.85,
-      "deal_id": "01J0DEALWIRE0000000000001",
-      "ifrs_ref": "ISA 560",
-      "materiality": "high",
-      "recommended_verification": "Confirm related-party transactions are arm's-length; request counterparty breakdown (IAS 24) Disclosure: \"Note 1: Revenue comprises EUR 400m from related parties in the merchant acquiring segment.\".",
-      "rule_id": "cfi.revenue.related_party_concentration",
-      "rule_version": "1.0.0",
-      "source_refs": [
-        "01J0ULID000",
-        "01J0ULID000",
-        "01J0ULID000",
-        "01J0ULID000",
-        "01J0ULID000",
-        "01J0ULID000",
-        "01J0ULID000",
-        "01J0ULID000",
-        "01J0ULID000",
-        "01J0ULID000",
-        "01J0ULID000",
-        "01J0ULID000",
-        "01J0ULID000",
         "01J0ULID000"
       ],
       "target_ulid": "01J0ULID000",
@@ -477,11 +613,11 @@
     {
       "agent_name": "management",
       "category": "auditor_language_deviation",
-      "confidence": 0.75,
+      "confidence": 0.8,
       "deal_id": "01J0DEALWIRE0000000000001",
       "ifrs_ref": "ISA 560",
       "materiality": "high",
-      "recommended_verification": "Review the auditor's opinion language vs standard confirmatory phrasing; assess going-concern + key audit matters (ISA 560, ISA 700).",
+      "recommended_verification": "Review the auditor's opinion language vs standard confirmatory phrasing; assess going-concern + key audit matters (ISA 560, ISA 700). LLM assessment (risk=high, ref 803f8c919897f7b9): deterministic; verify.",
       "rule_id": null,
       "rule_version": null,
       "source_refs": [
@@ -493,28 +629,34 @@
   ],
   "reported": {
     "deal_id": "01J0DEALWIRE0000000000001",
-    "ebitda": 770.3,
+    "ebitda": 660000000.0,
     "line_items": [
       {
         "canonical_ifrs": "Revenue",
         "currency": "EUR",
+        "period": "2016",
         "reported_label": "Umsatzerl\u00f6se",
+        "source_document_ulid": "01J0DOCWIREAR201600000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 1300.0
+        "value": 1300000000.0
       },
       {
         "canonical_ifrs": "OperatingProfitOrLoss",
         "currency": "EUR",
+        "period": "2016",
         "reported_label": "Betriebsergebnis",
+        "source_document_ulid": "01J0DOCWIREAR201600000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 30.0
+        "value": 30000000.0
       },
       {
         "canonical_ifrs": "ProfitForThePeriod",
         "currency": "EUR",
+        "period": "2016",
         "reported_label": "Jahres\u00fcberschuss",
+        "source_document_ulid": "01J0DOCWIREAR201600000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
         "value": 0.0
@@ -522,288 +664,359 @@
       {
         "canonical_ifrs": "CashFlowFromOperatingActivities",
         "currency": "EUR",
+        "period": "2016",
         "reported_label": "Cashflow aus betrieblicher T\u00e4tigkeit",
+        "source_document_ulid": "01J0DOCWIREAR201600000001",
         "statement_kind": "cf",
         "ulid": "01J0ULID000",
-        "value": 230.0
+        "value": 230000000.0
       },
       {
         "canonical_ifrs": "Revenue",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Umsatzerl\u00f6se",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 1750.3
+        "value": 1750300000.0
       },
       {
         "canonical_ifrs": "OtherOperatingIncome",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Sonstige betriebliche Ertr\u00e4ge",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 120.0
+        "value": 120000000.0
       },
       {
         "canonical_ifrs": "CostOfMaterials",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Materialaufwand",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 700.0
+        "value": -700000000.0
       },
       {
         "canonical_ifrs": "PersonnelExpense",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Personalaufwand",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 450.0
+        "value": -450000000.0
       },
       {
         "canonical_ifrs": "DepreciationAndAmortisation",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Abschreibungen auf immaterielle Verm\u00f6gensgegenst\u00e4nde",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 220.0
+        "value": -220000000.0
       },
       {
         "canonical_ifrs": "OtherOperatingExpense",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Sonstige betriebliche Aufwendungen",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 180.0
+        "value": -180000000.0
       },
       {
         "canonical_ifrs": "OperatingProfitOrLoss",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Betriebsergebnis",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 320.3
+        "value": 320300000.0
       },
       {
         "canonical_ifrs": "NetFinancialResult",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Finanzergebnis",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": -20.0
+        "value": -20000000.0
       },
       {
         "canonical_ifrs": "ProfitBeforeTax",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Ergebnis vor Steuern",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 300.3
+        "value": 300300000.0
       },
       {
         "canonical_ifrs": "IncomeTaxExpense",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Steuern vom Einkommen und Ertrag",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 80.0
+        "value": -80000000.0
       },
       {
         "canonical_ifrs": "ProfitForThePeriod",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Jahres\u00fcberschuss",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 220.3
+        "value": 220300000.0
       },
       {
         "canonical_ifrs": "CashFlowFromOperatingActivities",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Cashflow aus betrieblicher T\u00e4tigkeit",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "cf",
         "ulid": "01J0ULID000",
-        "value": 180.0
+        "value": 180000000.0
       },
       {
         "canonical_ifrs": "CapitalExpenditure",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Auszahlungen f\u00fcr Sachanlagen",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "cf",
         "ulid": "01J0ULID000",
-        "value": 90.0
+        "value": -90000000.0
       },
       {
         "canonical_ifrs": "DividendsPaid",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Gezahlte Dividenden",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "cf",
         "ulid": "01J0ULID000",
-        "value": 60.0
+        "value": -60000000.0
       },
       {
         "canonical_ifrs": "Goodwill",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Goodwill",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "bs",
         "ulid": "01J0ULID000",
-        "value": 800.0
+        "value": 800000000.0
       },
       {
         "canonical_ifrs": "PropertyPlantAndEquipment",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Sachanlagen",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "bs",
         "ulid": "01J0ULID000",
-        "value": 500.0
+        "value": 500000000.0
       },
       {
         "canonical_ifrs": "TotalEquity",
         "currency": "EUR",
+        "period": "2017",
         "reported_label": "Eigenkapital",
+        "source_document_ulid": "01J0DOCWIREAR201700000001",
         "statement_kind": "bs",
         "ulid": "01J0ULID000",
-        "value": 900.0
+        "value": 900000000.0
       },
       {
         "canonical_ifrs": "Revenue",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Umsatzerl\u00f6se",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 2000.0
+        "value": 2000000000.0
       },
       {
         "canonical_ifrs": "OtherOperatingIncome",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Sonstige betriebliche Ertr\u00e4ge",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 150.0
+        "value": 150000000.0
       },
       {
         "canonical_ifrs": "CostOfMaterials",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Materialaufwand",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 820.0
+        "value": -820000000.0
       },
       {
         "canonical_ifrs": "PersonnelExpense",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Personalaufwand",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 470.0
+        "value": -470000000.0
       },
       {
         "canonical_ifrs": "DepreciationAndAmortisation",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Abschreibungen auf immaterielle Verm\u00f6gensgegenst\u00e4nde",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 240.0
+        "value": -240000000.0
       },
       {
         "canonical_ifrs": "OtherOperatingExpense",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Sonstige betriebliche Aufwendungen",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 200.0
+        "value": -200000000.0
       },
       {
         "canonical_ifrs": "OperatingProfitOrLoss",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Betriebsergebnis",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 420.0
+        "value": 420000000.0
       },
       {
         "canonical_ifrs": "NetFinancialResult",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Finanzergebnis",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": -30.0
+        "value": -30000000.0
       },
       {
         "canonical_ifrs": "ProfitBeforeTax",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Ergebnis vor Steuern",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 390.0
+        "value": 390000000.0
       },
       {
         "canonical_ifrs": "IncomeTaxExpense",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Steuern vom Einkommen und Ertrag",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 100.0
+        "value": -100000000.0
       },
       {
         "canonical_ifrs": "ProfitForThePeriod",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Jahres\u00fcberschuss",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "pl",
         "ulid": "01J0ULID000",
-        "value": 290.0
+        "value": 290000000.0
       },
       {
         "canonical_ifrs": "CashFlowFromOperatingActivities",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Cashflow aus betrieblicher T\u00e4tigkeit",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "cf",
         "ulid": "01J0ULID000",
-        "value": 170.0
+        "value": 170000000.0
       },
       {
         "canonical_ifrs": "CapitalExpenditure",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Auszahlungen f\u00fcr Sachanlagen",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "cf",
         "ulid": "01J0ULID000",
-        "value": 100.0
+        "value": -100000000.0
       },
       {
         "canonical_ifrs": "DividendsPaid",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Gezahlte Dividenden",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "cf",
         "ulid": "01J0ULID000",
-        "value": 80.0
+        "value": -80000000.0
       },
       {
         "canonical_ifrs": "Goodwill",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Goodwill",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "bs",
         "ulid": "01J0ULID000",
-        "value": 1100.0
+        "value": 1100000000.0
       },
       {
         "canonical_ifrs": "PropertyPlantAndEquipment",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Sachanlagen",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "bs",
         "ulid": "01J0ULID000",
-        "value": 540.0
+        "value": 540000000.0
       },
       {
         "canonical_ifrs": "TotalEquity",
         "currency": "EUR",
+        "period": "2018",
         "reported_label": "Eigenkapital",
+        "source_document_ulid": "01J0DOCWIREAR201800000001",
         "statement_kind": "bs",
         "ulid": "01J0ULID000",
-        "value": 1000.0
+        "value": 1000000000.0
       }
     ],
-    "revenue": 5050.3
+    "period": "2018",
+    "revenue": 2000000000.0
   },
   "rule_versions": [
-    "1.0.0"
+    "1.1.0"
   ],
   "run_id": "01J0RUNWIRE0000000000001",
   "status": "completed"

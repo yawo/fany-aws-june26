@@ -14,9 +14,7 @@ def _client(registry) -> TestClient:
     return TestClient(app)
 
 
-def test_upload_rejects_oversized_file_with_413(
-    registry, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_upload_rejects_oversized_file_with_413(registry, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("MAX_UPLOAD_BYTES", "100")
     monkeypatch.setenv("ASYNC_EXTRACTION", "0")
     content = make_text_pdf("Annual Report 2023 of ACME GmbH")  # > 100 bytes
@@ -30,9 +28,7 @@ def test_upload_rejects_oversized_file_with_413(
     assert "MAX_UPLOAD_BYTES" in resp.json()["detail"]
 
 
-def test_upload_rejects_disallowed_mime_with_415(
-    registry, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_upload_rejects_disallowed_mime_with_415(registry, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("ASYNC_EXTRACTION", "0")
     content = b"MZ\x90\x00"  # Windows PE header
     client = _client(registry)
