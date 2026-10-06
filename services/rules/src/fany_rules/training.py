@@ -97,10 +97,16 @@ def build_training_records(
     by ``(rule_id, rule_version, deal_id)`` before emission.
     """
     feedback = feedback or {}
+
+    def misread(key: tuple[str, str]) -> bool:
+        # REVIEW_OPUS_OCT H3: a firing rejected because the input was
+        # misextracted teaches the model nothing about the judgment.
+        return (feedback.get(key) or {}).get("rejection_reason") == "extraction_error"
+
     records: list[dict[str, Any]] = []
     for adj in adjustments:
         rule = rules_by_key.get((adj.rule_id, adj.rule_version))
-        if rule is None:
+        if rule is None or misread((adj.rule_id, adj.rule_version)):
             continue
         records.append(
             _to_training_record(
@@ -113,7 +119,7 @@ def build_training_records(
         )
     for flag in flags:
         rule = rules_by_key.get((flag.rule_id, flag.rule_version))
-        if rule is None:
+        if rule is None or misread((flag.rule_id, flag.rule_version)):
             continue
         records.append(
             _to_training_record(

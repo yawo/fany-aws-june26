@@ -16,7 +16,7 @@ import { TeamSelector } from "./teams/TeamSelector";
 import { OpenFlagsWidget } from "./OpenFlagsWidget";
 import { RulesChangelog } from "./RulesChangelog";
 import { Tooltip } from "./Tooltip";
-import { pct } from "../lib/format";
+import { confidenceBand, pct } from "../lib/format";
 
 interface Props {
   onNewDeal?: () => void;
@@ -204,7 +204,7 @@ export function Dashboard({ onNewDeal, onUpload, onSelectDeal }: Props) {
                 <div style={{ fontWeight: 600, fontSize: "0.85rem" }}>{a.company}</div>
                 <div style={{ fontSize: "0.72rem", color: "var(--text-tertiary)" }}>
                   {a.finished_at ?? a.run_id}
-                  {a.confidence !== null && <> · conf {(a.confidence * 100).toFixed(0)}%</>}
+                  {a.confidence !== null && <> · confidence {confidenceBand(a.confidence)}</>}
                 </div>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>

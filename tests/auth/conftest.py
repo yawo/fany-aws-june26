@@ -10,6 +10,9 @@ from __future__ import annotations
 import os
 
 os.environ.setdefault("FANY_ENV", "dev")
+# Hermetic SAML fixtures are unsigned; the skip is explicit (REVIEW_OPUS_OCT M2).
+os.environ.setdefault("FANY_SAML_INSECURE_SKIP_VERIFY", "1")
+os.environ.setdefault("FANY_ENABLE_SAML", "1")  # SAML is deferred (off) by default
 
 import secrets
 

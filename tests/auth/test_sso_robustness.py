@@ -107,3 +107,20 @@ def test_malformed_oidc_code_returns_400(sso_client) -> None:
     # The OIDC token exchange fails (no live IdP); the route must surface a
     # 4xx (400 from OidcError), never a 500.
     assert resp.status_code == 400, resp.text
+
+
+def test_saml_skip_requires_the_explicit_flag_and_never_production(monkeypatch) -> None:
+    """REVIEW_OPUS_OCT M2: FANY_ENV=dev alone no longer disables signature checks."""
+    import pytest
+    from fany_auth.services.saml_service import SamlError, SamlService
+
+    verify = SamlService._verify_signature
+    monkeypatch.setenv("FANY_ENV", "dev")
+    monkeypatch.delenv("FANY_SAML_INSECURE_SKIP_VERIFY", raising=False)
+    with pytest.raises(SamlError):
+        verify(SamlService.__new__(SamlService), "<Response/>", "cert")
+    monkeypatch.setenv("FANY_SAML_INSECURE_SKIP_VERIFY", "1")
+    verify(SamlService.__new__(SamlService), "<Response/>", "cert")  # explicit dev skip
+    monkeypatch.setenv("FANY_ENV", "production")
+    with pytest.raises(SamlError, match="refused in production"):
+        verify(SamlService.__new__(SamlService), "<Response/>", "cert")

@@ -44,7 +44,8 @@ CREATE TABLE IF NOT EXISTS audit_feedback (
     ts                TIMESTAMPTZ NOT NULL,
     new_rule_version  TEXT,
     status            TEXT NOT NULL DEFAULT 'pending'
-                      CHECK (status IN ('pending','processed','superseded'))
+                      CHECK (status IN ('pending','processed','superseded')),
+    rejection_reason  TEXT CHECK (rejection_reason IN ('extraction_error','judgment_disagreement'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_audit_feedback_deal ON audit_feedback (deal_id, ts DESC);

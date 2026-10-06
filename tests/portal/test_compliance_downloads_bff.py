@@ -108,19 +108,24 @@ def test_snapshot_upload_scoped_to_fund(bff) -> None:
     # c1 belongs to the fund (conftest grid); the write is accepted.
     ok = bff.post(
         "/bff/portfolio/companies/c1/snapshot",
-        json={"period": "2026-Q2", "adjusted_financials": {"deal_id": "d", "run_id": "r",
-              "reported": {"deal_id": "d", "ebitda": 1.0},
-              "adjusted": {"deal_id": "d", "ebitda": 1.0}, "confidence": 1.0}},
+        json={"period": "2026-Q2", "ebitda": 1.0},
         headers=auth_headers(token),
     )
     assert ok.status_code == 201, ok.text
     # A company_id not in the fund's grid is rejected (cross-fund guard).
     denied = bff.post(
         "/bff/portfolio/companies/other-fund-co/snapshot",
-        json={"period": "2026-Q2", "adjusted_financials": {}},
+        json={"period": "2026-Q2", "ebitda": 1.0},
         headers=auth_headers(token),
     )
     assert denied.status_code == 404
+    # The browser can no longer hand the BFF an AdjustedFinancials payload.
+    spoof = bff.post(
+        "/bff/portfolio/companies/c1/snapshot",
+        json={"period": "2026-Q3", "adjusted_financials": {"status": "completed"}},
+        headers=auth_headers(token),
+    )
+    assert spoof.status_code == 422
 
 
 def test_delta_memo_download(bff) -> None:
@@ -128,3 +133,37 @@ def test_delta_memo_download(bff) -> None:
     resp = bff.get("/bff/portfolio/companies/c1/delta-memo.pdf", headers=auth_headers(token))
     assert resp.status_code == 200, resp.text
     assert resp.content[:4] == b"%PDF"
+
+
+def test_engine_snapshot_is_built_from_the_run_server_side(bff) -> None:
+    """REVIEW_OPUS_OCT H1: the quarter's engine run is the snapshot, read by the BFF."""
+    from tests.portal.conftest import DEAL
+
+    token = token_for(bff, client_id="client-7", deal_ids=[DEAL])
+    ok = bff.post(
+        "/bff/portfolio/companies/c1/snapshot",
+        json={"period": "2026-Q2", "run_id": "RUN"},
+        headers=auth_headers(token),
+    )
+    assert ok.status_code == 201, ok.text
+    body = ok.json()
+    assert body["deal_id"] == DEAL  # taken from the run, not the browser
+    assert body["adjusted_financials"] == {"adjustments": []}
+    # A run on a deal outside the principal's allow-list is refused.
+    other = token_for(bff, client_id="client-7", deal_ids=["01J0SOMEOTHERDEAL000000001"])
+    denied = bff.post(
+        "/bff/portfolio/companies/c1/snapshot",
+        json={"period": "2026-Q2", "run_id": "RUN"},
+        headers=auth_headers(other),
+    )
+    assert denied.status_code == 403
+
+
+def test_manual_snapshot_is_marked_unverified(bff) -> None:
+    token = token_for(bff, client_id="client-7")
+    resp = bff.post(
+        "/bff/portfolio/companies/c1/snapshot",
+        json={"period": "2026-Q2", "ebitda": 5.0},
+        headers=auth_headers(token),
+    )
+    assert resp.json()["adjusted_financials"]["status"] == "unverified"

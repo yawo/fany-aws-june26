@@ -34,8 +34,13 @@ def _line_item(ulid: str, canonical: str, value: float, **extra) -> dict:
 def test_one_off_expense_add_back_fires(runner) -> None:
     graph = {
         "nodes": [
+            # Expenses are stored negative; the add-back is the disclosed charge.
             _line_item(
-                "01J0LI0000000000000000AA", "OtherOperatingExpense", 250_000.0, one_off=True
+                "01J0LI0000000000000000AA",
+                "OtherOperatingExpense",
+                -250_000.0,
+                one_off=True,
+                one_off_amount=60_000.0,
             ),
         ],
         "edges": [],
@@ -44,7 +49,7 @@ def test_one_off_expense_add_back_fires(runner) -> None:
     adj = [a for a in result.adjustments if a.rule_id == "cfi.expense.add_back.one_off"]
     assert adj, "expected the one-off expense add-back to fire"
     a = adj[0]
-    assert a.delta_amount == -250_000.0
+    assert a.delta_amount == 60_000.0  # raises EBITDA by the charge, not the whole line
     assert a.ifrs_ref == "IAS 1.99"
     assert a.rationale
     assert 0.0 < a.confidence <= 1.0
@@ -90,7 +95,13 @@ def test_no_firing_on_non_matching_graph(runner) -> None:
 def test_every_firing_emits_audit_event(runner) -> None:
     graph = {
         "nodes": [
-            _line_item("01J0LI0000000000000000DD", "OtherOperatingExpense", 80_000.0, one_off=True),
+            _line_item(
+                "01J0LI0000000000000000DD",
+                "OtherOperatingExpense",
+                -80_000.0,
+                one_off=True,
+                one_off_amount=80_000.0,
+            ),
             _line_item(
                 "01J0LI0000000000000000EE",
                 "Revenue",

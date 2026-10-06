@@ -286,36 +286,41 @@ def _attach_one_off_flags(
     by_doc_canon: dict[tuple[str, str], dict[str, Any]],
     updater: _NodeUpdater,
 ) -> None:
-    """Mark the largest operating-expense line item per document as one-off.
+    """Mark the operating-expense line a quantified one-off charge sits in.
 
-    Only fires when a one-off / restructuring disclosure is present on the
-    document, so the deterministic marker mirrors what an analyst would flag
-    from the notes rather than guessing on every filing.
+    Fires only on a sentence that both names a one-off item (restructuring,
+    impairment, non-recurring...) and states its amount, and records that
+    amount as ``extra.one_off_amount``: the add-back is the disclosed charge,
+    never the whole expense line. A filing that merely mentions "impairment
+    testing" no longer turns its entire other-opex line into an add-back.
     """
-    one_off_docs: set[str] = set()
+    charges: dict[str, float] = {}
     for fn in disclosures:
-        text = _node_text(fn).lower()
-        if any(kw in text for kw in _ONE_OFF_KEYWORDS):
-            doc = _source_doc(fn)
-            if doc:
-                one_off_docs.add(doc)
-    if not one_off_docs:
+        doc = _source_doc(fn)
+        for sentence in re.split(r"(?<=[.;])\s+", _node_text(fn)):
+            lowered = sentence.lower()
+            if not any(kw in lowered for kw in _ONE_OFF_KEYWORDS):
+                continue
+            amount = _parse_amount(sentence)
+            if doc and amount:
+                charges[doc] = max(charges.get(doc, 0.0), amount)
+    if not charges:
         return
     by_doc_expenses: dict[str, list[dict[str, Any]]] = {}
     for li in line_items:
-        canonical = str(li.get("canonical_ifrs") or "")
-        if canonical not in _ONE_OFF_CANONICALS:
+        if str(li.get("canonical_ifrs") or "") not in _ONE_OFF_CANONICALS:
             continue
-        doc = _source_doc(li)
-        if doc not in one_off_docs:
+        if li.get("statement_kind") == "notes" or _source_doc(li) not in charges:
             continue
-        by_doc_expenses.setdefault(doc, []).append(li)
-    for _doc, expenses in by_doc_expenses.items():
-        if not expenses:
-            continue
+        by_doc_expenses.setdefault(_source_doc(li), []).append(li)
+    for doc, expenses in by_doc_expenses.items():
         # Expenses are stored negative: the largest is the biggest magnitude.
         expenses.sort(key=lambda n: abs(float(n.get("value") or 0.0)), reverse=True)
-        _merge_extra(expenses[0], "one_off", True, updater=updater)
+        target = expenses[0]
+        if charges[doc] > abs(float(target.get("value") or 0.0)):
+            continue  # the charge cannot sit inside a smaller line
+        _merge_extra(target, "one_off", True, updater=updater)
+        _merge_extra(target, "one_off_amount", charges[doc], updater=updater)
 
 
 __all__ = ["enrich_line_items"]

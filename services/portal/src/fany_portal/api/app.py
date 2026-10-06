@@ -21,7 +21,7 @@ import asyncio
 import logging
 import os
 from collections import deque
-from typing import Annotated, Any, cast
+from typing import Annotated, Any, Literal, cast
 
 import httpx
 from fany_config import DealMode, ScreeningPolicy
@@ -87,7 +87,8 @@ class TokenRequest(BaseModel):
 
     user_id: str = Field(..., min_length=1)
     client_id: str = Field(..., min_length=1)
-    deal_ids: list[str] = Field(default_factory=list)
+    #: None = every deal of the client; [] = none (REVIEW_OPUS_OCT M1).
+    deal_ids: list[str] | None = None
 
 
 class PortfolioCompanyCreate(BaseModel):
@@ -99,25 +100,30 @@ class PortfolioCompanyCreate(BaseModel):
 
 
 class PortfolioSnapshotCreate(BaseModel):
-    """A quarterly monitoring snapshot (AGENTS_27).
+    """A quarterly monitoring snapshot (AGENTS_27, REVIEW_OPUS_OCT H1).
 
-    Two shapes: a full ``adjusted_financials`` payload (seeded from a real
-    run, where adjustments exist and drift flags can fire), or just the
-    numbers the manual portal form has (``ebitda``[, ``revenue``]) — the BFF
-    builds the canonical payload server-side so the browser never owns the
-    cross-service contract.
+    Two shapes, both assembled server-side:
+
+    * ``run_id``: the engine path. The quarterly filing was uploaded to the
+      company's monitoring deal and run (AGENTS_23 incremental run); the BFF
+      reads that run's ``AdjustedFinancials`` from the agents service. This is
+      the Fany-normalised baseline monitoring is sold on.
+    * ``ebitda``[, ``revenue``]: the manual form, stored with status
+      ``unverified``, shown as such, and never billed.
+
+    The browser never supplies an ``AdjustedFinancials`` payload itself.
     """
 
     period: str = Field(..., min_length=1)
-    adjusted_financials: dict[str, Any] | None = None
+    run_id: str | None = None
     ebitda: float | None = None
     revenue: float | None = None
     deal_id: str | None = None
 
     @model_validator(mode="after")
-    def _payload_or_numbers(self) -> "PortfolioSnapshotCreate":
-        if self.adjusted_financials is None and self.ebitda is None:
-            raise ValueError("either adjusted_financials or ebitda is required")
+    def _run_or_numbers(self) -> "PortfolioSnapshotCreate":
+        if self.run_id is None and self.ebitda is None:
+            raise ValueError("either run_id (engine) or ebitda (manual, unverified) is required")
         return self
 
 
@@ -154,11 +160,14 @@ class FeedbackRequest(BaseModel):
     rule_id: str | None = None
     rule_version: str | None = None
     modified_payload: dict[str, Any] | None = None
+    rejection_reason: Literal["extraction_error", "judgment_disagreement"] | None = None
 
     @model_validator(mode="after")
     def _modified_requires_payload(self) -> "FeedbackRequest":
         if self.decision == "modified" and not self.modified_payload:
             raise ValueError("decision=modified requires modified_payload")
+        if self.decision == "rejected" and self.rejection_reason is None:
+            raise ValueError("decision=rejected requires rejection_reason")
         return self
 
 
@@ -460,12 +469,10 @@ def create_app(
     def _org_deal_ids(principal: Principal) -> list[str]:
         """The org's deal scope as a concrete list.
 
-        An explicit allow-list wins; an EMPTY allow-list means all the org's
-        deals (the auth contract) and is resolved from ingestion's document
-        index — forwarding the empty list verbatim would make unrestricted
-        admins read as zero-usage funds.
+        An explicit allow-list wins (empty = no deals); ``None`` means all the
+        org's deals and is resolved from ingestion's document index.
         """
-        if principal.deal_ids:
+        if principal.deal_ids is not None:
             return sorted(principal.deal_ids)
         return _ingestion().deal_ids_for_client(principal.client_id)
 
@@ -477,15 +484,15 @@ def create_app(
         Identity (user id, org, role) comes from the login response — never
         from a browser-supplied body — so it cannot be self-asserted (P1-2/
         P2-1/P2-2). Deal scoping is not carried on the JWT, so a real login
-        gets an empty allow-list (all deals in the org); per-deal ACLs are the
-        documented follow-up (see docs/portal_auth.md).
+        is explicitly unrestricted within its org (``deal_ids=None``); per-deal
+        ACLs are the documented follow-up (see docs/portal_auth.md).
         """
         user = pair.get("user") or {}
         org_id = str(user.get("organization_id") or "")
         return Principal(
             user_id=str(user.get("id", "")),
             client_id=org_id or str(user.get("id", "")),
-            deal_ids=frozenset(),
+            deal_ids=None,
             org_id=org_id,
             role=str(user.get("role", "analyst")),
         )
@@ -501,7 +508,7 @@ def create_app(
         principal = Principal(
             user_id=body.user_id,
             client_id=body.client_id,
-            deal_ids=frozenset(body.deal_ids),
+            deal_ids=None if body.deal_ids is None else frozenset(body.deal_ids),
         )
         token = issue_token(principal, key=_settings().auth_key)
         return {"access_token": token, "token_type": "Bearer", "expires_in": 3600}
@@ -524,7 +531,7 @@ def create_app(
         return {
             "user_id": principal.user_id,
             "client_id": principal.client_id,
-            "deal_ids": sorted(principal.deal_ids),
+            "deal_ids": principal.deal_list(),
             # P3-3: surface org + role so the SPA can gate the Admin tab.
             "org_id": principal.org_id,
             "role": principal.role,
@@ -1038,7 +1045,7 @@ def create_app(
         """
         deals: list[dict[str, Any]] = []
         total = 0
-        for deal_id in sorted(principal.deal_ids):
+        for deal_id in _org_deal_ids(principal):
             try:
                 flags = _audit().flags_lifecycle(deal_id, status="open")
             except Exception:
@@ -1122,7 +1129,7 @@ def create_app(
         return _dashboard().summary(
             principal_id=principal.user_id,
             client_id=principal.client_id,
-            deal_ids=sorted(principal.deal_ids),
+            deal_ids=principal.deal_list(),
         )
 
     @app.get("/bff/dashboard/pipeline")
@@ -1133,7 +1140,7 @@ def create_app(
         return _dashboard().pipeline(
             principal_id=principal.user_id,
             client_id=principal.client_id,
-            deal_ids=sorted(principal.deal_ids),
+            deal_ids=principal.deal_list(),
             team_id=team_id,
         )
 
@@ -1145,7 +1152,7 @@ def create_app(
         return _dashboard().recent_analyses(
             principal_id=principal.user_id,
             client_id=principal.client_id,
-            deal_ids=sorted(principal.deal_ids),
+            deal_ids=principal.deal_list(),
             limit=limit,
         )
 
@@ -1156,7 +1163,7 @@ def create_app(
         return _dashboard().usage(
             principal_id=principal.user_id,
             client_id=principal.client_id,
-            deal_ids=sorted(principal.deal_ids),
+            deal_ids=principal.deal_list(),
         )
 
     @app.get("/bff/rules/changelog")
@@ -1202,18 +1209,30 @@ def create_app(
         The dashboard store enforces the fund boundary (404 outside the fund);
         the BFF only supplies the principal's fund id.
         """
-        financials = body.adjusted_financials
-        if financials is None:
-            # Manual form path: the BFF owns the canonical payload shape.
+        deal_id = body.deal_id
+        if body.run_id is not None:
+            run = _agents().get_run(body.run_id)
+            deal_id = str(run.get("deal_id") or "")
+            _deal_scoped(principal, deal_id)  # a run outside my deals is a 403
+            financials = run.get("adjusted_financials")
+            if not isinstance(financials, dict) or run.get("status") not in {
+                "completed",
+                "partial",
+            }:
+                raise HTTPException(409, "run has not produced adjusted financials yet")
+        else:
+            # Manual form path: the BFF owns the canonical payload shape and
+            # marks it unverified (MANUAL_STATUS) so it is labelled and unbilled.
             reported = {"deal_id": company_id, "ebitda": body.ebitda, "revenue": body.revenue}
             financials = {
                 "deal_id": company_id,
-                "run_id": f"monitor-{body.period}",
+                "run_id": f"manual-{body.period}",
+                "status": "unverified",
                 "reported": reported,
                 "adjusted": dict(reported),
                 "adjustments": [],
                 "flags": [],
-                "confidence": 1.0,
+                "confidence": 0.0,
             }
         try:
             return _dashboard().record_snapshot(
@@ -1221,7 +1240,7 @@ def create_app(
                 fund_id=principal.client_id,
                 period=body.period,
                 adjusted_financials=financials,
-                deal_id=body.deal_id,
+                deal_id=deal_id,
             )
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code in (404, 422):

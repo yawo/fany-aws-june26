@@ -716,7 +716,9 @@ def _dashboard_headers(
     deal_ids: list[str] | None,
 ) -> dict[str, str]:
     headers = {"X-Principal-Id": principal_id, "X-Client-Id": client_id}
-    if deal_ids:
+    if deal_ids is not None:
+        # Sent even when empty: an empty allow-list means "no deals", and an
+        # omitted header would read as "all deals" (REVIEW_OPUS_OCT M1).
         headers["X-Deal-Ids"] = ",".join(deal_ids)
     return headers
 

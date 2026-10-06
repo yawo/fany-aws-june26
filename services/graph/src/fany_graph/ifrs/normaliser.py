@@ -37,6 +37,11 @@ REVIEW_THRESHOLD: float = 0.7
 #: Below this fuzzy ratio the deterministic map is treated as no match.
 FUZZY_MIN_RATIO: float = 0.6
 
+#: A fuzzy match is accepted only this close to a known label (plurals,
+#: punctuation, OCR spacing); looser matches go to review. At 0.7 the real
+#: Wirecard filings mapped "Customer relationships" to D&A.
+FUZZY_ACCEPT_RATIO: float = 0.85
+
 #: Default data root: ``FANY_IFRS_DATA_ROOT`` or the repo's ``data/ifrs``.
 #: Overridable for tests via the constructor.
 DEFAULT_DATA_ROOT = ifrs_data_root()
@@ -136,7 +141,13 @@ class IFRSNormaliser:
         self._folded = [(self._fold(m.reported_label), m) for m in self._mappings]
         self._by_scope = {}
         for folded, m in self._folded:
-            for key in ((m.jurisdiction, m.statement, folded), (m.jurisdiction, folded), (folded,)):
+            for key in (
+                (m.jurisdiction, m.statement, folded),
+                (m.jurisdiction, folded),
+                (folded,),
+                ("~", m.statement, self._compact(folded)),
+                ("~", self._compact(folded)),
+            ):
                 self._by_scope.setdefault(key, m)
         self._loaded = True
         log.debug(
@@ -153,6 +164,43 @@ class IFRSNormaliser:
         nfkd = unicodedata.normalize("NFKD", text)
         folded = "".join(c for c in nfkd if not unicodedata.combining(c))
         return " ".join(folded.lower().split())
+
+    #: Words whose swap flips a line's meaning; fuzzy matching never crosses them
+    #: ("Earnings after tax" must not become ProfitBeforeTax).
+    _OPPOSITES: tuple[tuple[str, str], ...] = (
+        ("before", "after"),
+        ("vor", "nach"),
+        ("avant", "apres"),
+        ("voor", "na"),
+        ("current", "noncurrent"),
+    )
+
+    @classmethod
+    def _opposed(cls, a: str, b: str) -> bool:
+        """True when ``a`` and ``b`` sit on opposite sides of an opposite pair."""
+
+        def has(words: list[str], token: str) -> bool:
+            # Short tokens ("vor", "na") must be whole words, not substrings.
+            return any(w == token if len(token) <= 4 else token in w for w in words)
+
+        def side(text: str, x: str, y: str) -> str | None:
+            words = text.replace("-", "").split()
+            if has(words, y):  # y first: "noncurrent" contains "current"
+                return y
+            return x if has(words, x) else None
+
+        for x, y in cls._OPPOSITES:
+            sa, sb = side(a, x, y), side(b, x, y)
+            if sa and sb and sa != sb:
+                return True
+        # A subtotal only matches a subtotal: "Total non-current assets" is
+        # not "Impairment of non-current assets".
+        totals = ("total", "summe", "totaal", "gesamt", "sous-total")
+        return any(t in a for t in totals) != any(t in b for t in totals)
+
+    @staticmethod
+    def _compact(folded: str) -> str:
+        return "".join(c for c in folded if c.isalnum())
 
     @staticmethod
     def _ratio(a: str, b: str) -> float:
@@ -200,7 +248,7 @@ class IFRSNormaliser:
         # 2. Fuzzy match against mappings (same jurisdiction+statement) then the
         #    canonical taxonomy.
         fuzzy = self._fuzzy(reported_label, jx, stmt)
-        if fuzzy is not None and fuzzy[1] >= FUZZY_MIN_RATIO:
+        if fuzzy is not None and fuzzy[1] >= FUZZY_ACCEPT_RATIO:
             canonical, confidence, rule_id = fuzzy
             result = self._finish(
                 reported_label, jurisdiction, statement, canonical, confidence, rule_id, "fuzzy"
@@ -223,6 +271,21 @@ class IFRSNormaliser:
             )
             get_coverage_stats().record(via=result.via, status=result.status)
             return result
+        if fuzzy is not None and fuzzy[1] >= FUZZY_MIN_RATIO:
+            # A near miss is recorded for review, never used as the mapping.
+            result = NormalisationResult(
+                reported_label=reported_label,
+                jurisdiction=jurisdiction,
+                statement=statement,
+                canonical_ifrs=None,
+                confidence=fuzzy[1],
+                rule_id=fuzzy[2],
+                status="pending_review",
+                via="fuzzy",
+                ifrs_mapping_version=self.ifrs_mapping_version,
+            )
+            get_coverage_stats().record(via=result.via, status=result.status)
+            return result
         result = self._no_match(reported_label, jurisdiction, statement, "none")
         get_coverage_stats().record(via=result.via, status=result.status)
         return result
@@ -231,7 +294,16 @@ class IFRSNormaliser:
     def _deterministic(self, label: str, jx: str, stmt: str) -> _Mapping | None:
         """Exact folded match: scoped (jx+statement), then jx, then any jurisdiction."""
         folded = self._fold(label)
-        for key in ((jx, stmt, folded), (jx, folded), (folded,)):
+        compact = self._compact(folded)
+        # The last two keys ignore spaces/punctuation: OCR often drops spaces
+        # ("Otheroperatingexpenses").
+        for key in (
+            (jx, stmt, folded),
+            (jx, folded),
+            (folded,),
+            ("~", stmt, compact),
+            ("~", compact),
+        ):
             hit = self._by_scope.get(key)
             if hit is not None:
                 return hit
@@ -248,6 +320,8 @@ class IFRSNormaliser:
         ]
         for scope in scopes:
             for mapped, m in scope:
+                if self._opposed(folded, mapped):
+                    continue
                 r = self._ratio(folded, mapped)
                 if best is None or r > best[1]:
                     best = (m.canonical_ifrs, r, m.rule_id)
@@ -256,6 +330,8 @@ class IFRSNormaliser:
         # Also fuzzy against the canonical names themselves (handles labels
         # that already use the canonical English term but in a different case).
         for name in self._canonical_names:
+            if self._opposed(folded, self._fold(name)):
+                continue
             r = self._ratio(folded, self._fold(name))
             if best is None or r > best[1]:
                 best = (name, r, None)

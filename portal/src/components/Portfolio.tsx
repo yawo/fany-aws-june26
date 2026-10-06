@@ -50,6 +50,7 @@ export function Portfolio() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [period, setPeriod] = useState("");
   const [ebitda, setEbitda] = useState("");
+  const [runId, setRunId] = useState("");
   const { push } = useToast();
 
   const load = useCallback(async () => {
@@ -93,20 +94,31 @@ export function Portfolio() {
 
   async function addSnapshot(companyId: string) {
     const value = Number(ebitda);
+    const fromRun = runId.trim() !== "";
     // Number("") === 0, so an empty field must be rejected explicitly — a
     // blank EBITDA silently recorded as 0 would corrupt the trend.
-    if (!period.trim() || ebitda.trim() === "" || !Number.isFinite(value)) {
-      push("error", "Period and a numeric adjusted EBITDA are required");
+    if (!period.trim() || (!fromRun && (ebitda.trim() === "" || !Number.isFinite(value)))) {
+      push("error", "Period plus either the quarter's engine run id or a manual EBITDA");
       return;
     }
     setBusy(true);
     try {
-      // The material content of a monitoring snapshot is the adjusted-EBITDA
-      // trend; the BFF builds the canonical payload from this number.
-      await uploadSnapshot(companyId, period.trim(), value);
-      push("success", `Snapshot ${period.trim()} recorded`);
+      // Engine path: the quarter's filing was run through Fany; the BFF reads
+      // the run's adjusted financials. Manual figures are kept as unverified.
+      await uploadSnapshot(
+        companyId,
+        period.trim(),
+        fromRun ? { runId: runId.trim() } : { ebitda: value },
+      );
+      push(
+        fromRun ? "success" : "info",
+        fromRun
+          ? `Snapshot ${period.trim()} recorded from the engine run`
+          : `Snapshot ${period.trim()} recorded as UNVERIFIED (manual figure, not billed)`,
+      );
       setPeriod("");
       setEbitda("");
+      setRunId("");
       setOpenId(null);
       await load();
     } catch (err) {
@@ -144,6 +156,9 @@ export function Portfolio() {
           <span className="fany-deal-context__label">Monitoring</span>
           <span className="fany-deal-context__company">
             {billing.active_companies} {billing.active_companies === 1 ? "company" : "companies"}
+            {billing.billable_companies !== undefined &&
+              billing.billable_companies < billing.active_companies &&
+              ` (${billing.billable_companies} engine-monitored, billed)`}
           </span>
           <span className="fany-badge fany-badge--info">{eur(billing.charge_cents)}/mo</span>
           <span style={{ color: "var(--text-tertiary)", fontSize: "0.78rem" }}>
@@ -235,9 +250,17 @@ export function Portfolio() {
                           onChange={(e) => setPeriod(e.target.value)}
                         />
                         <input
+                          aria-label="Engine run id"
+                          placeholder="Run id of the quarter's filing"
+                          value={runId}
+                          onChange={(e) => setRunId(e.target.value)}
+                        />
+                        <span style={{ color: "#6b7280" }}>or</span>
+                        <input
                           aria-label="Adjusted EBITDA"
                           type="number"
-                          placeholder="Adjusted EBITDA"
+                          placeholder="Manual EBITDA (unverified)"
+                          title="Typed figures are labelled unverified and are not billed"
                           value={ebitda}
                           onChange={(e) => setEbitda(e.target.value)}
                         />

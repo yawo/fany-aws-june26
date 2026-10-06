@@ -6,6 +6,7 @@
       {
         "canonical_ifrs": "Revenue",
         "currency": "EUR",
+        "page": 3,
         "period": "2016",
         "reported_label": "Umsatzerl\u00f6se",
         "source_document_ulid": "01J0DOCWIREAR201600000001",
@@ -16,6 +17,7 @@
       {
         "canonical_ifrs": "OperatingProfitOrLoss",
         "currency": "EUR",
+        "page": 3,
         "period": "2016",
         "reported_label": "Betriebsergebnis",
         "source_document_ulid": "01J0DOCWIREAR201600000001",
@@ -26,6 +28,7 @@
       {
         "canonical_ifrs": "ProfitForThePeriod",
         "currency": "EUR",
+        "page": 3,
         "period": "2016",
         "reported_label": "Jahres\u00fcberschuss",
         "source_document_ulid": "01J0DOCWIREAR201600000001",
@@ -36,6 +39,7 @@
       {
         "canonical_ifrs": "CashFlowFromOperatingActivities",
         "currency": "EUR",
+        "page": 4,
         "period": "2016",
         "reported_label": "Cashflow aus betrieblicher T\u00e4tigkeit",
         "source_document_ulid": "01J0DOCWIREAR201600000001",
@@ -46,6 +50,7 @@
       {
         "canonical_ifrs": "Revenue",
         "currency": "EUR",
+        "page": 4,
         "period": "2017",
         "reported_label": "Umsatzerl\u00f6se",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -56,6 +61,7 @@
       {
         "canonical_ifrs": "OtherOperatingIncome",
         "currency": "EUR",
+        "page": 4,
         "period": "2017",
         "reported_label": "Sonstige betriebliche Ertr\u00e4ge",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -66,6 +72,7 @@
       {
         "canonical_ifrs": "CostOfMaterials",
         "currency": "EUR",
+        "page": 4,
         "period": "2017",
         "reported_label": "Materialaufwand",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -76,6 +83,7 @@
       {
         "canonical_ifrs": "PersonnelExpense",
         "currency": "EUR",
+        "page": 4,
         "period": "2017",
         "reported_label": "Personalaufwand",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -86,6 +94,7 @@
       {
         "canonical_ifrs": "DepreciationAndAmortisation",
         "currency": "EUR",
+        "page": 4,
         "period": "2017",
         "reported_label": "Abschreibungen auf immaterielle Verm\u00f6gensgegenst\u00e4nde",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -96,6 +105,7 @@
       {
         "canonical_ifrs": "OtherOperatingExpense",
         "currency": "EUR",
+        "page": 4,
         "period": "2017",
         "reported_label": "Sonstige betriebliche Aufwendungen",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -106,6 +116,7 @@
       {
         "canonical_ifrs": "OperatingProfitOrLoss",
         "currency": "EUR",
+        "page": 4,
         "period": "2017",
         "reported_label": "Betriebsergebnis",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -116,6 +127,7 @@
       {
         "canonical_ifrs": "NetFinancialResult",
         "currency": "EUR",
+        "page": 4,
         "period": "2017",
         "reported_label": "Finanzergebnis",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -126,6 +138,7 @@
       {
         "canonical_ifrs": "ProfitBeforeTax",
         "currency": "EUR",
+        "page": 4,
         "period": "2017",
         "reported_label": "Ergebnis vor Steuern",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -136,6 +149,7 @@
       {
         "canonical_ifrs": "IncomeTaxExpense",
         "currency": "EUR",
+        "page": 4,
         "period": "2017",
         "reported_label": "Steuern vom Einkommen und Ertrag",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -146,6 +160,7 @@
       {
         "canonical_ifrs": "ProfitForThePeriod",
         "currency": "EUR",
+        "page": 4,
         "period": "2017",
         "reported_label": "Jahres\u00fcberschuss",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -156,6 +171,7 @@
       {
         "canonical_ifrs": "CashFlowFromOperatingActivities",
         "currency": "EUR",
+        "page": 5,
         "period": "2017",
         "reported_label": "Cashflow aus betrieblicher T\u00e4tigkeit",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -166,6 +182,7 @@
       {
         "canonical_ifrs": "CapitalExpenditure",
         "currency": "EUR",
+        "page": 5,
         "period": "2017",
         "reported_label": "Auszahlungen f\u00fcr Sachanlagen",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -176,6 +193,7 @@
       {
         "canonical_ifrs": "DividendsPaid",
         "currency": "EUR",
+        "page": 5,
         "period": "2017",
         "reported_label": "Gezahlte Dividenden",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -186,6 +204,7 @@
       {
         "canonical_ifrs": "Goodwill",
         "currency": "EUR",
+        "page": 6,
         "period": "2017",
         "reported_label": "Goodwill",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -196,6 +215,7 @@
       {
         "canonical_ifrs": "PropertyPlantAndEquipment",
         "currency": "EUR",
+        "page": 6,
         "period": "2017",
         "reported_label": "Sachanlagen",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -206,6 +226,7 @@
       {
         "canonical_ifrs": "TotalEquity",
         "currency": "EUR",
+        "page": 6,
         "period": "2017",
         "reported_label": "Eigenkapital",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -216,6 +237,7 @@
       {
         "canonical_ifrs": "Revenue",
         "currency": "EUR",
+        "page": 4,
         "period": "2018",
         "reported_label": "Umsatzerl\u00f6se",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -226,6 +248,7 @@
       {
         "canonical_ifrs": "OtherOperatingIncome",
         "currency": "EUR",
+        "page": 4,
         "period": "2018",
         "reported_label": "Sonstige betriebliche Ertr\u00e4ge",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -236,6 +259,7 @@
       {
         "canonical_ifrs": "CostOfMaterials",
         "currency": "EUR",
+        "page": 4,
         "period": "2018",
         "reported_label": "Materialaufwand",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -246,6 +270,7 @@
       {
         "canonical_ifrs": "PersonnelExpense",
         "currency": "EUR",
+        "page": 4,
         "period": "2018",
         "reported_label": "Personalaufwand",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -256,6 +281,7 @@
       {
         "canonical_ifrs": "DepreciationAndAmortisation",
         "currency": "EUR",
+        "page": 4,
         "period": "2018",
         "reported_label": "Abschreibungen auf immaterielle Verm\u00f6gensgegenst\u00e4nde",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -266,6 +292,7 @@
       {
         "canonical_ifrs": "OtherOperatingExpense",
         "currency": "EUR",
+        "page": 4,
         "period": "2018",
         "reported_label": "Sonstige betriebliche Aufwendungen",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -276,6 +303,7 @@
       {
         "canonical_ifrs": "OperatingProfitOrLoss",
         "currency": "EUR",
+        "page": 4,
         "period": "2018",
         "reported_label": "Betriebsergebnis",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -286,6 +314,7 @@
       {
         "canonical_ifrs": "NetFinancialResult",
         "currency": "EUR",
+        "page": 4,
         "period": "2018",
         "reported_label": "Finanzergebnis",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -296,6 +325,7 @@
       {
         "canonical_ifrs": "ProfitBeforeTax",
         "currency": "EUR",
+        "page": 4,
         "period": "2018",
         "reported_label": "Ergebnis vor Steuern",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -306,6 +336,7 @@
       {
         "canonical_ifrs": "IncomeTaxExpense",
         "currency": "EUR",
+        "page": 4,
         "period": "2018",
         "reported_label": "Steuern vom Einkommen und Ertrag",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -316,6 +347,7 @@
       {
         "canonical_ifrs": "ProfitForThePeriod",
         "currency": "EUR",
+        "page": 4,
         "period": "2018",
         "reported_label": "Jahres\u00fcberschuss",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -326,6 +358,7 @@
       {
         "canonical_ifrs": "CashFlowFromOperatingActivities",
         "currency": "EUR",
+        "page": 5,
         "period": "2018",
         "reported_label": "Cashflow aus betrieblicher T\u00e4tigkeit",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -336,6 +369,7 @@
       {
         "canonical_ifrs": "CapitalExpenditure",
         "currency": "EUR",
+        "page": 5,
         "period": "2018",
         "reported_label": "Auszahlungen f\u00fcr Sachanlagen",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -346,6 +380,7 @@
       {
         "canonical_ifrs": "DividendsPaid",
         "currency": "EUR",
+        "page": 5,
         "period": "2018",
         "reported_label": "Gezahlte Dividenden",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -356,6 +391,7 @@
       {
         "canonical_ifrs": "Goodwill",
         "currency": "EUR",
+        "page": 6,
         "period": "2018",
         "reported_label": "Goodwill",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -366,6 +402,7 @@
       {
         "canonical_ifrs": "PropertyPlantAndEquipment",
         "currency": "EUR",
+        "page": 6,
         "period": "2018",
         "reported_label": "Sachanlagen",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -376,6 +413,7 @@
       {
         "canonical_ifrs": "TotalEquity",
         "currency": "EUR",
+        "page": 6,
         "period": "2018",
         "reported_label": "Eigenkapital",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -634,6 +672,7 @@
       {
         "canonical_ifrs": "Revenue",
         "currency": "EUR",
+        "page": 3,
         "period": "2016",
         "reported_label": "Umsatzerl\u00f6se",
         "source_document_ulid": "01J0DOCWIREAR201600000001",
@@ -644,6 +683,7 @@
       {
         "canonical_ifrs": "OperatingProfitOrLoss",
         "currency": "EUR",
+        "page": 3,
         "period": "2016",
         "reported_label": "Betriebsergebnis",
         "source_document_ulid": "01J0DOCWIREAR201600000001",
@@ -654,6 +694,7 @@
       {
         "canonical_ifrs": "ProfitForThePeriod",
         "currency": "EUR",
+        "page": 3,
         "period": "2016",
         "reported_label": "Jahres\u00fcberschuss",
         "source_document_ulid": "01J0DOCWIREAR201600000001",
@@ -664,6 +705,7 @@
       {
         "canonical_ifrs": "CashFlowFromOperatingActivities",
         "currency": "EUR",
+        "page": 4,
         "period": "2016",
         "reported_label": "Cashflow aus betrieblicher T\u00e4tigkeit",
         "source_document_ulid": "01J0DOCWIREAR201600000001",
@@ -674,6 +716,7 @@
       {
         "canonical_ifrs": "Revenue",
         "currency": "EUR",
+        "page": 4,
         "period": "2017",
         "reported_label": "Umsatzerl\u00f6se",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -684,6 +727,7 @@
       {
         "canonical_ifrs": "OtherOperatingIncome",
         "currency": "EUR",
+        "page": 4,
         "period": "2017",
         "reported_label": "Sonstige betriebliche Ertr\u00e4ge",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -694,6 +738,7 @@
       {
         "canonical_ifrs": "CostOfMaterials",
         "currency": "EUR",
+        "page": 4,
         "period": "2017",
         "reported_label": "Materialaufwand",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -704,6 +749,7 @@
       {
         "canonical_ifrs": "PersonnelExpense",
         "currency": "EUR",
+        "page": 4,
         "period": "2017",
         "reported_label": "Personalaufwand",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -714,6 +760,7 @@
       {
         "canonical_ifrs": "DepreciationAndAmortisation",
         "currency": "EUR",
+        "page": 4,
         "period": "2017",
         "reported_label": "Abschreibungen auf immaterielle Verm\u00f6gensgegenst\u00e4nde",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -724,6 +771,7 @@
       {
         "canonical_ifrs": "OtherOperatingExpense",
         "currency": "EUR",
+        "page": 4,
         "period": "2017",
         "reported_label": "Sonstige betriebliche Aufwendungen",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -734,6 +782,7 @@
       {
         "canonical_ifrs": "OperatingProfitOrLoss",
         "currency": "EUR",
+        "page": 4,
         "period": "2017",
         "reported_label": "Betriebsergebnis",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -744,6 +793,7 @@
       {
         "canonical_ifrs": "NetFinancialResult",
         "currency": "EUR",
+        "page": 4,
         "period": "2017",
         "reported_label": "Finanzergebnis",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -754,6 +804,7 @@
       {
         "canonical_ifrs": "ProfitBeforeTax",
         "currency": "EUR",
+        "page": 4,
         "period": "2017",
         "reported_label": "Ergebnis vor Steuern",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -764,6 +815,7 @@
       {
         "canonical_ifrs": "IncomeTaxExpense",
         "currency": "EUR",
+        "page": 4,
         "period": "2017",
         "reported_label": "Steuern vom Einkommen und Ertrag",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -774,6 +826,7 @@
       {
         "canonical_ifrs": "ProfitForThePeriod",
         "currency": "EUR",
+        "page": 4,
         "period": "2017",
         "reported_label": "Jahres\u00fcberschuss",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -784,6 +837,7 @@
       {
         "canonical_ifrs": "CashFlowFromOperatingActivities",
         "currency": "EUR",
+        "page": 5,
         "period": "2017",
         "reported_label": "Cashflow aus betrieblicher T\u00e4tigkeit",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -794,6 +848,7 @@
       {
         "canonical_ifrs": "CapitalExpenditure",
         "currency": "EUR",
+        "page": 5,
         "period": "2017",
         "reported_label": "Auszahlungen f\u00fcr Sachanlagen",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -804,6 +859,7 @@
       {
         "canonical_ifrs": "DividendsPaid",
         "currency": "EUR",
+        "page": 5,
         "period": "2017",
         "reported_label": "Gezahlte Dividenden",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -814,6 +870,7 @@
       {
         "canonical_ifrs": "Goodwill",
         "currency": "EUR",
+        "page": 6,
         "period": "2017",
         "reported_label": "Goodwill",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -824,6 +881,7 @@
       {
         "canonical_ifrs": "PropertyPlantAndEquipment",
         "currency": "EUR",
+        "page": 6,
         "period": "2017",
         "reported_label": "Sachanlagen",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -834,6 +892,7 @@
       {
         "canonical_ifrs": "TotalEquity",
         "currency": "EUR",
+        "page": 6,
         "period": "2017",
         "reported_label": "Eigenkapital",
         "source_document_ulid": "01J0DOCWIREAR201700000001",
@@ -844,6 +903,7 @@
       {
         "canonical_ifrs": "Revenue",
         "currency": "EUR",
+        "page": 4,
         "period": "2018",
         "reported_label": "Umsatzerl\u00f6se",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -854,6 +914,7 @@
       {
         "canonical_ifrs": "OtherOperatingIncome",
         "currency": "EUR",
+        "page": 4,
         "period": "2018",
         "reported_label": "Sonstige betriebliche Ertr\u00e4ge",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -864,6 +925,7 @@
       {
         "canonical_ifrs": "CostOfMaterials",
         "currency": "EUR",
+        "page": 4,
         "period": "2018",
         "reported_label": "Materialaufwand",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -874,6 +936,7 @@
       {
         "canonical_ifrs": "PersonnelExpense",
         "currency": "EUR",
+        "page": 4,
         "period": "2018",
         "reported_label": "Personalaufwand",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -884,6 +947,7 @@
       {
         "canonical_ifrs": "DepreciationAndAmortisation",
         "currency": "EUR",
+        "page": 4,
         "period": "2018",
         "reported_label": "Abschreibungen auf immaterielle Verm\u00f6gensgegenst\u00e4nde",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -894,6 +958,7 @@
       {
         "canonical_ifrs": "OtherOperatingExpense",
         "currency": "EUR",
+        "page": 4,
         "period": "2018",
         "reported_label": "Sonstige betriebliche Aufwendungen",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -904,6 +969,7 @@
       {
         "canonical_ifrs": "OperatingProfitOrLoss",
         "currency": "EUR",
+        "page": 4,
         "period": "2018",
         "reported_label": "Betriebsergebnis",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -914,6 +980,7 @@
       {
         "canonical_ifrs": "NetFinancialResult",
         "currency": "EUR",
+        "page": 4,
         "period": "2018",
         "reported_label": "Finanzergebnis",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -924,6 +991,7 @@
       {
         "canonical_ifrs": "ProfitBeforeTax",
         "currency": "EUR",
+        "page": 4,
         "period": "2018",
         "reported_label": "Ergebnis vor Steuern",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -934,6 +1002,7 @@
       {
         "canonical_ifrs": "IncomeTaxExpense",
         "currency": "EUR",
+        "page": 4,
         "period": "2018",
         "reported_label": "Steuern vom Einkommen und Ertrag",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -944,6 +1013,7 @@
       {
         "canonical_ifrs": "ProfitForThePeriod",
         "currency": "EUR",
+        "page": 4,
         "period": "2018",
         "reported_label": "Jahres\u00fcberschuss",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -954,6 +1024,7 @@
       {
         "canonical_ifrs": "CashFlowFromOperatingActivities",
         "currency": "EUR",
+        "page": 5,
         "period": "2018",
         "reported_label": "Cashflow aus betrieblicher T\u00e4tigkeit",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -964,6 +1035,7 @@
       {
         "canonical_ifrs": "CapitalExpenditure",
         "currency": "EUR",
+        "page": 5,
         "period": "2018",
         "reported_label": "Auszahlungen f\u00fcr Sachanlagen",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -974,6 +1046,7 @@
       {
         "canonical_ifrs": "DividendsPaid",
         "currency": "EUR",
+        "page": 5,
         "period": "2018",
         "reported_label": "Gezahlte Dividenden",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -984,6 +1057,7 @@
       {
         "canonical_ifrs": "Goodwill",
         "currency": "EUR",
+        "page": 6,
         "period": "2018",
         "reported_label": "Goodwill",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -994,6 +1068,7 @@
       {
         "canonical_ifrs": "PropertyPlantAndEquipment",
         "currency": "EUR",
+        "page": 6,
         "period": "2018",
         "reported_label": "Sachanlagen",
         "source_document_ulid": "01J0DOCWIREAR201800000001",
@@ -1004,6 +1079,7 @@
       {
         "canonical_ifrs": "TotalEquity",
         "currency": "EUR",
+        "page": 6,
         "period": "2018",
         "reported_label": "Eigenkapital",
         "source_document_ulid": "01J0DOCWIREAR201800000001",

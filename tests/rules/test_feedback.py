@@ -8,7 +8,7 @@ from fany_rules.rule import FeedbackRequest, RuleStatus
 
 def test_rejected_feedback_stages_new_version(runner, active_store) -> None:
     rule_id = "cfi.expense.add_back.one_off"
-    rule_version = "1.1.0"
+    rule_version = "1.2.0"
     before = active_store.current_release()
     assert before is not None
     assert before.active

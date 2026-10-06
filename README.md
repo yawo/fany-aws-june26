@@ -10,9 +10,15 @@ reported financials into adjusted financials that reflect economic reality
 rather than accounting presentation**. That adjusted-financials layer is the gap
 no current player has solved.
 
-The reference case is **Wirecard AG 2016–2018**: Fany runs the full stack on the
-public filings and surfaces the four red flags human analysts missed or
-ignored, with every number defensible back to a source.
+The reference case is **Wirecard AG 2017–2018**. `make demo-real` runs the full
+stack on the public annual-report PDFs (Docling, OCR where the PDF has no
+usable text layer). Current result: reported revenue and EBITDA match the
+published statements for both years (4/4), and **1 of the PRD's 4 red flags
+fires** (off-balance-sheet exposure), plus DSO deterioration and goodwill
+risk. The silent three are explained, with numbers, in
+[`docs/demo/wirecard_real_result.md`](docs/demo/wirecard_real_result.md). That
+is the honest baseline; the synthetic dataset used by the regression suite is
+not evidence of what Fany finds in real filings.
 
 ---
 
@@ -61,7 +67,9 @@ precision on a false foundation.
   from hanging the entire run.
 - **Rules engine** (Layer 4, `AGENTS_04`) — versioned, auditable, immutable
   rules (`(rule_id, rule_version)` is the append-only primary key); **CFI base
-  pack now 76 rules** (exceeds PRD target of 60–80); SEC/ESMA ingestion script
+  pack of 75 rules, every one reachable**: `load_pack` refuses a rule whose
+  canonicals the IFRS normaliser never emits or whose `extra` keys extraction
+  never writes (REVIEW_OPUS_OCT C4); SEC/ESMA ingestion script
   ready for bulk corpus import; frozen Python DSL operator vocabulary validated
   at load time; release lifecycle with rollback.
 - **Financial models** (Layer 5, `AGENTS_07`) — DCF + LBO populated
@@ -81,9 +89,10 @@ precision on a false foundation.
   behind a thin auth-aware BFF; signed HMAC bearer tokens (OIDC is the
   documented upgrade path); upload, workspace, knowledge-graph explorer,
   simulator, red-flags, audit-trail browser.
-- **Wirecard demo & EU AI Act pack** (`AGENTS_11`) — full pipeline on the
-  public 2016–2018 filings surfacing all four PRD red flags; the M9 gate and
-  the compliance evidence pack assembled in `docs/compliance/eu_ai_act.md`.
+- **Wirecard demo & EU AI Act pack** (`AGENTS_11`) — `make demo-real` runs the
+  real 2017/2018 PDFs (the M9 gate, result in `docs/demo/wirecard_real_result.md`);
+  `tests/e2e/test_wirecard_synthetic.py` is the hand-built regression fixture;
+  the compliance evidence pack is in `docs/compliance/eu_ai_act.md`.
 
 ### Platform & workspace services (AGENTS_12–19, PLAN_ADDITION_1)
 
@@ -170,7 +179,8 @@ precision on a false foundation.
 
 ### Operator experience
 
-- **One-command proof** — `make e2e` runs the full Wirecard pipeline hermetically.
+- **One-command proof** — `make demo-real` runs the real Wirecard PDFs end to
+  end; `make e2e` runs the synthetic Wirecard regression suite hermetically.
 - **Golden snapshot regression** — `tests/e2e/golden/` guards the one-page PDF +
   adjusted-financials JSON baseline; regenerate with `FANY_REGEN_GOLDEN=1`.
 - **Hermetic-by-default services** — every new platform service boots against
@@ -193,7 +203,7 @@ explanation of the deer-flow placeholder and LLM routing strategy.
 
 ## Content Tasks (M3, M4)
 
-Two content tasks remain from FULL_REVIEW_3.md, requiring external data access:
+Two content tasks remain from `docs/history/FULL_REVIEW_3.md`, requiring external data access:
 
 ### M3 — SEC Corpus Batch Ingest
 
@@ -248,10 +258,10 @@ Damodaran's annual January publication cycle.
 ## Key docs
 
 - `PRD.md` — product requirements (five strategy sessions, ICP, moat, pricing).
-- `PLAN.md` — master build plan, milestones M1–M9, work-package dependency graph.
-- `PLAN_ADDITION_1.md` — platform-services extension (AGENTS_12–19 + §15 notifications).
-- `EXEC.md` — wave-based execution strategy.
-- `AGENTS_00.md` … `AGENTS_19.md` — self-contained, testable work packages.
+- `SETUP.md` — local setup, the compose stack, running the app.
+- `docs/history/` — the build history: plans (`PLAN*.md`, `EXEC.md`), work
+  packages (`AGENTS_00–19.md`) and every review (`FULL_REVIEW_*`, `FABLE_*`,
+  `REVIEW_OPUS_OCT.md`).
 - `docs/architecture.md` — the layered architecture + every agent slice + schema migrations.
 - `docs/llm_routing.md` — **NEW: LLM routing strategy, deer-flow explanation, circuit-breaker docs**.
 - `docs/compliance/eu_ai_act.md` — Art. 9–15 obligation → artifact map.
@@ -264,7 +274,7 @@ Damodaran's annual January publication cycle.
 - `docs/demo/wirecard_demo.md` — the 60-second one-page + drill-down.
 - `docs/rules_dsl_decision.md` — the DSL analysis (M4 gate).
 - `docs/api/*.yaml` — OpenAPI specs (agents, graph, portal).
-- `FULL_REVIEW_3.md` — compliance audit, all P1/P2 gaps closed, remaining content tasks.
+- `docs/demo/wirecard_real_result.md` — what Fany finds in the real Wirecard filings.
 
 ---
 
@@ -276,10 +286,11 @@ Damodaran's annual January publication cycle.
 
 ```
 fany/
-├── infra/                # Docker Compose base infra + dev overrides + Dockerfiles
-│   ├── docker-compose.yml         # base stack (28 services)
-│   ├── docker-compose.dev.yml     # hot-reload overrides
-│   ├── Dockerfile.*               # one per service (20 images)
+├── infra/                # Docker Compose stack + the app image
+│   ├── docker-compose.yml         # 6 containers: app, worker, postgres, falkordb, minio, redis
+│   ├── docker-compose.dev.yml     # source mounts + restart-on-change
+│   ├── app_main.py                # every service in ONE process (REVIEW_OPUS_OCT H2)
+│   ├── Dockerfile.app             # the app image
 │   ├── init/                      # SQL init scripts per service schema
 │   ├── arq_worker.py              # arq scheduler + cron jobs
 │   ├── smoke.py                   # health/readiness service
@@ -302,17 +313,15 @@ fany/
 │   ├── admin/             # admin panel service (AGENTS_14)
 │   ├── auth/              # auth & RBAC + MFA/SSO (AGENTS_15 + AGENTS_16)
 │   ├── billing/           # Stripe billing service (AGENTS_16)
-│   ├── teams/             # teams service (AGENTS_17)
-│   ├── integrations/      # webhooks, data rooms, API keys (AGENTS_18)
-│   ├── branding/          # white-label: branding, custom domains, email templates (AGENTS_19)
 │   └── notifications/     # notification inbox service (PLAN_ADDITION_1 §15)
+├── deferred/             # built + tested, NOT deployed (teams, integrations, branding)
 ├── portal/               # React 19 + TypeScript client portal (Vite SPA)
 ├── data/                 # Rules, datasets, fixtures
-│   ├── rules/             # CFI base pack (76 rules), sec/, esma/
-│   ├── datasets/          # Wirecard 2016–2018, Damodaran fixtures
+│   ├── rules/             # CFI base pack (75 reachable rules), sec/, esma/
+│   ├── datasets/          # Wirecard (real-PDF manifest + synthetic fixture), Damodaran
 │   └── ifrs/              # canonical IFRS taxonomy + mappings
 ├── tests/                # Unit, integration, e2e tests
-│   └── e2e/               # M9 gate — Wirecard run + golden snapshot
+│   └── e2e/               # synthetic Wirecard regression + golden snapshot
 ├── docs/                 # Architecture, security, compliance, demo, ADRs
 │   ├── architecture.md
 │   ├── adr/               # architecture decision records
@@ -320,11 +329,10 @@ fany/
 │   ├── audit/             # audit trail schema, Presidio config
 │   ├── agents/            # per-specialist detection catalogues
 │   └── api/               # OpenAPI specs (agents, graph, portal)
-├── AGENTS_00.md … AGENTS_19.md   # self-contained work packages (one per agent)
-├── PLAN.md               # master build plan + milestones M1–M9
-├── PLAN_ADDITION_1.md    # platform services extension (AGENTS_12–19 + §15)
-├── EXEC.md               # wave-based execution strategy
+│   └── history/           # plans, work packages and reviews (build history)
+├── scripts/demo_real_wirecard.py  # `make demo-real`: the real-PDF M9 gate
 ├── PRD.md                # product requirements (five strategy sessions)
+├── SETUP.md              # setup + running the stack
 ├── Makefile             # up/down/test/lint/typecheck/e2e/smoke targets
 └── pyproject.toml       # uv workspace root
 ```
@@ -371,7 +379,8 @@ make up                             # docker compose up -d
 make lint                           # ruff
 make typecheck                      # mypy --strict on packages/ + services/
 make test                           # pytest (hermetic; skips infra/load-gated)
-make e2e                            # the M9 gate — full Wirecard run
+make demo-real                      # the M9 gate — Fany on the real Wirecard PDFs
+make e2e                            # synthetic Wirecard regression suite
 ```
 
 For a full, step-by-step developer setup (prerequisites, env, LLM provider,
@@ -382,22 +391,23 @@ tests, troubleshooting), see **`SETUP.md`**.
 
 ## The M9 gate
 
-The single source of truth for "done" (`PLAN.md §7`) is the Wirecard end-to-end
-run:
+The gate is Fany on the **real** Wirecard 2017 and 2018 annual reports
+(REVIEW_OPUS_OCT C6):
 
 ```bash
-docker compose -f infra/docker-compose.yml up -d --build
-make e2e                            # REQUIRES_INFRA=1 uv run pytest tests/e2e -v
+make demo-real    # downloads the public PDFs (SHA-256 pinned), Docling + OCR,
+                  # full pipeline, writes docs/demo/wirecard_real_result.md
 ```
 
-The gate proves: full pipeline → valid `AdjustedFinancials` → **all four** PRD
-red flags surfaced (related-party concentration, revenue-vs-cashflow divergence,
-off-balance-sheet exposure, auditor language deviation) → one-page + analysis
-pack PDFs → signed audit export JSON → EU AI Act compliance pack.
+It reports reported revenue/EBITDA against the published statements and
+which of the four PRD red flags fire, with page citations. It is published
+as it comes out: today 4/4 headline figures match and 1/4 PRD flags fire.
 
-The hermetic variant runs every service in-process with in-memory backends so the
-gate is runnable in CI without `REQUIRES_INFRA=1`. The live-container variant
-(`test_wirecard_pipeline_live_containers`) proves the docker wiring.
+`make e2e` runs the **synthetic** Wirecard regression suite
+(`tests/e2e/test_wirecard_synthetic.py`): hand-built Docling-shaped JSON and a
+keyword LLM stand-in. It locks pipeline behaviour (bridge invariant, FY2018
+EBITDA, golden snapshot); it is not evidence of what Fany finds in real
+filings.
 
 ---
 
@@ -417,12 +427,14 @@ gate is runnable in CI without `REQUIRES_INFRA=1`. The live-container variant
 | M8.6 — Dashboard | 12 | User sees deal pipeline, recent analyses, usage stats |
 | M8.7 — Settings | 13 | User saves preferences, defaults apply to new analyses |
 | M8.8 — Admin Panel | 14 | Admin manages users, credits, views audit logs |
-| M9 — Wirecard & compliance | 11 | Full Wirecard run surfaces ≥3 of 4 PRD red flags; EU AI Act evidence pack assembled |
+| M9 — Wirecard & compliance | 11 | `make demo-real` on the real PDFs: published figures reproduced, flags reported honestly (today 1/4); EU AI Act evidence pack |
+| M-Real — engine correctness | — | REVIEW_OPUS_OCT §6: bridge invariant, real-statement parser, reachable rules, LLM verdicts used, real Wirecard run, monitoring on the engine, one app |
 | M10 — Billing & MFA | 16 | Stripe checkout, subscription management, TOTP MFA |
 | M11 — Teams & Integrations | 17, 18 | Teams, webhooks, data room connectors, API keys |
 | M12 — White-label | 19 | Custom branding, custom domains, email templates |
 
-(M10–M12 are the extended roadmap from `PLAN_ADDITION_1.md` §16.)
+(M10–M12 are the extended roadmap from `docs/history/PLAN_ADDITION_1.md` §16;
+teams, integrations and white-label are built but deferred, see `deferred/`.)
 
 ---
 
@@ -432,20 +444,17 @@ gate is runnable in CI without `REQUIRES_INFRA=1`. The live-container variant
 | :-- | :-- |
 | `make install` | `uv sync` — install workspace + dev deps |
 | `make up` / `make up-dev` / `make down` | start / start with hot-reload / stop infra |
-| `make build` | build service images |
+| `make build` | build the app image |
 | `make lint` | `ruff check` on packages + services + tests |
 | `make format` | `ruff format` + `ruff check --fix` |
 | `make typecheck` | `mypy --strict` on shared packages + every service (17 services) |
 | `make test` | pytest, skipping `integration` + `load` markers |
 | `make test-integration` | `REQUIRES_INFRA=1` infra-gated tests |
 | `make load-test` | `REQUIRES_LOAD_TEST=1` perf tests |
-| `make e2e` | the M9 gate — `REQUIRES_INFRA=1 uv run pytest tests/e2e -v` |
+| `make demo-real` | the M9 gate: the real Wirecard PDFs end to end |
+| `make e2e` | synthetic Wirecard regression — `REQUIRES_INFRA=1 uv run pytest tests/e2e -v` |
 | `make portal-build` / `make portal-test` | build + test the React portal |
-| `make smoke` | smoke service `/healthz` + `/readyz` |
-| `make graph-smoke` / `agents-smoke` / `models-smoke` / `output-smoke` | core service smoke |
-| `make dashboard-smoke` / `settings-smoke` / `admin-smoke` | platform service smokes |
-| `make auth-smoke` / `billing-smoke` | auth + Stripe (mock) smokes |
-| `make teams-smoke` / `integrations-smoke` / `branding-smoke` / `notifications-smoke` | platform service smokes |
+| `make smoke` | the BFF + every in-process service's `/healthz` (inside the app container) |
 | `make portal-smoke` | portal BFF `/healthz` + `/bff/auth/token` |
 | `make ps` / `make logs` | container status / tail logs |
 
@@ -479,7 +488,8 @@ gate is runnable in CI without `REQUIRES_INFRA=1`. The live-container variant
 ## Testing
 
 - **Unit** — `make test` (~700+ tests, hermetic; in-memory backends).
-- **Hermetic E2E** — `uv run pytest tests/e2e` (37 tests; the M9 gate, in-process).
+- **Hermetic E2E** — `uv run pytest tests/e2e` (synthetic Wirecard regression, in-process).
+- **Real filings** — `make demo-real` (network + Docling; the M9 gate).
 - **Infra-gated** — `REQUIRES_INFRA=1 uv run pytest tests/infra tests/e2e` against
   live containers (compose/arq + the live Wirecard variant).
 - **Portal** — `cd portal && npm run test` (Vitest) + `npm run build`.
@@ -494,10 +504,7 @@ gate is runnable in CI without `REQUIRES_INFRA=1`. The live-container variant
 ## Key docs
 
 - `PRD.md` — product requirements (five strategy sessions, ICP, moat, pricing).
-- `PLAN.md` — master build plan, milestones M1–M9, work-package dependency graph.
-- `PLAN_ADDITION_1.md` — platform-services extension (AGENTS_12–19 + §15 notifications).
-- `EXEC.md` — wave-based execution strategy.
-- `AGENTS_00.md` … `AGENTS_19.md` — self-contained, testable work packages.
+- `docs/history/` — plans, work packages and reviews.
 - `docs/architecture.md` — the layered architecture + every agent slice.
 - `docs/compliance/eu_ai_act.md` — Art. 9–15 obligation → artifact map.
 - `docs/security.md` — secrets management + rotation procedures.
@@ -514,23 +521,31 @@ gate is runnable in CI without `REQUIRES_INFRA=1`. The live-container variant
 
 ## Status
 
-**Production-ready for controlled deployment.** All P1/P2 items from
-FULL_REVIEW_3.md are closed. The M9 gate passes hermetically with all four PRD
-red flags surfacing. The rules engine has 76 CFI rules (exceeds 60-80 target).
-Fault tolerance is production-grade (circuit-breaker, rate-limit, graceful
-degradation, timeouts).
+**Engine correctness first (REVIEW_OPUS_OCT).** Reported EBITDA is computed
+per period (EBIT + D&A or an explicit EBITDA line, never a multi-year sum);
+adjusted EBITDA is reported plus the in-scope adjustment deltas, so the bridge
+closes by construction; the statement parser reads real filings (periods,
+note columns, locale numbers, brackets, scale); all 75 CFI rules are
+reachable; every paid LLM verdict changes the flag it grades. On the real
+Wirecard PDFs the published revenue and EBITDA are reproduced exactly and 1 of
+the 4 PRD red flags fires (`docs/demo/wirecard_real_result.md`). The DCF/LBO
+range is withheld from the deal signal (`FANY_SIGNAL_VALUATION=1` shows it),
+and portfolio monitoring bills only engine-derived snapshots.
+
+Deployment is one app process (`infra/app_main.py`) plus the data stores: six
+containers. Teams, integrations, branding and SAML are deferred.
 
 The platform-services extension (AGENTS_12–19 + the §15 notifications service)
 ships as a hermetic baseline: every service boots against in-memory stores when
 its `*_DATABASE_URL` is unset, so the full platform is exercisable without a
 live Postgres, Stripe, Google, SAML IdP, or Let's Encrypt account.
 
-**Remaining content tasks** (M3, M4 from FULL_REVIEW_3.md):
+**Remaining content tasks** (M3, M4 from `docs/history/FULL_REVIEW_3.md`):
 - M3: SEC corpus batch ingest (requires EDGAR access)
 - M4: Damodaran real data refresh (requires external data)
 
-Post-MVP roadmap (portfolio monitoring, Unsloth fine-tuning) is declared in
-`PLAN.md §8` but not implemented.
+Post-MVP roadmap (Unsloth fine-tuning) is declared in
+`docs/history/PLAN.md §8` but not implemented.
 
 For anything sensitive — secrets, real LLM keys, real deal data — never commit.
 Everything flows through env vars documented in `infra/.env.example`.

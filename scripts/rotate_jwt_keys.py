@@ -105,7 +105,10 @@ def main() -> None:
     try:
         rotate(args.keys_dir, args.grace_hours)
     except ImportError:
-        print("ERROR: cryptography package required. Install: pip install cryptography", file=sys.stderr)
+        print(
+            "ERROR: cryptography package required. Install: pip install cryptography",
+            file=sys.stderr,
+        )
         sys.exit(1)
 
 

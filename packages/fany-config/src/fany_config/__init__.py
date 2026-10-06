@@ -56,6 +56,7 @@ from fany_config.feedback import (
     FeedbackDecision,
     FeedbackRecord,
     FeedbackRequest,
+    RejectionReason,
 )
 from fany_config.flag_lifecycle import (
     FlagState,
@@ -133,6 +134,7 @@ __all__ = [
     "EvidenceSourceRef",
     "ProvenanceNode",
     "ProvenanceTrace",
+    "RejectionReason",
     "ReportedFinancials",
     "ScreeningPolicy",
     "SecretProvider",

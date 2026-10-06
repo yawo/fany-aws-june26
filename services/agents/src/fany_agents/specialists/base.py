@@ -26,7 +26,7 @@ import logging
 import re
 from typing import Any, Protocol, runtime_checkable
 
-from fany_config.financials import headline_period, in_period
+from fany_config.financials import headline_period, primary_items
 
 from fany_agents.protocol import Adjustment, AgentResult, Flag
 
@@ -139,13 +139,14 @@ def line_items(graph_slice: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def current_items(graph_slice: dict[str, Any]) -> list[dict[str, Any]]:
-    """Line items of the headline (latest) period only, stable-sorted by ULID.
+    """The headline period's primary-statement line items.
 
-    Ratios like goodwill/equity or DSO must use one period's figures, never
-    several years summed (REVIEW_OPUS_OCT C1).
+    Ratios like goodwill/equity or DSO must use one period's figures from the
+    primary statements: never several years summed (REVIEW_OPUS_OCT C1), never
+    a notes table counted twice.
     """
     items = line_items(graph_slice)
-    return [dict(i) for i in in_period(items, headline_period(items))]
+    return [dict(i) for i in primary_items(items, headline_period(items))]
 
 
 def nodes_by_label(graph_slice: dict[str, Any], label: str) -> list[dict[str, Any]]:

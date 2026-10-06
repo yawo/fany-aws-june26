@@ -215,7 +215,7 @@ export async function login(
 export function whoami(): Promise<{
   user_id: string;
   client_id: string;
-  deal_ids: string[];
+  deal_ids: string[] | null;
   org_id: string;
   role: string;
 }> {
@@ -346,9 +346,13 @@ export function flags(dealId: string): Promise<{ deal_id: string; flags: FlagRow
   return request(`/bff/flags?deal_id=${encodeURIComponent(dealId)}`);
 }
 
+/** Why an output was rejected (REVIEW_OPUS_OCT H3). Required with decision=rejected. */
+export type RejectionReason = "extraction_error" | "judgment_disagreement";
+
 export function submitFeedback(body: {
   target_ulid: string;
   decision: "confirmed" | "rejected" | "modified";
+  rejection_reason?: RejectionReason;
   reason: string;
   analyst_id: string;
   deal_id?: string;
@@ -514,6 +518,8 @@ export interface PortfolioGrid {
 export interface PortfolioBilling {
   fund_id: string;
   active_companies: number;
+  /** Companies with at least one engine-derived snapshot (the only ones billed). */
+  billable_companies?: number;
   company_months: number;
   charge_cents: number;
 }
@@ -597,19 +603,23 @@ export function downloadRequestListPdf(dealId: string, language = "en"): Promise
   );
 }
 
-/** AGENTS_27: upload a quarterly monitoring snapshot for a portfolio company.
- * The form sends only the numbers it has; the BFF owns the canonical
- * AdjustedFinancials payload shape (the browser never fabricates the contract). */
+/** AGENTS_27 / REVIEW_OPUS_OCT H1: record a quarterly monitoring snapshot.
+ * Engine path: pass the completed run of the quarter's filing (`runId`); the
+ * BFF reads its AdjustedFinancials server-side. Manual path: numbers only,
+ * stored as "unverified" and never billed. The browser never sends a payload. */
 export function uploadSnapshot(
   companyId: string,
   period: string,
-  ebitda: number,
-  revenue?: number,
+  source: { runId: string } | { ebitda: number; revenue?: number },
 ): Promise<{ period: string }> {
+  const body =
+    "runId" in source
+      ? { period, run_id: source.runId }
+      : { period, ebitda: source.ebitda, ...(source.revenue !== undefined ? { revenue: source.revenue } : {}) };
   return request(`/bff/portfolio/companies/${encodeURIComponent(companyId)}/snapshot`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ period, ebitda, ...(revenue !== undefined ? { revenue } : {}) }),
+    body: JSON.stringify(body),
   });
 }
 
@@ -2322,7 +2332,13 @@ export function getOpenFlags(): Promise<{ total_open: number; deals: OpenFlagsDe
 export function setFlagStatus(
   dealId: string,
   flagId: string,
-  body: { status: string; assignee?: string; resolution_note?: string; rule_id?: string },
+  body: {
+    status: string;
+    assignee?: string;
+    resolution_note?: string;
+    rule_id?: string;
+    rejection_reason?: RejectionReason;
+  },
 ): Promise<FlagState> {
   return request(
     `/bff/deals/${encodeURIComponent(dealId)}/flags/${encodeURIComponent(flagId)}/status`,

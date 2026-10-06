@@ -31,6 +31,7 @@ def test_resolve_rejected_emits_feedback_and_audit(client) -> None:
         f"/deals/{DEAL}/flags/{FLAG}/status",
         json={
             "status": "resolved_rejected",
+            "rejection_reason": "judgment_disagreement",
             "analyst_id": "vp@fund",
             "resolution_note": "false positive: disclosed in note 14",
             "rule_id": "cfi.related_party.acquirer",

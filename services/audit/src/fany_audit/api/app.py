@@ -402,6 +402,7 @@ def create_app(
                     deal_id=deal_id,
                     rule_id=body.rule_id,
                     rule_version=body.rule_version,
+                    rejection_reason=body.rejection_reason,
                 )
             )
         return state

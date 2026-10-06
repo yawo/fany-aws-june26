@@ -34,7 +34,7 @@ def _graph_deal_a() -> dict:
                 "ifrs_confidence": 1.0,
                 "source_document_ulid": "01J0DOC_AAAAAAAAAAAAAAAAAAAA",
                 "page": 4,
-                "extra": {"one_off": True},
+                "extra": {"one_off": True, "one_off_amount": 50_000.0},
             },
         ],
         "edges": [],
@@ -142,7 +142,7 @@ def test_cross_deal_isolation_property(
                 "ifrs_confidence": 1.0,
                 "source_document_ulid": "01J0DOC_PPPPPPPPPPPPPPPPPPPPA",
                 "page": 1,
-                "extra": {"one_off": deal_a_one_off},
+                "extra": {"one_off": deal_a_one_off, "one_off_amount": 50_000.0},
             },
         ],
         "edges": [],
@@ -194,7 +194,7 @@ def test_staged_rule_updates_do_not_leak_across_deals(runner: RulesRunner, activ
     deal_b = "01J0DEAL_SSSSSSSSSSSSSSSSSSSSB"
 
     rule_id = "cfi.expense.add_back.one_off"
-    rule_version = "1.1.0"
+    rule_version = "1.2.0"
 
     graph_a = _graph_deal_a()
     result_a_before = runner.run(deal_a, graph_a).to_dict()

@@ -165,7 +165,7 @@ def create_app(
 
     # FULL_REVIEW_1 E3: drain the ``fany:feedback`` Redis stream for the
     # lifetime of the app so AGENTS_08's feedback.received events stage pending
-    # rule versions without a direct HTTP call (EXEC.md Wave 4). The consumer
+    # rule versions without a direct HTTP call (docs/history/EXEC.md Wave 4). The consumer
     # is a no-op when Redis is not configured (hermetic tests / dev); the
     # lifespan loop still runs but each poll returns 0 immediately.
     def _build_feedback_consumer() -> Any:

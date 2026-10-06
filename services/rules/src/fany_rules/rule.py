@@ -171,6 +171,17 @@ class FeedbackRequest(BaseModel):
     deal_id: str | None = None
     modified_condition: dict[str, Any] | None = None
     modified_action: RuleAction | None = None
+    rejection_reason: str | None = Field(
+        default=None,
+        description="extraction_error | judgment_disagreement (REVIEW_OPUS_OCT H3).",
+    )
+
+    @property
+    def stages_new_version(self) -> bool:
+        """A rejection caused by misread input says nothing about the rule."""
+        if self.decision == "modified":
+            return True
+        return self.decision == "rejected" and self.rejection_reason != "extraction_error"
 
 
 class FeedbackRecord(BaseModel):
@@ -188,6 +199,7 @@ class FeedbackRecord(BaseModel):
         description="Set when decision stages a new pending rule version.",
     )
     ts: str
+    rejection_reason: str | None = None
 
 
 class Release(BaseModel):

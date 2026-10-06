@@ -2,6 +2,32 @@
 
 > Living document. Each agent appends to only the slices it owns (PRD cross-cutting mandate).
 
+## 0. Engine correctness contract (REVIEW_OPUS_OCT)
+
+- **One place computes the number.** `fany_config.financials` turns line items
+  into Reported EBITDA (per period: explicit EBITDA line, else EBIT + |D&A| from
+  the same income statement, cash-flow D&A as fallback; never a multi-year
+  sum, never EBIT alone) and Adjusted EBITDA (= reported + Σ in-scope
+  deltas). The agents `finalise` node, the output bridge, the models and the
+  dashboard read its result.
+- **Sign convention.** Values are stored in units of currency; expenses and
+  cash outflows are negative; an adjustment delta is its effect on EBITDA, so
+  an add-back is positive.
+- **Primary statements.** Annual reports repeat lines (management-report
+  summaries, segment notes, IFRS-transition tables). Tables titled other than
+  as a primary statement are `notes`; within a period the primary P&L is the
+  widest P&L table, and the balance sheet / cash flow are those nearest it.
+  Only primary P&L lines bridge EBITDA; add-back rules never fire on notes.
+- **Reachability.** `load_pack` refuses a rule matching a canonical the
+  normaliser never emits or reading an `extra` key extraction never writes.
+- **LLM verdicts are used.** Every specialist LLM call grades a deterministic
+  flag (`BaseSpecialist.assess`): materiality ±1 band, confidence, rationale +
+  hash in the red-flags report.
+- **Deployment.** One app process (`infra/app_main.py`): each service on its
+  own loopback uvicorn server and event loop, BFF on :8089; compose runs six
+  containers. Teams, integrations, branding are in `deferred/`; SAML is off
+  unless `FANY_ENABLE_SAML=1`.
+
 ## 1. Overview
 
 Fany is a rules-based adjusted-financials engine for European mid-market PE.
@@ -169,7 +195,7 @@ moat (PRD Session 3) and evolves safely with versioning.
 
 - `infra/init/falkor_schema.cypher` — idempotent Cypher init (constraints +
   indexes; safe to re-run).
-- `infra/Dockerfile.graph` — service image; installs the FalkorDB client
+- `infra/Dockerfile.app` — the one app image (every service in one process, `infra/app_main.py`); installs the FalkorDB client
   lazily (its `redis>=7.1` pin is incompatible with the workspace's arq pin,
   so it is installed only in this container, not via the workspace).
 - `infra/docker-compose.yml` `graph` service (port 8082), with dev
@@ -529,7 +555,7 @@ flags, Audit. Run status polled (`usePolling`); simulator debounced
 
 | Service | Image | Port |
 | :-- | :-- | :-- |
-| portal (BFF) | built from `infra/Dockerfile.portal` | 8089 |
+| portal (BFF) | in-process in `app` (`infra/Dockerfile.app`) | 8089 |
 | portal-spa (static) | built from `infra/Dockerfile.portal-spa` | 80 |
 
 The BFF serves the built SPA from `FANY_PORTAL_DIST` via `StaticFiles(html=True)`
@@ -866,7 +892,7 @@ ingestion (deals + documents), agents (runs), audit (last-activity), and output
 
 | Service | Image | Port |
 | :-- | :-- | :-- |
-| dashboard | built from `infra/Dockerfile.dashboard` | 8090 |
+| dashboard | in-process in `app` (`infra/Dockerfile.app`) | 8090 |
 
 Not exposed on the host network; only the portal BFF reaches it. v1 license
 tier + included-deal allowance come from env (`FANY_LICENSE_TIER`,
@@ -916,7 +942,7 @@ principal — v1 reuses the portal BFF's signed-token `Principal`).
 
 | Service | Image | Port |
 | :-- | :-- | :-- |
-| settings | built from `infra/Dockerfile.settings` | 8091 |
+| settings | in-process in `app` (`infra/Dockerfile.app`) | 8091 |
 
 Not exposed on the host network; only the portal BFF reaches it. The postgres
 schema lives in `infra/init/settings_schema.sql` (one row per user, sections
@@ -1011,7 +1037,7 @@ decide. The four seeded flags (`portfolio_monitoring`, `dcf_model`,
 
 | Service | Image | Port |
 | :-- | :-- | :-- |
-| admin | built from `infra/Dockerfile.admin` | 8092 |
+| admin | in-process in `app` (`infra/Dockerfile.app`) | 8092 |
 
 Not exposed on the host network; only the portal BFF reaches it. The postgres
 schema lives in `infra/init/admin_schema.sql` (users / organizations /

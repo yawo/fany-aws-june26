@@ -48,7 +48,7 @@ class RedisStreamAuditBus:
     """Publishes audit events to a Redis stream (production).
 
     AGENTS_08 subscribes to the same stream; this is the shared event bus
-    described in EXEC.md Wave 4. Constructed lazily so the harness boots
+    described in docs/history/EXEC.md Wave 4. Constructed lazily so the harness boots
     without a live Redis.
     """
 

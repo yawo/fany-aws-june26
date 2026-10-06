@@ -46,12 +46,12 @@ def _graph_slice() -> dict:
                 "ulid": LINE_ITEM,
                 "label": "LineItem",
                 "canonical_ifrs": "OtherOperatingExpense",
-                "value": 250_000.0,
+                "value": -250_000.0,
                 "currency": "EUR",
                 "ifrs_confidence": 1.0,
                 "source_document_ulid": DOC,
                 "page": 4,
-                "extra": {"one_off": True},
+                "extra": {"one_off": True, "one_off_amount": 50_000.0},
             }
         ],
         "edges": [],
@@ -117,7 +117,7 @@ def test_audit_trail_feeds_training_export() -> None:
     assert "condition" in rec["input"]["rule_context"]
     # Output shape: adjustment decision + rationale.
     assert rec["output"]["kind"] == "adjustment"
-    assert rec["output"]["delta_amount"] == -250_000.0
+    assert rec["output"]["delta_amount"] == 50_000.0
     assert rec["output"]["rationale"]
     assert rec["output"]["source_refs"]
     # The graph slice node in the training record carries source_document_ulid +

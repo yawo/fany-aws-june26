@@ -19,7 +19,7 @@ def test_issue_and_verify_roundtrip() -> None:
     out = verify_token(token)
     assert out.user_id == "analyst-1"
     assert out.client_id == "client-7"
-    assert out.deal_ids == frozenset()
+    assert out.deal_ids is None  # unrestricted within the client
 
 
 def test_token_is_signed_and_tamper_resistant() -> None:
@@ -49,7 +49,11 @@ def test_expired_token_rejected() -> None:
 
 def test_principal_deal_scoping() -> None:
     p_open = Principal(user_id="a", client_id="c")
-    assert p_open.can_access_deal("any-deal")  # empty allow-list = all deals
+    assert p_open.can_access_deal("any-deal")  # deal_ids=None = all the client's deals
+    # REVIEW_OPUS_OCT M1: an empty allow-list fails closed.
+    p_none = Principal(user_id="a", client_id="c", deal_ids=frozenset())
+    assert not p_none.can_access_deal("any-deal")
+    assert verify_token(issue_token(p_none)).deal_ids == frozenset()
     p_scoped = Principal(user_id="a", client_id="c", deal_ids=frozenset({"deal-1"}))
     assert p_scoped.can_access_deal("deal-1")
     assert not p_scoped.can_access_deal("deal-2")

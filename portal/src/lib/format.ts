@@ -12,3 +12,14 @@ export function eur(cents: number, fractionDigits = 0): string {
     maximumFractionDigits: fractionDigits,
   });
 }
+
+/**
+ * The PRD's three confidence labels. Confidences are not calibrated against
+ * analyst feedback yet, so the UI never shows two-decimal pseudo-precision
+ * (REVIEW_OPUS_OCT M3). Same thresholds as fany_output.contracts.confidence_band.
+ */
+export function confidenceBand(c: number): string {
+  if (c >= 0.8) return "High";
+  if (c >= 0.6) return "Medium";
+  return "Requires Verification";
+}

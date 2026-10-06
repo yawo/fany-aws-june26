@@ -83,7 +83,7 @@ def _publish_to_audit_stream(event: str, *, user_id: str, ip: str, extra: dict[s
         )
         import redis
 
-        r = redis.from_url(redis_url, decode_responses=True)
+        r = redis.from_url(redis_url, decode_responses=True)  # type: ignore[no-untyped-call]
         r.xadd("fany:audit", {"event": json.dumps(audit_event.model_dump(mode="json"))})
     except Exception:
         pass  # ponytail: best-effort, never block login on audit publish failure

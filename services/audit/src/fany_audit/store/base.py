@@ -204,6 +204,7 @@ class InMemoryAuditStore:
                 rule_version=req.rule_version,
                 ts=_now(),
                 status="pending",
+                rejection_reason=req.rejection_reason,
             )
             self._feedback.append(record)
             self._feedback_by_ulid[record.ulid] = len(self._feedback) - 1
@@ -426,13 +427,14 @@ class PostgresAuditStore:
             rule_version=req.rule_version,
             ts=_now(),
             status="pending",
+            rejection_reason=req.rejection_reason,
         )
         with conn.cursor() as cur:
             cur.execute(
                 """INSERT INTO audit_feedback
                    (ulid, target_ulid, decision, reason, analyst_id, deal_id,
-                    rule_id, rule_version, ts, new_rule_version, status)
-                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                    rule_id, rule_version, ts, new_rule_version, status, rejection_reason)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
                 (
                     record.ulid,
                     record.target_ulid,
@@ -445,6 +447,7 @@ class PostgresAuditStore:
                     record.ts,
                     record.new_rule_version,
                     record.status,
+                    record.rejection_reason.value if record.rejection_reason else None,
                 ),
             )
             conn.commit()
@@ -466,7 +469,7 @@ class PostgresAuditStore:
         with conn.cursor() as cur:
             cur.execute(
                 f"SELECT ulid, target_ulid, decision, reason, analyst_id, deal_id, "
-                f"rule_id, rule_version, ts, new_rule_version, status "
+                f"rule_id, rule_version, ts, new_rule_version, status, rejection_reason "
                 f"FROM audit_feedback{where} ORDER BY ts ASC",
                 params,
             )
@@ -484,6 +487,7 @@ class PostgresAuditStore:
                 ts=r[8],
                 new_rule_version=r[9],
                 status=r[10],
+                rejection_reason=r[11],
             )
             for r in rows
         ]

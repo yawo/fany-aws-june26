@@ -19,6 +19,7 @@ import { DealQA } from "./DealQA";
 import { EvidencePanel } from "./EvidencePanel";
 import { ShareManager } from "./ShareManager";
 import { fetchEvidencePagePng, downloadMeetingPack } from "../lib/bff";
+import { confidenceBand } from "../lib/format";
 
 interface Props {
   dealId: string;
@@ -109,7 +110,7 @@ export function Workspace({ dealId, clientId }: Props) {
               {run && (
                 <p style={{ margin: "0.25rem 0" }}>
                   Status: <strong>{run.status}</strong>
-                  {run.confidence != null && <> · confidence {(run.confidence * 100).toFixed(0)}%</>}
+                  {run.confidence != null && <> · confidence {confidenceBand(run.confidence)}</>}
                 </p>
               )}
               <StageTracker dealId={dealId} runId={runId} onSelectFlag={setEvidenceId} />

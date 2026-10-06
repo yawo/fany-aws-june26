@@ -1,4 +1,4 @@
-.PHONY: help up up-dev up-prod down logs ps build test lint typecheck format install e2e e2e-infra load-test smoke graph-smoke agents-smoke models-smoke audit-smoke output-smoke dashboard-smoke settings-smoke admin-smoke auth-smoke billing-smoke portal-smoke portal-build portal-test teams-smoke integrations-smoke branding-smoke notifications-smoke
+.PHONY: demo-real help up up-dev up-prod down logs ps build test lint typecheck format install e2e e2e-infra load-test smoke portal-smoke portal-build portal-test
 
 COMPOSE ?= docker compose
 COMPOSE_FILE ?= infra/docker-compose.yml
@@ -47,11 +47,11 @@ ps: ## Show container status
 	$(COMPOSE) -f $(COMPOSE_FILE) ps
 
 lint: ## Run ruff on packages + services + tests
-	uv run ruff check packages services tests
+	uv run ruff check packages services deferred scripts infra/app_main.py tests
 
 format: ## Apply ruff formatting + import sorting
-	uv run ruff format packages services tests
-	uv run ruff check --fix packages services tests
+	uv run ruff format packages services deferred scripts infra/app_main.py tests
+	uv run ruff check --fix packages services deferred scripts infra/app_main.py tests
 
 typecheck: ## Run mypy --strict on shared packages + services
 	uv run mypy --strict packages
@@ -67,9 +67,9 @@ typecheck: ## Run mypy --strict on shared packages + services
 	uv run mypy --strict --config-file=pyproject.toml services/admin/src/fany_admin
 	uv run mypy --strict --config-file=pyproject.toml services/auth/src/fany_auth
 	uv run mypy --strict --config-file=pyproject.toml services/billing/src/fany_billing
-	uv run mypy --strict --config-file=pyproject.toml services/teams/src/fany_teams
-	uv run mypy --strict --config-file=pyproject.toml services/integrations/src/fany_integrations
-	uv run mypy --strict --config-file=pyproject.toml services/branding/src/fany_branding
+	uv run mypy --strict --config-file=pyproject.toml deferred/teams/src/fany_teams
+	uv run mypy --strict --config-file=pyproject.toml deferred/integrations/src/fany_integrations
+	uv run mypy --strict --config-file=pyproject.toml deferred/branding/src/fany_branding
 	uv run mypy --strict --config-file=pyproject.toml services/notifications/src/fany_notifications
 	uv run mypy --strict --config-file=pyproject.toml services/rules/src/fany_rules
 
@@ -85,7 +85,10 @@ test-integration: ## Run infra-gated integration tests
 load-test: ## Run load/perf tests (separate from CI)
 	REQUIRES_LOAD_TEST=1 uv run pytest tests -m load
 
-e2e: ## Run end-to-end Wirecard suite (M9 gate)
+demo-real: ## M9 gate: run Fany on the real Wirecard 2017/2018 PDFs, write docs/demo/wirecard_real_result.md
+	uv run python scripts/demo_real_wirecard.py
+
+e2e: ## Run end-to-end synthetic Wirecard regression suite
 	REQUIRES_INFRA=1 uv run pytest tests/e2e -v
 
 e2e-infra: ## Run the full infra-gated suite against live docker compose (release gate)
@@ -93,83 +96,18 @@ e2e-infra: ## Run the full infra-gated suite against live docker compose (releas
 	REQUIRES_INFRA=1 uv run pytest tests/infra tests/e2e tests/rules tests/ingestion tests/extraction tests/graph tests/audit tests/models tests/output tests/billing -v
 
 ci: ## Run the hermetic CI gate (lint + typecheck + unit + e2e + portal)
-	uv run ruff check packages services tests
+	uv run ruff check packages services deferred scripts infra/app_main.py tests
 	uv run mypy --strict packages
-	uv run mypy --strict --config-file=pyproject.toml services/ingestion/src/fany_ingestion services/graph/src/fany_graph services/agents/src/fany_agents services/models/src/fany_models services/audit/src/fany_audit services/output/src/fany_output services/portal/src/fany_portal services/dashboard/src/fany_dashboard services/settings/src/fany_settings services/admin/src/fany_admin services/auth/src/fany_auth services/billing/src/fany_billing services/teams/src/fany_teams services/integrations/src/fany_integrations services/branding/src/fany_branding services/notifications/src/fany_notifications services/rules/src/fany_rules
+	uv run mypy --strict --config-file=pyproject.toml services/ingestion/src/fany_ingestion services/graph/src/fany_graph services/agents/src/fany_agents services/models/src/fany_models services/audit/src/fany_audit services/output/src/fany_output services/portal/src/fany_portal services/dashboard/src/fany_dashboard services/settings/src/fany_settings services/admin/src/fany_admin services/auth/src/fany_auth services/billing/src/fany_billing deferred/teams/src/fany_teams deferred/integrations/src/fany_integrations deferred/branding/src/fany_branding services/notifications/src/fany_notifications services/rules/src/fany_rules
 	uv run pytest tests -m "not integration and not load" -q
 	REQUIRES_INFRA=1 uv run pytest tests/e2e/test_wirecard_synthetic.py tests/e2e/test_red_flags.py -q
 	cd portal && npx vitest run
 
-smoke: ## Hit the smoke service health endpoints
-	@echo "GET /healthz:"; curl -fsS http://localhost:8080/healthz && echo
-	@echo "GET /readyz:";  curl -fsS http://localhost:8080/readyz && echo
-
-graph-smoke: ## Hit the graph service health + IFRS endpoints
-	@echo "GET /healthz:"; curl -fsS http://localhost:8082/healthz && echo
-	@echo "GET /schema:";   curl -fsS http://localhost:8082/schema && echo
-	@echo "POST /ifrs/normalise:"; curl -fsS -X POST http://localhost:8082/ifrs/normalise -H 'Content-Type: application/json' -d '{"reported_label":"Chiffre d''affaires","jurisdiction":"FR","statement":"pl"}' && echo
-
-agents-smoke: ## Hit the agents harness health endpoints
-	@echo "GET /healthz:"; curl -fsS http://localhost:8085/healthz && echo
-	@echo "GET /readyz:";  curl -fsS http://localhost:8085/readyz && echo
-
-
-models-smoke: ## Hit the models service health endpoints
-	@echo "GET /healthz:"; curl -fsS http://localhost:8086/healthz && echo
-	@echo "GET /readyz:";  curl -fsS http://localhost:8086/readyz && echo
-output-smoke: ## Hit the output service health + pack endpoints
-	@echo "GET /healthz:"; curl -fsS http://localhost:8088/healthz && echo
-	@echo "GET /readyz:";  curl -fsS http://localhost:8088/readyz && echo
-	@echo "POST /output/pack:"; curl -fsS -X POST "http://localhost:8088/output/pack?deal_id=01J0DEAL000000000000000001" && echo
-
-	@echo "GET /healthz:"; curl -fsS http://localhost:8087/healthz && echo
-	@echo "GET /audit/events:"; curl -fsS "http://localhost:8087/audit/events?limit=1" && echo
-
-dashboard-smoke: ## Hit the dashboard service health endpoints
-	@echo "GET /healthz:"; curl -fsS http://localhost:8090/healthz && echo
-	@echo "GET /readyz:";  curl -fsS http://localhost:8090/readyz && echo
-	@echo "GET /dashboard/summary:"; curl -fsS -H "X-Principal-Id: analyst-1" -H "X-Client-Id: client-7" http://localhost:8090/dashboard/summary && echo
-
-admin-smoke: ## Hit the admin service health + admin endpoints
-	@echo "GET /healthz:"; curl -fsS http://localhost:8092/healthz && echo
-	@echo "GET /readyz:";  curl -fsS http://localhost:8092/readyz && echo
-	@echo "GET /admin/users:"; curl -fsS -H "X-User-Id: analyst-1" -H "X-User-Role: admin" http://localhost:8092/admin/users && echo
-
-auth-smoke: ## Hit the auth service health + login endpoints
-	@echo "GET /healthz:"; curl -fsS http://localhost:8093/healthz && echo
-	@echo "GET /readyz:";  curl -fsS http://localhost:8093/readyz && echo
-	@echo "POST /auth/login:"; curl -fsS -X POST http://localhost:8093/auth/login -H 'Content-Type: application/json' -d '{"email":"admin@fany.example","password":"fany-admin-dev-password"}' && echo
-
-billing-smoke: ## Hit the billing service health + subscription endpoints
-	@echo "GET /healthz:"; curl -fsS http://localhost:8094/healthz && echo
-	@echo "GET /readyz:";  curl -fsS http://localhost:8094/readyz && echo
-	@echo "GET /billing/subscription:"; curl -fsS -H "X-User-Id: analyst-1" -H "X-User-Role: analyst" -H "X-User-Org: 01HK153X000000000000000009" http://localhost:8094/billing/subscription && echo
-
-
-teams-smoke: ## Hit the teams service health + team endpoints
-	@echo "GET /healthz:"; curl -fsS http://localhost:8095/healthz && echo
-	@echo "GET /readyz:";  curl -fsS http://localhost:8095/readyz && echo
-	@echo "GET /teams:"; curl -fsS -H "X-User-Id: 01HK153X000000000000000008" -H "X-User-Role: admin" -H "X-User-Org: 01HK153X000000000000000009" http://localhost:8095/teams && echo
-
-integrations-smoke: ## Hit the integrations service health + webhook endpoints
-	@echo "GET /healthz:"; curl -fsS http://localhost:8096/healthz && echo
-	@echo "GET /readyz:";  curl -fsS http://localhost:8096/readyz && echo
-	@echo "GET /settings/webhooks:"; curl -fsS -H "X-User-Id: 01HK153X000000000000000008" -H "X-User-Role: admin" -H "X-User-Org: 01HK153X000000000000000009" http://localhost:8096/settings/webhooks && echo
-
-branding-smoke: ## Hit the branding service health + branding endpoints
-	@echo "GET /healthz:"; curl -fsS http://localhost:8097/healthz && echo
-	@echo "GET /readyz:";  curl -fsS http://localhost:8097/readyz && echo
-	@echo "GET /settings/branding:"; curl -fsS -H "X-User-Id: 01HK153X000000000000000008" -H "X-User-Role: admin" -H "X-User-Org: 01HK153X000000000000000009" http://localhost:8097/settings/branding && echo
-
-notifications-smoke: ## Hit the notifications service health + inbox endpoints
-	@echo "GET /healthz:"; curl -fsS http://localhost:8098/healthz && echo
-	@echo "GET /readyz:";  curl -fsS http://localhost:8098/readyz && echo
-	@echo "GET /notifications/unread-count:"; curl -fsS -H "X-User-Id: analyst-1" -H "X-User-Role: analyst" http://localhost:8098/notifications/unread-count && echo
-
-settings-smoke: ## Hit the settings service health + preferences endpoints
-	@echo "GET /healthz:"; curl -fsS http://localhost:8091/healthz && echo
-	@echo "GET /readyz:";  curl -fsS http://localhost:8091/readyz && echo
-	@echo "GET /settings:"; curl -fsS -H "X-User-Id: analyst-1" http://localhost:8091/settings && echo
+smoke: ## Health of the app: the public BFF + every in-process service (inside the container)
+	@echo "GET :8089/healthz (portal BFF):"; curl -fsS http://localhost:8089/healthz && echo
+	@for port in 8081 8082 8084 8085 8086 8087 8088 8090 8091 8092 8093 8094 8098; do \
+		printf "  :$$port "; $(COMPOSE) -f $(COMPOSE_FILE) exec -T app curl -fsS http://127.0.0.1:$$port/healthz && echo || exit 1; \
+	done
 
 portal-build: ## Build the portal SPA (Vite)
 	cd portal && npm run build
@@ -181,4 +119,4 @@ portal-smoke: ## Hit the portal BFF health + auth endpoints
 	@echo "GET /healthz:"; curl -fsS http://localhost:8089/healthz && echo
 	@echo "GET /readyz:";  curl -fsS http://localhost:8089/readyz && echo
 	@echo "GET /bff/health:"; curl -fsS http://localhost:8089/bff/health && echo
-	@echo "POST /bff/auth/token:"; curl -fsS -X POST http://localhost:8089/bff/auth/token -H 'Content-Type: application/json' -d '{"user_id":"analyst-1","client_id":"client-7","deal_ids":[]}' && echo
+	@echo "POST /bff/auth/token:"; curl -fsS -X POST http://localhost:8089/bff/auth/token -H 'Content-Type: application/json' -d '{"user_id":"analyst-1","client_id":"client-7"}' && echo

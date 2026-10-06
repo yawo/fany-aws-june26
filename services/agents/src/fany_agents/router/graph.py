@@ -354,6 +354,7 @@ class RouterGraph:
                 "statement_kind": n.get("statement_kind"),
                 "period": n.get("period"),
                 "source_document_ulid": n.get("source_document_ulid"),
+                "page": n.get("page"),
             }
             for n in nodes
             if isinstance(n, dict) and n.get("label") == "LineItem"

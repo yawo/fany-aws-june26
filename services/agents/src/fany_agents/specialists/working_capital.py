@@ -128,11 +128,17 @@ class WorkingCapitalSpecialist(BaseSpecialist):
     # ----------------------------------------------------------- metrics
     @staticmethod
     def _sum(nodes: list[dict[str, Any]], canonicals: set[str]) -> float:
-        """Magnitude of the headline-period lines (costs are stored negative)."""
+        """Magnitude of the headline-period lines (costs are stored negative).
+
+        Balances and P&L flows only: a cash-flow "change in receivables" line
+        shares the receivables canonical but is a movement, not a balance.
+        """
         return sum(
             abs(v)
             for n in nodes
-            if n.get("canonical_ifrs") in canonicals and (v := node_value(n)) is not None
+            if n.get("canonical_ifrs") in canonicals
+            and n.get("statement_kind") != "cf"
+            and (v := node_value(n)) is not None
         )
 
     @staticmethod
@@ -256,7 +262,7 @@ class WorkingCapitalSpecialist(BaseSpecialist):
         total = 0.0
         found = False
         for node in nodes:
-            if node.get("canonical_ifrs") in canonicals:
+            if node.get("canonical_ifrs") in canonicals and node.get("statement_kind") != "cf":
                 prior = node_extra(node).get("prior_value")
                 if isinstance(prior, int | float):
                     total += abs(float(prior))
@@ -266,7 +272,7 @@ class WorkingCapitalSpecialist(BaseSpecialist):
     @staticmethod
     def _first_ulid(nodes: list[dict[str, Any]], canonicals: set[str]) -> str:
         for node in nodes:
-            if node.get("canonical_ifrs") in canonicals:
+            if node.get("canonical_ifrs") in canonicals and node.get("statement_kind") != "cf":
                 return str(node.get("ulid", ""))
         return ""
 

@@ -22,7 +22,7 @@ PROD = REPO_ROOT / "infra" / "docker-compose.prod.yml"
 
 #: Services that must remain reachable from the host in production. Only the
 #: portal BFF is browser-facing; everything else is internal-only.
-_EDGE_SERVICES = {"portal"}
+_EDGE_SERVICES = {"app"}
 
 
 def _compose_config() -> dict:
@@ -78,14 +78,14 @@ def test_portal_is_attached_to_both_networks() -> None:
     import yaml
 
     base = yaml.safe_load(BASE.read_text())
-    portal = base["services"]["portal"]
+    portal = base["services"]["app"]
     nets = portal.get("networks", [])
     assert (
         "fany.internal" in nets and "fany.edge" in nets
     ), "portal must be on both networks so it is the sole browser ingress"
     # No other service is on the edge network.
     for name, svc in base["services"].items():
-        if name == "portal":
+        if name == "app":
             continue
         svc_nets = svc.get("networks", [])
         assert (

@@ -172,9 +172,14 @@ def op_relative_value(spec: dict[str, Any], ctx: Context) -> float | None:
         return None
     period = ctx.node.get("period")
     own_doc = ctx.node.get("source_document_ulid")
+    self_notes = ctx.node.get("statement_kind") == "notes"
     by_doc: dict[str, list[dict[str, Any]]] = {}
     for n in nodes:
         if not isinstance(n, dict) or n.get("label", "LineItem") != "LineItem":
+            continue
+        # Primary-statement figures only (unless self is itself a notes line):
+        # a segment table's revenue must not become a ratio's denominator.
+        if not self_notes and n.get("statement_kind") == "notes":
             continue
         if n.get("canonical_ifrs") not in wanted or not isinstance(n.get("value"), int | float):
             continue
@@ -186,8 +191,14 @@ def op_relative_value(spec: dict[str, Any], ctx: Context) -> float | None:
     if not by_doc:
         return None
     doc = str(own_doc) if own_doc in by_doc else min(by_doc)
+    # One line per canonical: the one on self's page (same statement), else
+    # the earliest page — a filing printing revenue twice is not 2x revenue.
+    own_page = ctx.node.get("page")
+    chosen: dict[str, dict[str, Any]] = {}
+    for n in sorted(by_doc[doc], key=lambda n: (n.get("page") != own_page, n.get("page") or 0)):
+        chosen.setdefault(str(n.get("canonical_ifrs")), n)
     total = 0.0
-    for n in by_doc[doc]:
+    for n in chosen.values():
         ctx.touch(n.get("ulid"))
         total += float(n["value"])
     return total

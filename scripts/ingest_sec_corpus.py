@@ -184,11 +184,9 @@ def fetch_edgar_fulltext_letters(
                     data = json.loads(resp.read().decode("utf-8"))
                 break
             except (HTTPError, URLError) as exc:
-                log.warning(
-                    "EDGAR fulltext search attempt %d failed: %s", attempt + 1, exc
-                )
+                log.warning("EDGAR fulltext search attempt %d failed: %s", attempt + 1, exc)
                 if attempt < max_retries - 1:
-                    time.sleep(2 ** attempt)
+                    time.sleep(2**attempt)
                 else:
                     log.error("Giving up on EDGAR fulltext search after %d retries", max_retries)
                     return letters
@@ -200,14 +198,18 @@ def fetch_edgar_fulltext_letters(
         for hit in hits:
             source = hit.get("_source", {})
             filing_id = hit.get("_id", "")
-            letters.append({
-                "filing_id": filing_id,
-                "accession_no": source.get("file_num", filing_id),
-                "company_name": source.get("display_names", [None])[0] if source.get("display_names") else None,
-                "date": source.get("file_date"),
-                "form_type": source.get("form_type", "CORRESP"),
-                "url": source.get("file_url"),
-            })
+            letters.append(
+                {
+                    "filing_id": filing_id,
+                    "accession_no": source.get("file_num", filing_id),
+                    "company_name": source.get("display_names", [None])[0]
+                    if source.get("display_names")
+                    else None,
+                    "date": source.get("file_date"),
+                    "form_type": source.get("form_type", "CORRESP"),
+                    "url": source.get("file_url"),
+                }
+            )
             if len(letters) >= count:
                 break
 
@@ -266,7 +268,7 @@ def download_letters(
             except (HTTPError, URLError) as exc:
                 log.warning("Download attempt %d for %s failed: %s", attempt + 1, filing_id, exc)
                 if attempt < max_retries - 1:
-                    time.sleep(2 ** attempt)
+                    time.sleep(2**attempt)
 
         if content:
             txt_path.write_text(content, encoding="utf-8")
@@ -457,7 +459,16 @@ Examples:
         if letters:
             downloaded = download_letters(letters, corpus_dir)
             log.info("Downloaded %d/%d letters to %s", downloaded, len(letters), corpus_dir)
-            print(json.dumps({"found": len(letters), "downloaded": downloaded, "output_dir": str(corpus_dir)}, indent=2))
+            print(
+                json.dumps(
+                    {
+                        "found": len(letters),
+                        "downloaded": downloaded,
+                        "output_dir": str(corpus_dir),
+                    },
+                    indent=2,
+                )
+            )
         return 0
 
     if args.fetch_sample:

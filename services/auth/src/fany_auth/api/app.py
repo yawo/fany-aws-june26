@@ -35,7 +35,7 @@ service verify against (AGENTS_10/14 replace their signed-token seam with
 from __future__ import annotations
 
 import os
-from typing import cast
+from typing import Any, cast
 
 from fastapi import FastAPI
 
@@ -133,7 +133,13 @@ def create_app(
     from fany_auth.services.totp_service import TotpService
 
     totp = TotpService()
-    saml = SamlService(sp_entity_id=s.saml_sp_entity_id)
+    # REVIEW_OPUS_OCT H2: SAML is a year-2 procurement request, deferred off
+    # the deploy path; SAML orgs get a 503 until FANY_ENABLE_SAML=1.
+    saml = (
+        SamlService(sp_entity_id=s.saml_sp_entity_id)
+        if os.environ.get("FANY_ENABLE_SAML") == "1"
+        else None
+    )
     oidc = OidcService()
 
     @app.on_event("startup")
@@ -172,7 +178,7 @@ def create_app(
 
     # Q6: deprecation header on unversioned /auth/ routes
     @app.middleware("http")
-    async def auth_deprecation_middleware(request, call_next):
+    async def auth_deprecation_middleware(request: Any, call_next: Any) -> Any:
         response = await call_next(request)
         path = request.url.path
         # ponytail: tag old /auth/ routes only (not /healthz, /readyz, /v1/*)

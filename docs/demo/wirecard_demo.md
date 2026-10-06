@@ -1,5 +1,12 @@
 # Wirecard demo script (AGENTS_11)
 
+> **Synthetic walkthrough.** This demo runs on the hand-built dataset in
+> `data/datasets/wirecard/annual_reports/` (Docling-shaped JSON written to
+> trigger the PRD signals). It shows the product's output shape, not what
+> Fany finds in the filings. For that, run `make demo-real` on the public PDFs;
+> its result is committed in `docs/demo/wirecard_real_result.md`.
+
+
 > Sales-ready walkthrough. Takes a PE managing director from the 60-second
 > one-page signal to the drill-down a deal team would run in diligence. The
 > demo data is a synthetic, red-flag-bearing representation of Wirecard AG

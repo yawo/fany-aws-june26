@@ -35,9 +35,9 @@ members = [
     "services/admin",
     "services/auth",
     "services/billing",
-    "services/teams",
-    "services/integrations",
-    "services/branding",
+    "deferred/teams",
+    "deferred/integrations",
+    "deferred/branding",
     "services/notifications",
 ]
 

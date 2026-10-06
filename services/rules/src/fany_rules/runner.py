@@ -37,7 +37,7 @@ class RedisStreamAuditBus:
     """Publishes audit events to a Redis stream (production).
 
     AGENTS_08 subscribes to the same stream; this is the bidirectional event
-    bus described in EXEC.md Wave 4. Constructed lazily so the service boots
+    bus described in docs/history/EXEC.md Wave 4. Constructed lazily so the service boots
     without a live Redis.
     """
 

@@ -17,11 +17,11 @@ def _graph_slice() -> dict:
                 "ulid": "01J0LI0000000000000000AA",
                 "label": "LineItem",
                 "canonical_ifrs": "OtherOperatingExpense",
-                "value": 250_000.0,
+                "value": -250_000.0,
                 "currency": "EUR",
                 "source_document_ulid": "01J0DOC000000000000000001",
                 "page": 4,
-                "extra": {"one_off": True},
+                "extra": {"one_off": True, "one_off_amount": 50_000.0},
             }
         ],
         "edges": [],
@@ -49,7 +49,7 @@ def test_adjustment_firing_converts_to_training_record(runner) -> None:
     assert "condition" in rec["input"]["rule_context"]
     # Output shape: adjustment decision + rationale.
     assert rec["output"]["kind"] == "adjustment"
-    assert rec["output"]["delta_amount"] == -250_000.0
+    assert rec["output"]["delta_amount"] == 50_000.0
     assert rec["output"]["rationale"]
     assert rec["output"]["source_refs"]
     # Determinism: re-running produces the same JSONL bytes.

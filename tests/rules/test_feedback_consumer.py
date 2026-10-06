@@ -1,7 +1,7 @@
 """Feedback consumer: ``fany:feedback`` stream -> AGENTS_04 stages pending version.
 
 Closes FULL_REVIEW_1 E3 (rules side). The bidirectional contract is event-bus
-only (EXEC.md Wave 4: no direct HTTP from AGENTS_08 -> AGENTS_04). AGENTS_08
+only (docs/history/EXEC.md Wave 4: no direct HTTP from AGENTS_08 -> AGENTS_04). AGENTS_08
 publishes ``feedback.received`` to the ``fany:feedback`` Redis stream; the
 rules ``RedisFeedbackConsumer`` drains that stream and calls
 ``RulesRunner.record_feedback`` so a new pending rule version is staged.
@@ -29,7 +29,7 @@ from fany_rules.runner import RulesRunner
 from fany_rules.store import InMemoryRuleStore
 
 RULE_ID = "cfi.expense.add_back.one_off"
-RULE_VERSION = "1.1.0"
+RULE_VERSION = "1.2.0"
 
 
 class FakeRedis:

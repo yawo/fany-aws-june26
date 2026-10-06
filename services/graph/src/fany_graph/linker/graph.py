@@ -453,7 +453,10 @@ def _default_vector_store() -> VectorStore:
     """
     if not FANY_USE_VECTOR_STORE:
         return InMemoryVectorStore()
-    dsn = os.environ.get("FANY_VECTOR_STORE_DSN") or os.environ.get("POSTGRES_DSN")
+    # Only an explicit DSN: the shared POSTGRES_DSN is set in hermetic test
+    # environments with no database behind it, which turned every linker
+    # upsert/retrieve into a connection-refused round-trip.
+    dsn = os.environ.get("FANY_VECTOR_STORE_DSN")
     return build_vector_store(dsn=dsn, use_memory=not dsn)
 
 

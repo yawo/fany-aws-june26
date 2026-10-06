@@ -34,8 +34,10 @@ class Principal:
 
     user_id: str
     client_id: str
-    #: Deals this principal may open (empty = all deals for the client).
-    deal_ids: frozenset[str] = frozenset()
+    #: Deals this principal may open. ``None`` = every deal of the client; an
+    #: empty set = none. Fail closed: a code path that forgets the list (a dev
+    #: mint, a future SSO path) grants nothing (REVIEW_OPUS_OCT M1).
+    deal_ids: frozenset[str] | None = None
     #: Organisation the principal belongs to (from the verified AGENTS_15 JWT
     #: on the real-login path; falls back to ``user_id`` on the dev-token path).
     org_id: str = ""
@@ -44,9 +46,11 @@ class Principal:
     role: str = "analyst"
 
     def can_access_deal(self, deal_id: str) -> bool:
-        if not self.deal_ids:
-            return True
-        return deal_id in self.deal_ids
+        return self.deal_ids is None or deal_id in self.deal_ids
+
+    def deal_list(self) -> list[str] | None:
+        """The allow-list as a sorted list, ``None`` when unrestricted."""
+        return None if self.deal_ids is None else sorted(self.deal_ids)
 
 
 class TokenError(ValueError):
@@ -68,7 +72,7 @@ def issue_token(principal: Principal, *, key: str | None = None, now: float | No
     payload = {
         "sub": principal.user_id,
         "client": principal.client_id,
-        "deals": sorted(principal.deal_ids),
+        "deals": principal.deal_list(),
         "org": principal.org_id,
         "role": principal.role,
         "iat": issued_at,
@@ -106,11 +110,11 @@ def verify_token(token: str, *, key: str | None = None, now: float | None = None
     exp = int(payload.get("exp", 0))
     if current >= exp:
         raise TokenError("expired")
-    deals = payload.get("deals") or []
+    deals = payload.get("deals")
     return Principal(
         user_id=str(payload.get("sub", "")),
         client_id=str(payload.get("client", "")),
-        deal_ids=frozenset(str(d) for d in deals),
+        deal_ids=None if deals is None else frozenset(str(d) for d in deals),
         org_id=str(payload.get("org", "")),
         role=str(payload.get("role", "analyst")),
     )

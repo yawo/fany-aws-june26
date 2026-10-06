@@ -75,6 +75,7 @@ def test_cross_deal_feedback_returns_403(bff) -> None:
         json={
             "target_ulid": "01J0ADJ",
             "decision": "rejected",
+            "rejection_reason": "judgment_disagreement",
             "reason": "wrong",
             "analyst_id": "a",
             "deal_id": "01J0OTHER00000000000000000",

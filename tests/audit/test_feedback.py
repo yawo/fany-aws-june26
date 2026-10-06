@@ -12,7 +12,7 @@ via the rules runner, mirroring the production subscriber).
 
 from __future__ import annotations
 
-from fany_config import FeedbackDecision, FeedbackRequest
+from fany_config import FeedbackDecision, FeedbackRequest, RejectionReason
 
 TARGET = "01J0ADJ00000000000000AD01"
 
@@ -26,6 +26,9 @@ def _req(decision: FeedbackDecision = FeedbackDecision.REJECTED) -> FeedbackRequ
         deal_id="01J0DEAL000000000000000001",
         rule_id="cfi.expense.add_back.one_off",
         rule_version="1.0.0",
+        rejection_reason=(
+            RejectionReason.JUDGMENT_DISAGREEMENT if decision is FeedbackDecision.REJECTED else None
+        ),
     )
 
 

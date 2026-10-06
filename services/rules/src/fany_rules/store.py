@@ -181,7 +181,7 @@ class InMemoryRuleStore:
                     f"feedback references unknown rule {(req.rule_id, req.rule_version)!r}"
                 )
             new_version: str | None = None
-            if req.decision in {"rejected", "modified"}:
+            if req.stages_new_version:
                 # Stage a new pending version (copy + bumped patch) without
                 # touching the active release. Status stays DRAFT until a human
                 # cuts a release that includes it.
@@ -208,6 +208,7 @@ class InMemoryRuleStore:
                 deal_id=req.deal_id,
                 new_rule_version=new_version,
                 ts=_now(),
+                rejection_reason=req.rejection_reason,
             )
             self._feedback.append(record)
             return record
@@ -430,7 +431,7 @@ class PostgresRuleStore:
                 )
             rule = Rule.model_validate_json(existing[0])
             new_version: str | None = None
-            if req.decision in {"rejected", "modified"}:
+            if req.stages_new_version:
                 latest = self.latest_version(req.rule_id) or req.rule_version
                 new_version = _bump_patch(latest)
                 base_action = req.modified_action or rule.action
@@ -457,12 +458,13 @@ class PostgresRuleStore:
                 deal_id=req.deal_id,
                 new_rule_version=new_version,
                 ts=_now(),
+                rejection_reason=req.rejection_reason,
             )
             cur.execute(
                 """INSERT INTO rule_feedback
                    (ulid, rule_id, rule_version, decision, reason, analyst_id,
-                    deal_id, new_rule_version, ts)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                    deal_id, new_rule_version, ts, rejection_reason)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
                 (
                     record.ulid,
                     record.rule_id,
@@ -473,6 +475,7 @@ class PostgresRuleStore:
                     record.deal_id,
                     record.new_rule_version,
                     record.ts,
+                    record.rejection_reason,
                 ),
             )
             conn.commit()
@@ -484,13 +487,13 @@ class PostgresRuleStore:
             if rule_id is None:
                 cur.execute(
                     "SELECT ulid, rule_id, rule_version, decision, reason, "
-                    "analyst_id, deal_id, new_rule_version, ts "
+                    "analyst_id, deal_id, new_rule_version, ts, rejection_reason "
                     "FROM rule_feedback ORDER BY ts"
                 )
             else:
                 cur.execute(
                     "SELECT ulid, rule_id, rule_version, decision, reason, "
-                    "analyst_id, deal_id, new_rule_version, ts "
+                    "analyst_id, deal_id, new_rule_version, ts, rejection_reason "
                     "FROM rule_feedback WHERE rule_id = %s ORDER BY ts",
                     (rule_id,),
                 )
@@ -506,6 +509,7 @@ class PostgresRuleStore:
                 deal_id=r[6],
                 new_rule_version=r[7],
                 ts=r[8],
+                rejection_reason=r[9],
             )
             for r in rows
         ]

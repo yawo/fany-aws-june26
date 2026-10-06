@@ -115,20 +115,32 @@ def test_related_party_amount_falls_back_to_same_document_revenue() -> None:
     assert revenue["extra"]["related_party_amount"] == 350_000_000.0
 
 
-def test_one_off_flag_marks_largest_operating_expense_when_restructuring_disclosed() -> None:
+def test_one_off_marks_the_line_holding_a_quantified_charge() -> None:
     registry = _registry()
     updater = _RecordingUpdater(registry)
-    # Expenses are stored negative (fany_config.financials sign convention).
-    big = _line_item("01LIEX2017A", "01DOCAR2017", "OtherOperatingExpense", -220.0)
-    small = _line_item("01LIEX2017B", "01DOCAR2017", "OtherOperatingExpense", -90.0)
+    # Expenses are stored negative, in units (fany_config.financials).
+    big = _line_item("01LIEX2017A", "01DOCAR2017", "OtherOperatingExpense", -220_000_000.0)
+    small = _line_item("01LIEX2017B", "01DOCAR2017", "OtherOperatingExpense", -90_000_000.0)
     footnote = _footnote(
         "01FNRESTR2017",
         "01DOCAR2017",
-        "Note: restructuring charge of EUR 220m is a one-off impairment.",
+        "Note: a restructuring charge of EUR 40m is included in other operating expenses.",
     )
     enrich_line_items(_slice([big, small, footnote]), updater=updater)
     assert big["extra"].get("one_off") is True
+    assert big["extra"]["one_off_amount"] == 40_000_000.0  # the charge, not the line
     assert "one_off" not in small.get("extra", {})
+
+
+def test_an_unquantified_impairment_mention_marks_nothing() -> None:
+    registry = _registry()
+    updater = _RecordingUpdater(registry)
+    opex = _line_item("01LIEX2017A", "01DOCAR2017", "OtherOperatingExpense", -159_000_000.0)
+    footnote = _footnote(
+        "01FNIMP2017", "01DOCAR2017", "Goodwill is tested for impairment annually (IAS 36)."
+    )
+    enrich_line_items(_slice([opex, footnote]), updater=updater)
+    assert "one_off" not in opex.get("extra", {})
 
 
 def test_enrichment_is_idempotent_on_rerun() -> None:

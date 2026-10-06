@@ -1,0 +1,42 @@
+{
+  "description": "Public Wirecard AG annual reports used by `make demo-real` (REVIEW_OPUS_OCT C6). Unlike manifest.json (synthetic Docling-shaped JSON), these are the real PDFs: downloaded on demand into data/datasets/wirecard/pdfs/ (not committed) and verified against the SHA-256 below.",
+  "documents": [
+    {
+      "fiscal_year": "2017",
+      "filename": "wirecard_ar_2017_en.pdf",
+      "url": "https://www.wirecard.com/wp-content/uploads/2020/12/Annual-Report-2017.pdf",
+      "sha256": "ac12a892ca48d534e0b16fd2d4ff424da3bbd3dfe09c029511de07cd7987c654",
+      "source_document_ulid": "01J0DOCWIREREALAR20170001",
+      "jurisdiction": "EN",
+      "published": {
+        "page": 176,
+        "scale": "kEUR",
+        "revenue": 1489954000.0,
+        "ebitda": 412613000.0,
+        "ebit": 314699000.0
+      }
+    },
+    {
+      "fiscal_year": "2018",
+      "filename": "wirecard_ar_2018_en.pdf",
+      "url": "https://www.wirecard.com/wp-content/uploads/2020/12/Annual-Report-2018.pdf",
+      "sha256": "b3f1151fd4ff3aa004a5fe1e08f5f7808b816d0683c7a056412f5928db3f0fd1",
+      "source_document_ulid": "01J0DOCWIREREALAR20180001",
+      "jurisdiction": "EN",
+      "note": "The PDF's text layer has no digits (font without a Unicode map); numbers are recovered by OCR.",
+      "published": {
+        "page": 120,
+        "scale": "EUR million",
+        "revenue": 2016200000.0,
+        "ebitda": 560500000.0,
+        "ebit": 438500000.0
+      }
+    }
+  ],
+  "prd_red_flags": [
+    "related_party_concentration",
+    "revenue_cashflow_divergence",
+    "off_balance_sheet",
+    "auditor_language_deviation"
+  ]
+}

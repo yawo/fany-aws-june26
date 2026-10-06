@@ -37,4 +37,32 @@ def emittable_canonicals(data_root: Path | None = None) -> frozenset[str]:
     return frozenset(names)
 
 
-__all__ = ["emittable_canonicals", "ifrs_data_root"]
+#: Taxonomy categories that make up each primary statement.
+_STATEMENT_CATEGORIES: dict[str, tuple[str, ...]] = {
+    "pl": ("revenue", "cost_of_sales", "operating_profit", "financial_result", "profit"),
+    "bs": (
+        "intangible_assets",
+        "ppe",
+        "current_assets",
+        "non_current",
+        "equity",
+        "non_current_liabilities",
+        "current_liabilities",
+    ),
+    "cf": ("cash_flow",),
+}
+
+
+@lru_cache(maxsize=8)
+def statement_canonicals(kind: str, data_root: Path | None = None) -> frozenset[str]:
+    """Canonicals belonging to statement ``kind`` (empty when unknown)."""
+    taxonomy = (data_root or ifrs_data_root()) / "canonical_taxonomy.json"
+    if kind not in _STATEMENT_CATEGORIES or not taxonomy.exists():
+        return frozenset()
+    categories = json.loads(taxonomy.read_text(encoding="utf-8"))["categories"]
+    return frozenset(
+        name for category in _STATEMENT_CATEGORIES[kind] for name in categories.get(category, [])
+    )
+
+
+__all__ = ["emittable_canonicals", "ifrs_data_root", "statement_canonicals"]

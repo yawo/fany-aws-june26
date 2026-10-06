@@ -86,11 +86,40 @@ describe("FlagBoard", () => {
     fireEvent.change(screen.getByLabelText(/resolution note for F1/i), {
       target: { value: "already provisioned in FY23" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /reject/i }));
+    fireEvent.click(screen.getByRole("button", { name: /reject: disagree/i }));
     await waitFor(() =>
       expect(setFlagStatus).toHaveBeenCalledWith("d1", "F1", {
         status: "resolved_rejected",
         resolution_note: "already provisioned in FY23",
+        rejection_reason: "judgment_disagreement",
+      }),
+    );
+  });
+
+  it("a misread-input rejection is marked so it never retunes the rules", async () => {
+    (getFlagBoard as ReturnType<typeof vi.fn>).mockResolvedValue({
+      deal_id: "d1",
+      flags: [
+        {
+          flag_id: "F2",
+          deal_id: "d1",
+          status: "open",
+          assignee: null,
+          resolution_note: null,
+          resolved_at: null,
+          updated_at: "t",
+        },
+      ],
+    });
+    (setFlagStatus as ReturnType<typeof vi.fn>).mockResolvedValue({});
+
+    renderBoard();
+    await waitFor(() => expect(screen.getByText("F2")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: /reject: misread/i }));
+    await waitFor(() =>
+      expect(setFlagStatus).toHaveBeenCalledWith("d1", "F2", {
+        status: "resolved_rejected",
+        rejection_reason: "extraction_error",
       }),
     );
   });

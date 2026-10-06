@@ -55,8 +55,9 @@ def _principal_from_headers(
             status_code=401,
             detail="dashboard requires X-Principal-Id and X-Client-Id (set by the portal BFF)",
         )
-    deal_ids: frozenset[str] = frozenset()
-    if deal_ids_header:
+    # Header absent = all of the client's deals; present (even empty) = that list.
+    deal_ids: frozenset[str] | None = None
+    if deal_ids_header is not None:
         deal_ids = frozenset(d.strip() for d in deal_ids_header.split(",") if d.strip())
     return PrincipalContext(
         principal_id=principal_id,
@@ -259,12 +260,16 @@ def create_app(service: DashboardService | None = None) -> FastAPI:
         from fany_dashboard.portfolio import company_months, get_store
 
         period = period or datetime.now(UTC).strftime("%Y-%m")
-        companies = [c for c in get_store().list_companies(fund_id) if c.status == "active"]
+        store = get_store()
+        active = [c for c in store.list_companies(fund_id) if c.status == "active"]
+        # REVIEW_OPUS_OCT H1: only engine-monitored companies are billed.
+        companies = [c for c in active if store.is_billable(c.id)]
         months = company_months(companies, period)
         return {
             "fund_id": fund_id,
             "period": period,
-            "active_companies": len(companies),
+            "active_companies": len(active),
+            "billable_companies": len(companies),
             "company_months": months,
             "charge_cents": monitoring_charge_cents(months),
         }

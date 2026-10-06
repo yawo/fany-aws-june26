@@ -9,7 +9,7 @@ The pipeline:
   1. Validate + persist a :class:`FeedbackRecord` (auditable: who, when, reason).
   2. Publish ``feedback.received`` to the Redis stream ``fany:feedback`` so
      AGENTS_04 subscribes and stages a new pending rule version (no direct
-     HTTP from AGENTS_08 -> AGENTS_04; EXEC.md Wave 4 bidirectional rule).
+     HTTP from AGENTS_08 -> AGENTS_04; docs/history/EXEC.md Wave 4 bidirectional rule).
   3. Write an audit row for the feedback itself (the feedback is auditable:
      AGENTS_08 success criterion + EU AI Act record-keeping).
 
@@ -73,6 +73,7 @@ class FeedbackPipeline:
                 "rule_id": record.rule_id,
                 "rule_version": record.rule_version,
                 "modified_payload": request.modified_payload,
+                "rejection_reason": record.rejection_reason,
                 "ts": record.ts,
             }
             try:
@@ -99,6 +100,7 @@ class FeedbackPipeline:
                 "rule_id": record.rule_id,
                 "rule_version": record.rule_version,
                 "status": record.status,
+                "rejection_reason": record.rejection_reason,
             },
         )
         try:

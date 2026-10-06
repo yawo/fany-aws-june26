@@ -84,16 +84,21 @@ class SamlService:
     def _verify_signature(self, raw_xml: str, certificate: str) -> None:
         """Verify XML-Sig on the SAML Response.
 
-        Production requires xmlsec1; dev/test with FANY_ENV=dev skips
-        verification (the hermetic path trusts the configured certificate).
+        Always verified unless ``FANY_SAML_INSECURE_SKIP_VERIFY=1`` is set
+        explicitly — and never in production. Tying the skip to FANY_ENV=dev
+        meant one wrong env var on a staging box holding client data would
+        accept unsigned assertions (REVIEW_OPUS_OCT M2).
         """
         import os
 
-        if os.environ.get("FANY_ENV", "production") == "dev":
+        if os.environ.get("FANY_SAML_INSECURE_SKIP_VERIFY") == "1":
+            if os.environ.get("FANY_ENV", "production") == "production":
+                raise SamlError("FANY_SAML_INSECURE_SKIP_VERIFY is refused in production")
+            log.warning("SAML signature verification SKIPPED (FANY_SAML_INSECURE_SKIP_VERIFY=1)")
             return
         try:
-            import xmlsec
-            from lxml import etree
+            import xmlsec  # type: ignore[import-not-found]
+            from lxml import etree  # type: ignore[import-untyped]
         except ImportError as exc:
             raise SamlError(
                 "xmlsec/lxml required for SAML signature verification in production"

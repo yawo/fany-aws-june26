@@ -732,7 +732,7 @@ def token_for(
 ) -> str:
     resp = client.post(
         "/bff/auth/token",
-        json={"user_id": user_id, "client_id": client_id, "deal_ids": deal_ids or []},
+        json={"user_id": user_id, "client_id": client_id, "deal_ids": deal_ids},
     )
     assert resp.status_code == 200, resp.text
     return resp.json()["access_token"]

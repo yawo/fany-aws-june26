@@ -28,7 +28,7 @@ jobs:
       - name: Install dependencies
         run: uv sync --all-packages --all-extras
       - name: Lint (ruff)
-        run: uv run ruff check packages services tests
+        run: uv run ruff check packages services deferred scripts infra/app_main.py tests
       - name: Type-check shared packages (mypy --strict)
         run: uv run mypy --strict packages
       - name: Type-check services (mypy --strict)
@@ -46,9 +46,9 @@ jobs:
             services/admin/src/fany_admin \
             services/auth/src/fany_auth \
             services/billing/src/fany_billing \
-            services/teams/src/fany_teams \
-            services/integrations/src/fany_integrations \
-            services/branding/src/fany_branding \
+            deferred/teams/src/fany_teams \
+            deferred/integrations/src/fany_integrations \
+            deferred/branding/src/fany_branding \
             services/notifications/src/fany_notifications \
             services/rules/src/fany_rules
       - name: Unit tests (hermetic; skips infra/load)

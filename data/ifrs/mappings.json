@@ -4412,6 +4412,83 @@
       "statement": "pl",
       "canonical_ifrs": "ProfitForThePeriod",
       "rule_id": "be.profitForThePeriod.v12.2"
+    },
+    {
+      "reported_label": "Earnings after tax",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "en.profitForThePeriod.v12.x1"
+    },
+    {
+      "reported_label": "Earnings after taxes",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitForThePeriod",
+      "rule_id": "en.profitForThePeriod.v12.x2"
+    },
+    {
+      "reported_label": "Earnings before tax",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "ProfitBeforeTax",
+      "rule_id": "en.profitBeforeTax.v12.x3"
+    },
+    {
+      "reported_label": "Own work capitalised",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingIncome",
+      "rule_id": "en.otherOperatingIncome.v12.x4"
+    },
+    {
+      "reported_label": "Own work capitalized",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingIncome",
+      "rule_id": "en.otherOperatingIncome.v12.x5"
+    },
+    {
+      "reported_label": "Amortisation/depreciation",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "en.depreciationAndAmortisation.v12.x6"
+    },
+    {
+      "reported_label": "Amortisation and depreciation",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "DepreciationAndAmortisation",
+      "rule_id": "en.depreciationAndAmortisation.v12.x7"
+    },
+    {
+      "reported_label": "Other financial income",
+      "jurisdiction": "EN",
+      "statement": "pl",
+      "canonical_ifrs": "FinancialIncome",
+      "rule_id": "en.financialIncome.v12.x8"
+    },
+    {
+      "reported_label": "Andere aktivierte Eigenleistungen",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingIncome",
+      "rule_id": "de.otherOperatingIncome.v12.x9"
+    },
+    {
+      "reported_label": "Aktivierte Eigenleistungen",
+      "jurisdiction": "DE",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingIncome",
+      "rule_id": "de.otherOperatingIncome.v12.x10"
+    },
+    {
+      "reported_label": "Production immobilisée",
+      "jurisdiction": "FR",
+      "statement": "pl",
+      "canonical_ifrs": "OtherOperatingIncome",
+      "rule_id": "fr.otherOperatingIncome.v12.x11"
     }
   ]
 }

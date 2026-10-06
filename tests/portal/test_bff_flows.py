@@ -62,6 +62,7 @@ def test_full_analyst_journey(bff) -> None:
         json={
             "target_ulid": "01J0ADJ00000000000000AD01",
             "decision": "rejected",
+            "rejection_reason": "judgment_disagreement",
             "reason": "Mis-classified.",
             "analyst_id": "analyst-7",
             "deal_id": DEAL,

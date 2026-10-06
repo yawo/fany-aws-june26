@@ -29,8 +29,18 @@ from fany_config.portfolio_pricing import prorate_month
 _ONE_OFF_MARKERS = ("one-off", "one off", "non-recurring", "nonrecurring", "exceptional")
 
 
+#: AdjustedFinancials.status of a snapshot typed into the manual portal form.
+#: Only engine-derived snapshots (a completed run's output) are verified
+#: Fany-normalised baselines (REVIEW_OPUS_OCT H1).
+MANUAL_STATUS = "unverified"
+
+
 def _now() -> str:
     return datetime.now(UTC).isoformat()
+
+
+def is_engine_derived(snapshot: RecurringSnapshot) -> bool:
+    return snapshot.adjusted_financials.get("status") != MANUAL_STATUS
 
 
 @dataclass(frozen=True)
@@ -137,6 +147,14 @@ class PortfolioStore:
             existing.append(snapshot)
             existing.sort(key=lambda s: s.period)
         return snapshot
+
+    def is_billable(self, company_id: str) -> bool:
+        """Monitoring is billed only once a quarter has gone through the engine.
+
+        A company whose only snapshots were typed in is a spreadsheet, not
+        Fany-normalised monitoring (REVIEW_OPUS_OCT H1).
+        """
+        return any(is_engine_derived(s) for s in self._list_snapshots(company_id))
 
     def list_snapshots(self, fund_id: str, company_id: str) -> list[RecurringSnapshot]:
         self.get_company(fund_id, company_id)

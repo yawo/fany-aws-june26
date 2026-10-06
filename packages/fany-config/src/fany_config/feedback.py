@@ -7,7 +7,7 @@ The practitioner feedback loop (PRD Moat 2 + AGENTS_08 scope):
                       row so the feedback itself is part of the trail.
 
 AGENTS_04 subscribes to the stream and stages a new pending rule version
-without a direct HTTP call from AGENTS_08 (EXEC.md Wave 4 bidirectional rule).
+without a direct HTTP call from AGENTS_08 (docs/history/EXEC.md Wave 4 bidirectional rule).
 """
 
 from __future__ import annotations
@@ -26,6 +26,20 @@ class FeedbackDecision(StrEnum):
     CONFIRMED = "confirmed"
     REJECTED = "rejected"
     MODIFIED = "modified"
+
+
+class RejectionReason(StrEnum):
+    """Why an analyst rejected an output (REVIEW_OPUS_OCT H3).
+
+    ``extraction_error``: the input was misread (a note number taken for an
+    amount, a wrong period) — the rule may be fine, so the row must neither
+    stage a new rule version nor enter the training export.
+    ``judgment_disagreement``: the input was right and the call was wrong —
+    the signal the rules and the fine-tune learn from.
+    """
+
+    EXTRACTION_ERROR = "extraction_error"
+    JUDGMENT_DISAGREEMENT = "judgment_disagreement"
 
 
 class FeedbackRequest(BaseModel):
@@ -49,11 +63,19 @@ class FeedbackRequest(BaseModel):
         default=None,
         description="Modified condition/action payload when decision=modified.",
     )
+    rejection_reason: RejectionReason | None = Field(
+        default=None, description="Required when decision=rejected (see RejectionReason)."
+    )
 
     @model_validator(mode="after")
     def _check_modified_has_payload(self) -> FeedbackRequest:
         if self.decision is FeedbackDecision.MODIFIED and not self.modified_payload:
             raise ValueError("decision=modified requires modified_payload")
+        if self.decision is FeedbackDecision.REJECTED and self.rejection_reason is None:
+            raise ValueError(
+                "decision=rejected requires rejection_reason "
+                "(extraction_error | judgment_disagreement)"
+            )
         return self
 
 
@@ -77,6 +99,7 @@ class FeedbackRecord(BaseModel):
         default="pending",
         description="pending | processed | superseded (review queue state).",
     )
+    rejection_reason: RejectionReason | None = None
 
 
-__all__ = ["FeedbackDecision", "FeedbackRecord", "FeedbackRequest"]
+__all__ = ["FeedbackDecision", "FeedbackRecord", "FeedbackRequest", "RejectionReason"]

@@ -6,7 +6,9 @@ import {
   flags as fetchFlags,
   submitFeedback,
   type FlagRow,
+  type RejectionReason,
 } from "../lib/bff";
+import { confidenceBand } from "../lib/format";
 import { useToast } from "../hooks/useToast";
 
 interface Props {
@@ -49,9 +51,10 @@ export function RedFlags({ dealId, analystId }: Props) {
   const decide = async (
     flag: FlagRow,
     decision: "confirmed" | "rejected" | "modified",
+    rejectionReason?: RejectionReason,
   ) => {
     const flagKey = flag.ulid ?? flag.rule_id ?? "";
-    const key = flagKey + decision;
+    const key = flagKey + decision + (rejectionReason ?? "");
     if (decision === "modified" && editing !== flagKey) {
       // Open the modify editor seeded with the flag's existing extra payload.
       setEditing(flagKey);
@@ -84,11 +87,14 @@ export function RedFlags({ dealId, analystId }: Props) {
           decision === "confirmed"
             ? "Analyst confirmed the flag."
             : decision === "rejected"
-              ? "Analyst rejected the flag."
+              ? rejectionReason === "extraction_error"
+                ? "Analyst rejected the flag: the input was misread."
+                : "Analyst rejected the flag: disagrees with the judgment."
               : "Analyst modified the flag.",
         analyst_id: analystId,
         deal_id: dealId,
         rule_id: flag.rule_id,
+        ...(rejectionReason ? { rejection_reason: rejectionReason } : {}),
         ...(modifiedPayload ? { modified_payload: modifiedPayload } : {}),
       });
       push("success", `Flag ${decision}`);
@@ -134,7 +140,7 @@ export function RedFlags({ dealId, analystId }: Props) {
               </div>
               {flag.confidence != null && (
                 <p className="text-xs text-gray-500">
-                  confidence {(flag.confidence * 100).toFixed(0)}%
+                  confidence {confidenceBand(flag.confidence)}
                 </p>
               )}
               <p className="text-sm text-gray-600">
@@ -153,12 +159,22 @@ export function RedFlags({ dealId, analystId }: Props) {
                 >
                   Confirm
                 </button>
+                {/* REVIEW_OPUS_OCT H3: a misread input must not retune the rules. */}
                 <button
-                  disabled={busy === flagKey + "rejected"}
-                  onClick={() => void decide(flag, "rejected")}
+                  disabled={busy === flagKey + "rejectedextraction_error"}
+                  onClick={() => void decide(flag, "rejected", "extraction_error")}
+                  title="The numbers or text were extracted wrongly; the rule may be fine."
                   className="text-xs px-2 py-1 border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50"
                 >
-                  Reject
+                  Reject: misread input
+                </button>
+                <button
+                  disabled={busy === flagKey + "rejectedjudgment_disagreement"}
+                  onClick={() => void decide(flag, "rejected", "judgment_disagreement")}
+                  title="The input is right; the conclusion is wrong."
+                  className="text-xs px-2 py-1 border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50"
+                >
+                  Reject: disagree
                 </button>
                 <button
                   disabled={busy === flagKey + "modified"}

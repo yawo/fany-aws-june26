@@ -152,6 +152,20 @@ def test_billing_prorates_registration_month(service) -> None:
     company = store.get_company(FUND, company_id)
     # Registered on the 16th of a 30-day month -> 15/30 of EUR 800.
     object.__setattr__(company, "registered_at", "2026-06-16T00:00:00+00:00")
+    # REVIEW_OPUS_OCT H1: a company with only a manual (unverified) quarter is
+    # not billed; the first engine-derived snapshot makes it billable.
+    manual = {**_af("d-manual", 1_000_000.0, one_off=False), "status": "unverified"}
+    store.record_snapshot(FUND, company_id, period="2026-Q1", adjusted_financials=manual)
+    unbilled = client.get(
+        "/portfolio/billing", headers=HEADERS, params={"fund_id": FUND, "period": "2026-06"}
+    ).json()
+    assert unbilled["charge_cents"] == 0 and unbilled["billable_companies"] == 0
+    store.record_snapshot(
+        FUND,
+        company_id,
+        period="2026-Q2",
+        adjusted_financials=_af("d1", 1_000_000.0, one_off=False),
+    )
     bill = client.get(
         "/portfolio/billing", headers=HEADERS, params={"fund_id": FUND, "period": "2026-06"}
     ).json()

@@ -94,7 +94,7 @@ uv sync --extra ingestion          # install Docling into the workspace venv
 ```
 
 > Note: the Docker image for `ingestion` installs Docling via
-> `uv sync --all-extras --all-packages` (see `infra/Dockerfile.ingestion`).
+> `uv sync --all-extras --all-packages` (see `infra/Dockerfile.app`).
 
 ### 2.2 Verify the install
 
@@ -174,8 +174,8 @@ uv run python -c "from fany_config import get_settings; s = get_settings(); prin
 > unit tests run without a `.env`. The `.env` matters when you run services or
 > infra-gated tests.
 >
-> The platform services (`auth`, `billing`, `teams`, `integrations`,
-> `branding`, `notifications`, `settings`, `admin`) deliberately do **not**
+> The platform services (`auth`, `billing`, `notifications`, `settings`,
+> `admin`, plus the deferred `teams`, `integrations`, `branding`) deliberately do **not**
 > import `fany_config.Settings` (which requires DB/MinIO creds they do not
 > own). Each ships its own env-driven `Settings` class that reads only the
 > keys it needs, so each service stays focused on its domain and boots
@@ -185,21 +185,27 @@ uv run python -c "from fany_config import get_settings; s = get_settings(); prin
 
 ## 4. Start the infrastructure
 
-### 4.1 Base infra (containers)
+### 4.1 The stack (six containers)
 
 ```bash
 make up           # = docker compose -f infra/docker-compose.yml up -d
 ```
 
-This starts: `postgres` (timescale + pgvector + pgvectorscale), `falkordb`,
-`minio`, `redis`, `arq-scheduler`, `smoke`, and the `deer-flow` placeholder.
+This starts six containers (REVIEW_OPUS_OCT H2): `postgres` (timescale +
+pgvector + pgvectorscale), `falkordb`, `minio`, `redis`, `worker` (arq
+scheduled jobs) and `app`. **`app` is every service in one process**
+(`infra/app_main.py`): each service runs its own uvicorn server on a
+loopback port inside the container (one event loop each, so the BFF's
+blocking upstream calls cannot deadlock), and only the portal BFF is
+published, on `:8089`. Optional extras sit behind profiles:
+`--profile pii` (Presidio), `--profile observability` (Jaeger),
+`--profile smoke`.
 
 Verify everything came up healthy:
 
 ```bash
 make ps                                   # container status
-docker compose -f infra/docker-compose.yml ps --format json | jq -r '.[].Service + ": " + .State'
-make smoke                                # GET /healthz + /readyz on :8080
+make smoke                                # BFF + every in-process service /healthz
 ```
 
 The Postgres init scripts in `infra/init/` run on first boot and create every
@@ -208,32 +214,33 @@ service's schema: `00-extensions.sql` (vector + vectorscale + pg_trgm),
 `admin_schema.sql`, `auth_schema.sql`, `billing_schema.sql`,
 `teams_schema.sql`, `integrations_schema.sql`, `branding_schema.sql`,
 `notifications_schema.sql`, and `falkor_schema.cypher` — mounted via
-`./init:/docker-entrypoint-initdb.d:ro`.
+`./init:/docker-entrypoint-initdb.d:ro`. Alembic migrations live in
+`infra/migrations/` (006 adds the feedback `rejection_reason`).
 
-### 4.2 Dev overrides (hot-reload)
+Deferred services (`deferred/teams`, `deferred/integrations`,
+`deferred/branding`) are built and tested but not deployed; SAML is off
+unless `FANY_ENABLE_SAML=1`.
 
-For day-to-day development with hot-reload on the python services:
+### 4.2 Dev overrides (restart on change)
 
 ```bash
 make up-dev       # = docker compose -f ... -f docker-compose.dev.yml up -d
 ```
 
-`docker-compose.dev.yml` mounts `packages/` + each `services/*` source tree
-read-only and runs uvicorn with `--reload` (currently wired for `smoke`,
-`ingestion`, `rules`, `graph`, `teams`, `integrations`), plus exposes
-postgres/falkordb/minio ports to the host and sets `FANY_LOG_LEVEL: DEBUG`.
+`docker-compose.dev.yml` mounts `packages/` + `services/` read-only into
+`app` and runs it under `watchfiles`, so a source change restarts the one
+process; it also publishes the data-store ports and sets
+`FANY_LOG_LEVEL: DEBUG`.
 
-### 4.3 Build / rebuild service images
-
-```bash
-make build       # build all service images (Dockerfile.* per service, 20 images)
-```
-
-Rebuild after changing a `Dockerfile`, `pyproject.toml`, or `uv.lock`:
+### 4.3 Build / rebuild the app image
 
 ```bash
-docker compose -f infra/docker-compose.yml build
+make build       # builds infra/Dockerfile.app (one image) + the worker
 ```
+
+Rebuild after changing a `Dockerfile`, `pyproject.toml`, or `uv.lock`.
+The image installs Docling (and torch) for document extraction, so the first
+build is large; prune the build cache (`docker builder prune`) if disk runs low.
 
 ### 4.4 Stop / logs
 
@@ -375,31 +382,19 @@ For the default hermetic run, leave these untouched.
 
 ## 8. Run the services
 
-After `make up` (or `make up-dev`), the services are reachable on their host
-ports (see README "Services & ports"). Health-check each one:
+After `make up` (or `make up-dev`) the portal BFF is on `http://localhost:8089`;
+every other service is internal to the `app` container. Health-check them all:
 
 ```bash
-make smoke           # smoke service :8080
-make graph-smoke     # graph :8082 — /healthz, /schema, POST /ifrs/normalise
-make agents-smoke    # agents :8085 — /healthz, /readyz
-make models-smoke    # models :8086 — /healthz, /readyz
-make output-smoke    # output :8088 — /healthz, /readyz, POST /output/pack
-make dashboard-smoke # dashboard :8090 — /healthz, /readyz, GET /dashboard/summary
-make settings-smoke  # settings :8091 — /healthz, /readyz, GET /settings
-make admin-smoke     # admin :8092 — /healthz, /readyz, GET /admin/users
-make auth-smoke      # auth :8093 — /healthz, /readyz, POST /auth/login
-make billing-smoke   # billing :8094 — /healthz, /readyz, GET /billing/subscription
-make teams-smoke     # teams :8095 — /healthz, /readyz, GET /teams
-make integrations-smoke # integrations :8096 — /healthz, /readyz, GET /settings/webhooks
-make branding-smoke  # branding :8097 — /healthz, /readyz, GET /settings/branding
-make notifications-smoke # notifications :8098 — /healthz, /readyz, GET /notifications/unread-count
+make smoke           # BFF :8089 + each in-process service via `docker compose exec app`
 make portal-smoke    # portal BFF :8089 — /healthz, /readyz, /bff/health, POST /bff/auth/token
 ```
 
-You can also hit the audit events endpoint directly:
+Run the whole app without Docker (data stores still in containers):
 
 ```bash
-curl -fsS "http://localhost:8087/audit/events?limit=1"
+make up                                  # data stores
+uv run python infra/app_main.py          # every service, BFF on :8089
 ```
 
 ### 8.1 Running a service natively (no Docker)
@@ -423,9 +418,6 @@ The platform services follow the same pattern. Each reads its own
 ```bash
 uv run uvicorn fany_auth.api.app:app        --reload --port 8093
 uv run uvicorn fany_billing.api.app:app      --reload --port 8094
-uv run uvicorn fany_teams.api.app:app        --reload --port 8095
-uv run uvicorn fany_integrations.api.app:app --reload --port 8096
-uv run uvicorn fany_branding.api.app:app     --reload --port 8097
 uv run uvicorn fany_notifications.api.app:app --reload --port 8098
 uv run uvicorn fany_dashboard.api.app:app    --reload --port 8090
 uv run uvicorn fany_settings.api.app:app     --reload --port 8091
@@ -834,7 +826,7 @@ uv run pytest tests/rules -f
 ### 19.3 "I'm iterating on the portal"
 
 ```bash
-make up                          # or at least: docker compose up -d portal
+make up                          # the app container serves the BFF on :8089
 cd portal && npm run dev         # Vite dev server, proxies /bff to :8089
 # in another shell:
 cd portal && npm run test -- --watch
@@ -1016,22 +1008,12 @@ cd portal && npm run dev
 make portal-build
 make portal-test
 
-# smoke endpoints
+# smoke endpoints (one app: the BFF + every in-process service)
 make smoke
-make graph-smoke
-make agents-smoke
-make models-smoke
-make output-smoke
-make dashboard-smoke
-make settings-smoke
-make admin-smoke
-make auth-smoke
-make billing-smoke
-make teams-smoke
-make integrations-smoke
-make branding-smoke
-make notifications-smoke
 make portal-smoke
+
+# the M9 gate: Fany on the real Wirecard PDFs
+make demo-real
 
 # compose config validation
 docker compose -f infra/docker-compose.yml config --quiet

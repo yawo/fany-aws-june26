@@ -1,5 +1,5 @@
 id: cfi.expense.add_back.one_off
-version: 1.1.0
+version: 1.2.0
 name: One-off expense add-back
 ifrs_ref: IAS 1.99
 cfi_ref: CFI-EBITDA-1.2
@@ -18,14 +18,13 @@ condition:
 action:
   type: adjustment
   target_line_item: self
-  delta:
-    op: negate
-    value:
-      op: line_item.value
-  impact_estimate:
+  delta: &id001
     op: abs
     value:
-      op: line_item.value
+      op: line_item.extra
+      key: one_off_amount
+  impact_estimate: *id001
   confidence_weight: 0.9
-rationale: Non-recurring operating expense; add back to normalised EBITDA (IAS 1.99).
+rationale: Disclosed non-recurring charge inside an operating expense line; add the disclosed amount back
+  to normalised EBITDA (IAS 1.97-98).
 source: cfi-base

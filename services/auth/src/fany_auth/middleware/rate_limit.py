@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import time
 from collections import defaultdict, deque
+from typing import Any
 
 from fastapi import HTTPException, Request
 
@@ -25,15 +26,15 @@ _REDIS_URL = os.environ.get("AUTH_REDIS_URL", "")
 _ACCOUNT_LOCKOUT_THRESHOLD = int(os.environ.get("AUTH_ACCOUNT_LOCKOUT_THRESHOLD", "10"))
 _ACCOUNT_LOCKOUT_MINUTES = int(os.environ.get("AUTH_ACCOUNT_LOCKOUT_MINUTES", "30"))
 
-_redis = None
+_redis: Any = None
 
 
-def _get_redis():
+def _get_redis() -> Any:
     global _redis
     if _redis is None and _REDIS_URL:
         import redis
 
-        _redis = redis.from_url(_REDIS_URL, decode_responses=True)
+        _redis = redis.from_url(_REDIS_URL, decode_responses=True)  # type: ignore[no-untyped-call]
     return _redis
 
 
@@ -84,7 +85,7 @@ def is_account_locked(email: str) -> bool:
     r = _get_redis()
     if r is not None:
         lock_key = f"rl:lock:{email}"
-        return r.exists(lock_key) == 1
+        return bool(r.exists(lock_key) == 1)
     else:
         until = _account_locked_until.get(email)
         if until is None:

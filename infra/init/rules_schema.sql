@@ -38,7 +38,8 @@ CREATE TABLE IF NOT EXISTS rule_feedback (
     analyst_id        TEXT NOT NULL,
     deal_id           TEXT,
     new_rule_version  TEXT,
-    ts                TIMESTAMPTZ NOT NULL DEFAULT now()
+    ts                TIMESTAMPTZ NOT NULL DEFAULT now(),
+    rejection_reason  TEXT CHECK (rejection_reason IN ('extraction_error','judgment_disagreement'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_rule_feedback_rule ON rule_feedback (rule_id, rule_version);

@@ -45,129 +45,18 @@ falkordb:
       cpu: "1"
       memory: 1Gi
 
-# Application services
+# Application: every service runs in the one `app` process (REVIEW_OPUS_OCT
+# H2, infra/app_main.py); only the portal BFF port is served. Teams,
+# integrations and branding are deferred (deferred/), not deployed.
 services:
-  ingestion:
-    replicas: 2
-    port: 8081
-    resources:
-      limits:
-        cpu: "1"
-        memory: 1Gi
-  graph:
+  app:
     replicas: 1
-    port: 8082
-    resources:
-      limits:
-        cpu: "1"
-        memory: 1Gi
-  rules:
-    replicas: 1
-    port: 8084
-    resources:
-      limits:
-        cpu: "1"
-        memory: 1Gi
-  agents:
-    replicas: 2
-    port: 8085
-    resources:
-      limits:
-        cpu: "1"
-        memory: 1Gi
-  models:
-    replicas: 1
-    port: 8086
-    resources:
-      limits:
-        cpu: "1"
-        memory: 1Gi
-  audit:
-    replicas: 1
-    port: 8087
-    resources:
-      limits:
-        cpu: "1"
-        memory: 1Gi
-  output:
-    replicas: 1
-    port: 8088
-    resources:
-      limits:
-        cpu: "1"
-        memory: 1Gi
-  auth:
-    replicas: 2
-    port: 8093
-    resources:
-      limits:
-        cpu: "0.5"
-        memory: 512Mi
-  portal:
-    replicas: 2
     port: 8089
     resources:
       limits:
-        cpu: "0.5"
-        memory: 512Mi
-  admin:
-    replicas: 1
-    port: 8092
-    resources:
-      limits:
-        cpu: "0.5"
-        memory: 512Mi
-  dashboard:
-    replicas: 1
-    port: 8090
-    resources:
-      limits:
-        cpu: "0.5"
-        memory: 512Mi
-  billing:
-    replicas: 1
-    port: 8094
-    resources:
-      limits:
-        cpu: "0.5"
-        memory: 512Mi
-  settings:
-    replicas: 1
-    port: 8091
-    resources:
-      limits:
-        cpu: "0.5"
-        memory: 512Mi
-  teams:
-    replicas: 1
-    port: 8095
-    resources:
-      limits:
-        cpu: "0.5"
-        memory: 512Mi
-  integrations:
-    replicas: 1
-    port: 8096
-    resources:
-      limits:
-        cpu: "0.5"
-        memory: 512Mi
-  branding:
-    replicas: 1
-    port: 8097
-    resources:
-      limits:
-        cpu: "0.5"
-        memory: 512Mi
-  notifications:
-    replicas: 1
-    port: 8098
-    resources:
-      limits:
-        cpu: "0.5"
-        memory: 512Mi
+        cpu: "4"
+        memory: 6Gi
 
-# Ingress
 ingress:
   enabled: true
   className: nginx
@@ -177,11 +66,9 @@ ingress:
     - host: app.fany.io
       paths:
         - path: /
-          service: portal
-        - path: /auth
-          service: auth
+          service: app
         - path: /api
-          service: portal
+          service: app
   tls:
     - secretName: fany-tls
       hosts:

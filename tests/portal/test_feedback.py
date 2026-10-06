@@ -14,6 +14,7 @@ def test_submit_feedback_returns_record(bff) -> None:
         json={
             "target_ulid": TARGET,
             "decision": "rejected",
+            "rejection_reason": "judgment_disagreement",
             "reason": "Mis-classified a recurring restructuring charge.",
             "analyst_id": "analyst-7",
             "deal_id": DEAL,
@@ -64,6 +65,7 @@ def test_feedback_requires_auth(bff) -> None:
         json={
             "target_ulid": TARGET,
             "decision": "rejected",
+            "rejection_reason": "judgment_disagreement",
             "reason": "x",
             "analyst_id": "a",
         },

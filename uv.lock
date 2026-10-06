@@ -1040,7 +1040,7 @@ requires-dist = [
 [[package]]
 name = "fany-branding"
 version = "0.1.0"
-source = { editable = "services/branding" }
+source = { editable = "deferred/branding" }
 dependencies = [
     { name = "fany-config" },
     { name = "fany-obs" },
@@ -1197,7 +1197,7 @@ provides-extras = ["dev"]
 [[package]]
 name = "fany-integrations"
 version = "0.1.0"
-source = { editable = "services/integrations" }
+source = { editable = "deferred/integrations" }
 dependencies = [
     { name = "fany-config" },
     { name = "fany-obs" },
@@ -1408,7 +1408,7 @@ requires-dist = [
 [[package]]
 name = "fany-teams"
 version = "0.1.0"
-source = { editable = "services/teams" }
+source = { editable = "deferred/teams" }
 dependencies = [
     { name = "fany-config" },
     { name = "fany-obs" },

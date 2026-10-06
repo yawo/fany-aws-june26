@@ -32,3 +32,6 @@ data/datasets/damodaran/v*/
 .lean-ctx
 # Added by code-review-graph
 .code-review-graph/
+
+# Real Wirecard PDFs + Docling cache for `make demo-real` (downloaded on demand).
+data/datasets/wirecard/pdfs/

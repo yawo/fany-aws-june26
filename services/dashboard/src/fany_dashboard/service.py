@@ -43,13 +43,13 @@ class PrincipalContext:
 
     principal_id: str
     client_id: str
-    #: Deals this principal may see (empty = all deals for the client).
-    deal_ids: frozenset[str] = frozenset()
+    #: Deals this principal may see. ``None`` = every deal of the client; an
+    #: empty set = none (fail closed: a forgotten list must not widen access,
+    #: REVIEW_OPUS_OCT M1).
+    deal_ids: frozenset[str] | None = None
 
     def can_see(self, deal_id: str) -> bool:
-        if not self.deal_ids:
-            return True
-        return deal_id in self.deal_ids
+        return self.deal_ids is None or deal_id in self.deal_ids
 
 
 def _now_iso() -> str:

@@ -4,7 +4,7 @@ Closes the PRD Moat 2 loop in production: AGENTS_08 publishes
 ``feedback.received`` to the ``fany:feedback`` Redis stream (see
 ``fany_audit.feedback.FeedbackPipeline``); this consumer drains that stream and
 calls ``RulesRunner.record_feedback`` so a new pending rule version is staged
-without a direct HTTP call from AGENTS_08 to AGENTS_04 (EXEC.md Wave 4
+without a direct HTTP call from AGENTS_08 to AGENTS_04 (docs/history/EXEC.md Wave 4
 bidirectional rule).
 
 Hermetic by default: ``NullFeedbackConsumer`` is a no-op so tests and the dev
@@ -166,6 +166,7 @@ def _to_feedback_request(payload: dict[str, Any]) -> FeedbackRequest:
         deal_id=payload.get("deal_id"),
         modified_condition=modified_condition,
         modified_action=modified_action,
+        rejection_reason=payload.get("rejection_reason"),
     )
 
 

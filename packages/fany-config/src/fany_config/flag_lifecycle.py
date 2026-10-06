@@ -12,7 +12,9 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+
+from fany_config.feedback import RejectionReason
 
 
 class FlagStatus(StrEnum):
@@ -55,6 +57,15 @@ class FlagStatusUpdate(BaseModel):
     resolution_note: str | None = None
     rule_id: str | None = None
     rule_version: str | None = None
+    rejection_reason: RejectionReason | None = None
+
+    @model_validator(mode="after")
+    def _rejection_needs_reason(self) -> FlagStatusUpdate:
+        # A rejection becomes rule feedback; it must say whether the input was
+        # misread or the judgment was wrong (REVIEW_OPUS_OCT H3).
+        if self.status is FlagStatus.RESOLVED_REJECTED and self.rejection_reason is None:
+            raise ValueError("resolved_rejected requires rejection_reason")
+        return self
 
 
 __all__ = ["FlagState", "FlagStatus", "FlagStatusUpdate"]

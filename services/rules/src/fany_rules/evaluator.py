@@ -115,7 +115,13 @@ class Engine:
         # fires once per distinct text, not once per copy.
         for rule in rules:
             seen_text: set[str] = set()
+            adjusts = rule.action.type is RuleActionType.ADJUSTMENT
             for node in nodes:
+                # An add-back adjusts a statement line; a notes table only
+                # breaks one down (an asset schedule's impairment column is
+                # not an expense line).
+                if adjusts and node.get("statement_kind") == "notes":
+                    continue
                 if node.get("label") in TEXT_LABELS:
                     text = " ".join(str(_node_text(node)).lower().split())
                     if text in seen_text:

@@ -3,7 +3,13 @@
 // Columns = status. Move a flag open -> assigned -> in_review -> resolved. A
 // rejected/confirmed resolution feeds the rules feedback loop (server-side).
 import { useCallback, useEffect, useState } from "react";
-import { BffError, getFlagBoard, setFlagStatus, type FlagState } from "../lib/bff";
+import {
+  BffError,
+  getFlagBoard,
+  setFlagStatus,
+  type FlagState,
+  type RejectionReason,
+} from "../lib/bff";
 import { useToast } from "../hooks/useToast";
 
 interface Props {
@@ -50,13 +56,14 @@ export function FlagBoard({ dealId, onSelectFlag }: Props) {
     void load();
   }, [load]);
 
-  async function move(flag: FlagState, status: string) {
+  async function move(flag: FlagState, status: string, rejectionReason?: RejectionReason) {
     setBusy(flag.flag_id);
     const note = notes[flag.flag_id]?.trim();
     try {
       await setFlagStatus(dealId, flag.flag_id, {
         status,
         ...(note ? { resolution_note: note } : {}),
+        ...(rejectionReason ? { rejection_reason: rejectionReason } : {}),
       });
       push("success", `Flag → ${status}`);
       await load();
@@ -127,9 +134,18 @@ export function FlagBoard({ dealId, onSelectFlag }: Props) {
                       <button
                         type="button"
                         disabled={busy === f.flag_id}
-                        onClick={() => move(f, "resolved_rejected")}
+                        title="The input was extracted wrongly; does not retune the rules."
+                        onClick={() => move(f, "resolved_rejected", "extraction_error")}
                       >
-                        Reject
+                        Reject: misread
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy === f.flag_id}
+                        title="The input is right; the conclusion is wrong."
+                        onClick={() => move(f, "resolved_rejected", "judgment_disagreement")}
+                      >
+                        Reject: disagree
                       </button>
                     </>
                   )}

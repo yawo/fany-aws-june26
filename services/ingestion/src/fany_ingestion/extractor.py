@@ -10,8 +10,10 @@ from __future__ import annotations
 
 import io
 import logging
+import os
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Any, cast
 
 from fany_ingestion.classifier import classify
@@ -79,35 +81,79 @@ def _extract_with_pypdf(content: bytes) -> tuple[list[TextBlock], int]:
     return blocks, len(reader.pages)
 
 
-def _extract_with_docling(
-    content: bytes, filename: str
+@lru_cache(maxsize=2)
+def _docling_converter(force_ocr: bool) -> Any:
+    """One converter per OCR mode, built once per process.
+
+    Building a converter loads the layout/table models (tens of seconds), so
+    it must not happen per document. OCR uses RapidOCR pinned to the PP-OCRv4
+    mobile models: Docling's default model choice fails to load with the
+    installed rapidocr, which silently dropped every upload to the table-less
+    pypdf fallback. ``FANY_DOCLING_OCR=0`` disables OCR (text-layer PDFs).
+    ``force_ocr`` OCRs whole pages, for PDFs whose text layer lacks digits.
+    """
+    from docling.datamodel.base_models import InputFormat
+    from docling.datamodel.pipeline_options import PdfPipelineOptions, RapidOcrOptions
+    from docling.document_converter import DocumentConverter, PdfFormatOption
+
+    use_ocr = force_ocr or os.environ.get("FANY_DOCLING_OCR", "1") != "0"
+    options = PdfPipelineOptions(do_ocr=use_ocr)
+    if use_ocr:
+        from rapidocr.utils.typings import ModelType, OCRVersion  # type: ignore[import-untyped]
+
+        params = {
+            f"{stage}.{key}": value
+            for stage in ("Det", "Rec", "Cls")
+            for key, value in (
+                ("ocr_version", OCRVersion.PPOCRV4),
+                ("model_type", ModelType.MOBILE),
+            )
+        }
+        options.ocr_options = RapidOcrOptions(
+            backend="torch", force_full_page_ocr=force_ocr, rapidocr_params=params
+        )
+    return DocumentConverter(
+        format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=options)}
+    )
+
+
+def extract_with_docling(
+    content: bytes,
+    filename: str,
+    *,
+    page_range: tuple[int, int] | None = None,
+    force_ocr: bool = False,
 ) -> tuple[list[TextBlock], list[Table], int]:
-    from docling.document_converter import DocumentConverter
+    """Docling text blocks + tables (with header rows and captions), page-numbered."""
     from docling_core.types.io import DocumentStream
 
-    converter = DocumentConverter()
-    result = converter.convert(DocumentStream(name=filename, stream=io.BytesIO(content)))
+    converter = _docling_converter(force_ocr)
+    kwargs: dict[str, Any] = {"page_range": page_range} if page_range else {}
+    result = converter.convert(DocumentStream(name=filename, stream=io.BytesIO(content)), **kwargs)
     doc = result.document
     blocks: list[TextBlock] = []
     tables: list[Table] = []
+    # Statements are titled by a heading just above the table; prefer a real
+    # section header, else the last short text line on the same page.
+    header: tuple[int, str] | None = None
+    short: tuple[int, str] | None = None
     for item, _level in doc.iterate_items():
-        # Page provenance: docling exposes item.prov[0].page (1-based).
+        # Page provenance: docling exposes item.prov[0].page_no (1-based).
         page_no = 1
         prov = getattr(item, "prov", None) or []
         if prov:
-            page_no = int(getattr(prov[0], "page", 1) or 1)
-        label = getattr(item, "label", "") or ""
+            page_no = int(getattr(prov[0], "page_no", None) or getattr(prov[0], "page", 1) or 1)
+        label = str(getattr(item, "label", "") or "")
         if label == "table":
             rows: list[list[str]] = []
-            caption: str | None = None
             try:
-                data = cast("Any", item).export_to_dataframe()
+                data = cast("Any", item).export_to_dataframe(doc)
                 # The header row (periods, "Note", scale) lives in the
                 # dataframe's columns; without it the statement parser cannot
                 # map columns to fiscal years (REVIEW_OPUS_OCT C3).
-                header = [str(c) for c in data.columns]
-                if any(not h.isdigit() for h in header):
-                    rows.append(header)
+                columns = [str(c) for c in data.columns]
+                if any(not h.isdigit() for h in columns):
+                    rows.append(columns)
                 rows.extend([str(c) for c in row] for row in data.values.tolist())
             except Exception:  # docling table parse is best-effort
                 rows = []
@@ -115,12 +161,20 @@ def _extract_with_docling(
                 caption = cast("Any", item).caption_text(doc) or None
             except Exception:  # captions are optional
                 caption = None
+            for candidate in (header, short):
+                if not caption and candidate and candidate[0] == page_no:
+                    caption = candidate[1]
             tables.append(Table(rows=rows, page=page_no, caption=caption))
-        else:
-            text = getattr(item, "text", None)
-            if text:
-                blocks.append(TextBlock(text=text, page=page_no))
-    return blocks, tables, max((b.page for b in blocks), default=1)
+            continue
+        text = getattr(item, "text", None)
+        if text:
+            blocks.append(TextBlock(text=text, page=page_no))
+            if label in {"section_header", "title"}:
+                header = (page_no, text)
+            elif len(text) < 90:
+                short = (page_no, text)
+    pages = max([b.page for b in blocks] + [t.page for t in tables] + [1])
+    return blocks, tables, pages
 
 
 def extract(
@@ -142,7 +196,7 @@ def extract(
 
     if _has_docling():
         try:
-            text_blocks, tables, pages = _extract_with_docling(content, filename)
+            text_blocks, tables, pages = extract_with_docling(content, filename)
             via = "docling"
         except Exception as exc:  # docling optional; fall back to pypdf
             log.warning("docling extraction failed (%s); falling back to pypdf", exc)

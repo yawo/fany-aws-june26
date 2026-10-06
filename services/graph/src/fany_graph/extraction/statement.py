@@ -63,7 +63,8 @@ _CAPTION_KIND: list[tuple[re.Pattern[str], str]] = [
     (
         re.compile(
             r"balance\s+sheet|financial\s+position|bilan|bilanz|balans|"
-            r"situation\s+financi[eè]re|vermögenslage",
+            r"situation\s+financi[eè]re|vermögenslage|equity\s+and\s+liabilities|"
+            r"^\s*(?:assets|aktiva|passiva|actif|passif)\s*$",
             re.I,
         ),
         "bs",
@@ -143,8 +144,36 @@ _LABEL_VOTES: dict[str, tuple[str, ...]] = {
         "flux de trésorerie",
         "kasstroom",
         "dividends paid",
+        "change in",
+        "changes in",
+        "increase in",
+        "decrease in",
+        "proceeds from",
+        "payments for",
+        "purchase of",
+        "repayment",
+        "veränderung",
+        "einzahlung",
+        "auszahlung",
+        "variation",
+        "encaissement",
+        "décaissement",
+        "toename",
+        "afname",
     ),
 }
+
+#: A single row like this makes a table a cash-flow statement, whatever else
+#: it lists ("Change in receivables" would otherwise vote balance sheet).
+_CF_ANCHORS: tuple[str, ...] = (
+    "cash flow from",
+    "cash flows from",
+    "cashflow aus",
+    "flux de trésorerie",
+    "net cash from",
+    "net cash used",
+    "kasstroom uit",
+)
 
 #: Scale markers -> multiplier (checked largest first).
 _SCALES: list[tuple[re.Pattern[str], float]] = [
@@ -183,8 +212,11 @@ _NOTE_HEADER_RE = re.compile(
     re.I,
 )
 _NOTE_REF_RE = re.compile(r"^\(?\d{1,2}(?:\.\d{1,2})?[a-z]?\)?$")
-_ENUM_PREFIX_RE = re.compile(r"^\s*(?:\d{1,2}[.)]|[a-z][.)]|[IVX]{1,4}\.)\s+", re.I)
+# "3. Trade receivables", "a) Goodwill", "II. Current assets" — and the OCR'd
+# "3.Tradereceivables" with the space gone.
+_ENUM_PREFIX_RE = re.compile(r"^\s*(?:\d{1,2}[.)]|[a-z][.)]|[IVX]{1,4}\.)\s*(?=[^\W\d_])", re.I)
 _FOOTNOTE_MARK_RE = re.compile(r"[\s*†‡¹²³⁴⁵⁶⁷⁸⁹⁰]+$")
+_LEADING_MARK_RE = re.compile(r"^[*†‡]+\s*")
 _DASHES = frozenset({"-", "–", "—", "−", "‒", "--"})
 _UNIT_TOKENS_RE = re.compile(
     r"(?i)\b(?:eur|usd|gbp|chf|teur|keur|tsd|mio|mrd|bn|mn|mln)\b\.?|[€$£¥]|\bk(?=€)|\bt(?=€)|"
@@ -209,7 +241,7 @@ def parse_amount(raw: Any) -> float | None:
         return None
     if text in _DASHES:
         return 0.0
-    text = _FOOTNOTE_MARK_RE.sub("", text)
+    text = _FOOTNOTE_MARK_RE.sub("", _LEADING_MARK_RE.sub("", text))
     if text.endswith("%"):
         return None
     negative = False
@@ -337,20 +369,45 @@ class ParsedTable:
     period: str | None
 
 
-def infer_statement_kind(
-    doc_kind: str, caption: str | None, rows: list[list[str]] | None = None
-) -> str:
-    """Statement kind (bs|pl|cf) from caption keywords, else a row-label vote."""
-    text = (caption or "").strip()
+def _caption_kind(text: str | None) -> str | None:
     for pattern, kind in _CAPTION_KIND:
-        if pattern.search(text):
+        if pattern.search((text or "").strip()):
             return kind
+    return None
+
+
+def infer_statement_kind(
+    doc_kind: str,
+    caption: str | None,
+    rows: list[list[str]] | None = None,
+    *,
+    header: str | None = None,
+) -> str:
+    """Statement kind: ``bs`` | ``pl`` | ``cf`` for primary statements, ``notes`` otherwise.
+
+    A table titled with anything but a primary statement ("Goodwill", "Other
+    operating expenses", "Revenues by operating segment") is a notes table:
+    its lines repeat or break down statement lines, so they never feed the
+    headline figures or an add-back. Untitled tables fall back to the header,
+    then to a vote over the row labels.
+    """
+    kind = _caption_kind(caption)
+    if kind:
+        return kind
+    title = (caption or "").strip()
+    # "in kEUR" above a table is a unit line, not a title.
+    if title and not (scale_of(title) and len(title.split()) <= 4):
+        return "notes"
+    kind = _caption_kind(header)
+    if kind:
+        return kind
     if rows:
         votes = {kind: 0 for kind in _LABEL_VOTES}
         for row in rows:
             label = str(row[0]).lower() if row else ""
             for kind, words in _LABEL_VOTES.items():
                 votes[kind] += any(w in label for w in words)
+            votes["cf"] += 5 * any(a in label for a in _CF_ANCHORS)
         best = max(votes, key=lambda k: votes[k])
         if votes[best] > 0:
             return best
@@ -436,7 +493,7 @@ def parse_table(
         col_periods.pop(j, None)
     if fiscal_year is None and caption:
         fiscal_year = period_of(caption)
-    kind = infer_statement_kind(doc_kind, caption or header_text or None, data_rows)
+    kind = infer_statement_kind(doc_kind, caption, data_rows, header=header_text)
 
     primary_col = max(col_periods, key=lambda j: col_periods[j]) if col_periods else None
     parsed: list[ParsedRow] = []
@@ -500,6 +557,14 @@ def parse_statement(
 ) -> list[ExtractedLineItem]:
     """Parse statement tables into IFRS-normalised, period-stamped line items."""
     tables = payload.get("tables") or []
+    # OCR'd pages often come without table captions; the page's own title
+    # ("Consolidated cash flow statement") is then among its text blocks.
+    titles: dict[int, str] = {}
+    for block in payload.get("text_blocks") or []:
+        text = str(block.get("text") or "").strip()
+        page_no = int(block.get("page") or 0)
+        if page_no not in titles and len(text) < 90 and _caption_kind(text):
+            titles[page_no] = text
     raw_extra = payload.get("extra")
     extra: dict[str, Any] = raw_extra if isinstance(raw_extra, dict) else {}
     fiscal_year = str(extra["fiscal_year"]) if extra.get("fiscal_year") else None
@@ -508,7 +573,7 @@ def parse_statement(
     for table in tables:
         parsed = parse_table(
             table.get("rows") or [],
-            caption=table.get("caption"),
+            caption=table.get("caption") or titles.get(int(table.get("page") or 1)),
             doc_kind=doc_kind,
             fiscal_year=fiscal_year,
         )

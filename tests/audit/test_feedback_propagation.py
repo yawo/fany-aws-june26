@@ -3,7 +3,7 @@
 AGENTS_08 success criterion: "POST /feedback (reject) propagates to AGENTS_04
 and creates a pending rule version; the feedback itself is auditable."
 
-The bidirectional contract is event-bus only (EXEC.md Wave 4: no direct HTTP
+The bidirectional contract is event-bus only (docs/history/EXEC.md Wave 4: no direct HTTP
 from AGENTS_08 -> AGENTS_04). AGENTS_08 publishes ``feedback.received`` to the
 Redis stream; AGENTS_04 subscribes and calls its own ``record_feedback``
 internally. This test wires the AGENTS_08 publisher to an in-process AGENTS_04
@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fany_config import FeedbackDecision, FeedbackRequest
+from fany_config import FeedbackDecision, FeedbackRequest, RejectionReason
 from fany_rules.pack import default_data_root, load_pack
 from fany_rules.rule import FeedbackRequest as RulesFeedbackRequest
 from fany_rules.rule import RuleStatus
@@ -23,7 +23,7 @@ from fany_rules.store import InMemoryRuleStore
 
 TARGET = "01J0ADJ00000000000000AD01"
 RULE_ID = "cfi.expense.add_back.one_off"
-RULE_VERSION = "1.1.0"
+RULE_VERSION = "1.2.0"
 
 
 class FakeRulesSubscriber:
@@ -74,6 +74,7 @@ def test_rejected_feedback_propagates_and_stages_pending_rule_version(
             deal_id="01J0DEAL000000000000000001",
             rule_id=RULE_ID,
             rule_version=RULE_VERSION,
+            rejection_reason=RejectionReason.JUDGMENT_DISAGREEMENT,
         )
     )
     assert feedback_stream.published

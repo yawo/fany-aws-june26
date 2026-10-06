@@ -107,7 +107,15 @@ EBITDA_SCOPE_CANONICALS: frozenset[str] = (
 #: items. A rule that reads any other key can never fire (REVIEW_OPUS_OCT C4),
 #: so the rule-pack loader rejects it.
 LINE_ITEM_EXTRA_KEYS: frozenset[str] = frozenset(
-    {"prior_value", "prior_period", "related_party_amount", "one_off", "scale", "comparatives"}
+    {
+        "prior_value",
+        "prior_period",
+        "related_party_amount",
+        "one_off",
+        "one_off_amount",
+        "scale",
+        "comparatives",
+    }
 )
 
 
@@ -129,9 +137,9 @@ def _number(item: Mapping[str, Any]) -> float | None:
 
 
 def headline_period(items: Iterable[Mapping[str, Any]]) -> str | None:
-    """Latest period that reports revenue, EBIT or EBITDA (None when undated)."""
+    """Latest period a primary statement reports revenue, EBIT or EBITDA for."""
     anchor = set(REVENUE_CANONICALS) | set(EBIT_CANONICALS) | set(EBITDA_CANONICALS)
-    items = list(items)
+    items = [i for i in items if i.get("statement_kind") != "notes"]
     periods = [
         str(i["period"]) for i in items if i.get("period") and i.get("canonical_ifrs") in anchor
     ]
@@ -145,30 +153,123 @@ def in_period(items: Iterable[Mapping[str, Any]], period: str | None) -> list[Ma
     return [i for i in items if (i.get("period") or None) == period]
 
 
+#: Canonicals whose presence identifies the full income statement.
+_PL_COVERAGE: frozenset[str] = (
+    EBITDA_SCOPE_CANONICALS
+    | DA_CANONICALS
+    | frozenset({"ProfitBeforeTax", "IncomeTaxExpense", "ProfitForThePeriod"})
+)
+
+
+def _statement_key(item: Mapping[str, Any]) -> tuple[str, int]:
+    page = item.get("page")
+    return (str(item.get("source_document_ulid") or ""), page if isinstance(page, int) else -1)
+
+
+def primary_statement(
+    items: Iterable[Mapping[str, Any]], period: str | None, kind: str
+) -> list[Mapping[str, Any]]:
+    """The primary ``kind`` statement's own lines for ``period`` (bs | pl | cf).
+
+    Annual reports print the same lines in several places (segment notes,
+    IFRS-transition tables, five-year summaries), and an untitled notes table
+    can carry a statement label. The primary statement is the ``kind`` table
+    covering the most canonical lines of that kind; for the balance sheet and
+    cash flow, the page nearest the primary income statement among those
+    within reach of the widest coverage (condensed versions in the management
+    report come earlier). Neighbouring pages are kept because a balance sheet
+    spans assets / equity-and-liabilities. Empty when the period has no
+    ``kind`` line.
+    """
+    items = list(items)
+    scoped = [
+        i
+        for i in in_period(items, period)
+        if i.get("statement_kind") == kind and _number(i) is not None
+    ]
+    # Count only the kind's own lines: a front-of-report key-figures table
+    # mentions operating cash flow but is no cash-flow statement.
+    from fany_config.ifrs_vocabulary import statement_canonicals
+
+    wanted = (_PL_COVERAGE if kind == "pl" else None) or statement_canonicals(kind) or None
+    coverage: dict[tuple[str, int], set[str]] = {}
+    for item in scoped:
+        canonical = item.get("canonical_ifrs")
+        if canonical and (wanted is None or canonical in wanted):
+            coverage.setdefault(_statement_key(item), set()).add(str(canonical))
+    if not coverage:
+        return scoped
+    widest = max(len(lines) for lines in coverage.values())
+    if kind == "pl":
+        # The full income statement lists the most P&L lines; a later
+        # IFRS-transition restatement ties at best, and loses on page order.
+        doc, page = min(
+            (k for k, lines in coverage.items() if len(lines) == widest),
+            key=lambda k: (k[1], k[0]),
+        )
+    else:
+        # Management reports print condensed balance sheets and cash flows
+        # well before the financial statements. The primary ones sit next to
+        # the primary income statement: nearest page within reach of the
+        # widest coverage.
+        anchor = primary_statement(items, period, "pl")
+        anchor_doc, anchor_page = _statement_key(anchor[0]) if anchor else ("", 0)
+        doc, page = min(
+            (k for k, lines in coverage.items() if len(lines) >= 0.6 * widest),
+            key=lambda k: (k[0] != anchor_doc, abs(k[1] - anchor_page), k[1]),
+        )
+    return [
+        i for i in scoped if _statement_key(i)[0] == doc and abs(_statement_key(i)[1] - page) <= 1
+    ]
+
+
+def primary_pl(items: Iterable[Mapping[str, Any]], period: str | None) -> list[Mapping[str, Any]]:
+    """The income statement's own lines for ``period`` (see :func:`primary_statement`)."""
+    return primary_statement(items, period, "pl")
+
+
+def primary_items(
+    items: Iterable[Mapping[str, Any]], period: str | None
+) -> list[Mapping[str, Any]]:
+    """Lines of the period's primary P&L, balance sheet and cash-flow statement.
+
+    Lines with no statement label (hand-built or legacy slices) are kept: they
+    cannot be a notes table's duplicate of a statement line.
+    """
+    items = list(items)
+    out = [i for kind in ("pl", "bs", "cf") for i in primary_statement(items, period, kind)]
+    return out + [i for i in in_period(items, period) if not i.get("statement_kind")]
+
+
 def pick(
     items: Iterable[Mapping[str, Any]], canonicals: Iterable[str], period: str | None
 ) -> Mapping[str, Any] | None:
     """The one line item carrying the first canonical of ``canonicals`` in ``period``.
 
-    Never sums: when several documents report the same canonical for the same
-    period, the P&L-labelled one with the lowest ULID wins (deterministic).
+    Never sums. Looks on the primary income statement first, then at any
+    non-notes line of the period; lowest ULID wins a remaining tie.
     """
-    candidates = [i for i in in_period(items, period) if _number(i) is not None]
-    for canonical in canonicals:
-        hits = [i for i in candidates if i.get("canonical_ifrs") == canonical]
-        if hits:
-            hits.sort(key=lambda i: (i.get("statement_kind") != "pl", str(i.get("ulid", ""))))
-            return hits[0]
+    items = list(items)
+    canonicals = list(canonicals)
+    for pool in (primary_pl(items, period), in_period(items, period)):
+        candidates = [
+            i for i in pool if _number(i) is not None and i.get("statement_kind") != "notes"
+        ]
+        for canonical in canonicals:
+            hits = [i for i in candidates if i.get("canonical_ifrs") == canonical]
+            if hits:
+                hits.sort(key=lambda i: (i.get("statement_kind") != "pl", str(i.get("ulid", ""))))
+                return hits[0]
     return None
 
 
 def reported_ebitda(items: Iterable[Mapping[str, Any]], period: str | None) -> float | None:
     """EBITDA for one period: an explicit EBITDA line, else EBIT + |D&A|.
 
-    D&A is taken from the same document as the EBIT line (a P&L that shows
-    depreciation and amortisation as two lines is summed), falling back to the
-    cash-flow statement's depreciation add-back. When neither is available the
-    answer is ``None``: EBIT is never passed off as EBITDA.
+    D&A comes from the income statement that carries the EBIT line (a P&L
+    showing depreciation and amortisation as two lines is summed), falling
+    back to the cash-flow statement's depreciation add-back. When neither is
+    available the answer is ``None``: EBIT is never passed off as EBITDA.
     """
     items = list(items)
     explicit = pick(items, EBITDA_CANONICALS, period)
@@ -178,15 +279,23 @@ def reported_ebitda(items: Iterable[Mapping[str, Any]], period: str | None) -> f
     if ebit_item is None:
         return None
     ebit = _number(ebit_item)
-    scoped = in_period(items, period)
-    doc = ebit_item.get("source_document_ulid")
-    for canonicals in (DA_CANONICALS, DA_CASH_FLOW_CANONICALS):
-        da = [i for i in scoped if i.get("canonical_ifrs") in canonicals and _number(i) is not None]
-        same_doc = [i for i in da if i.get("source_document_ulid") == doc]
-        chosen = same_doc or da[:1]
-        if chosen and ebit is not None:
-            return ebit + sum(abs(_number(i) or 0.0) for i in chosen)
-    return None
+    key = _statement_key(ebit_item)
+    statement = [
+        i for i in in_period(items, period) if _statement_key(i) == key and _number(i) is not None
+    ]
+    da = [i for i in statement if i.get("canonical_ifrs") in DA_CANONICALS]
+    if not da:
+        cash_flow = [
+            i
+            for i in in_period(items, period)
+            if i.get("canonical_ifrs") in DA_CASH_FLOW_CANONICALS
+            and i.get("statement_kind") == "cf"
+            and _number(i) is not None
+        ]
+        da = cash_flow[:1]
+    if not da or ebit is None:
+        return None
+    return ebit + sum(abs(_number(i) or 0.0) for i in da)
 
 
 def reported_revenue(items: Iterable[Mapping[str, Any]], period: str | None) -> float | None:
@@ -196,6 +305,8 @@ def reported_revenue(items: Iterable[Mapping[str, Any]], period: str | None) -> 
 
 def in_ebitda_scope(item: Mapping[str, Any]) -> bool:
     """True when an adjustment on this line item moves EBITDA."""
+    if item.get("statement_kind") not in (None, "pl"):
+        return False
     canonical = item.get("canonical_ifrs")
     if canonical:
         return canonical in EBITDA_SCOPE_CANONICALS
@@ -207,12 +318,21 @@ def bridge_adjustments(
     adjustments: Iterable[_AdjustmentLike],
     period: str | None,
 ) -> list[Any]:
-    """The adjustments that bridge Reported → Adjusted EBITDA for ``period``."""
-    by_ulid = {str(i.get("ulid", "")): i for i in line_items}
+    """The adjustments that bridge Reported -> Adjusted EBITDA for ``period``.
+
+    Only lines of the primary income statement qualify: a notes table that
+    re-states a P&L line (an asset schedule's impairment column, a segment
+    table) must not move the headline number.
+    """
+    items = list(line_items)
+    statement = {str(i.get("ulid", "")) for i in primary_pl(items, period)}
+    by_ulid = {str(i.get("ulid", "")): i for i in items}
     out: list[Any] = []
     for adj in adjustments:
         item = by_ulid.get(adj.line_item_ulid)
         if item is None or (item.get("period") or None) != period:
+            continue
+        if statement and adj.line_item_ulid not in statement:
             continue
         if in_ebitda_scope(item):
             out.append(adj)
@@ -276,6 +396,9 @@ __all__ = [
     "in_ebitda_scope",
     "in_period",
     "pick",
+    "primary_items",
+    "primary_pl",
+    "primary_statement",
     "reported_ebitda",
     "reported_revenue",
     "signed_value",
