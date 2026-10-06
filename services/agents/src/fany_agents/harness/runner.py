@@ -105,10 +105,40 @@ class AgentsRunner:
 
         # Resolve inputs: graph slice from the graph service, rule outputs from
         # the rules service, unless the caller supplied them (tests/fixtures).
-        graph_slice = graph_slice if graph_slice is not None else self._load_graph_slice(deal_id)
-        rule_outputs = self._load_rule_outputs(deal_id, graph_slice)
-        rule_adjustments = rule_adjustments if rule_adjustments is not None else rule_outputs[0]
-        rule_flags = rule_flags if rule_flags is not None else rule_outputs[1]
+        try:
+            if graph_slice is None:
+                graph_slice = self._load_graph_slice(deal_id)
+                if not any(
+                    isinstance(n, dict) and n.get("label") == "LineItem"
+                    for n in graph_slice.get("nodes", [])
+                ):
+                    # Nothing to analyse (documents not extracted yet, or no
+                    # statements in them). Fail visibly: a "completed" run here
+                    # published run.finished, and billing debited a deal credit
+                    # for an empty analysis.
+                    error = "no financial statements extracted for this deal yet"
+                    self.run_store.finish(run_id, "failed")
+                    state.record_transition("run.failed", error=error)
+                    self.audit_bus.publish(
+                        {
+                            "event": "run.failed",
+                            "run_id": run_id,
+                            "deal_id": deal_id,
+                            "error": error,
+                        }
+                    )
+                    state.status = "failed"
+                    return state
+            if rule_adjustments is None or rule_flags is None:
+                loaded = self._load_rule_outputs(deal_id, graph_slice)
+                rule_adjustments = rule_adjustments if rule_adjustments is not None else loaded[0]
+                rule_flags = rule_flags if rule_flags is not None else loaded[1]
+        except Exception as exc:
+            log.exception("run %s: inputs unavailable", run_id)
+            self.run_store.finish(run_id, "interrupted")
+            state.record_transition("run.interrupted", error=str(exc))
+            state.status = "interrupted"
+            raise
 
         state.graph_slice = graph_slice
         state.rule_adjustments = rule_adjustments
@@ -297,6 +327,8 @@ class AgentsRunner:
         if self.rules_runner is None:
             return [], []
         result = self.rules_runner.run(deal_id, graph_slice)
+        if isinstance(result, dict):  # the rules service's JSON (POST /rules/run)
+            return list(result.get("adjustments", [])), list(result.get("flags", []))
         adjustments = [a.model_dump(mode="json") for a in result.adjustments]
         flags = [f.model_dump(mode="json") for f in result.flags]
         return adjustments, flags

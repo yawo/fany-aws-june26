@@ -225,6 +225,12 @@ class InMemoryRuleStore:
         return None
 
 
+def _rule_row(row: tuple[Any, ...]) -> Rule:
+    """A rules row: the version's payload, with its lifecycle from the status
+    column (``activate_release`` moves the column, not the payload)."""
+    return Rule.model_validate({**row[0], "status": row[1]})
+
+
 class PostgresRuleStore:
     """Production rule store backed by postgres (AGENTS_04).
 
@@ -246,6 +252,9 @@ class PostgresRuleStore:
         import psycopg2
 
         self._engine = psycopg2.connect(self._dsn)
+        # Reads must not hold a transaction (and its locks) open, and one
+        # failed statement must not poison the connection for good.
+        self._engine.autocommit = True
         return self._engine
 
     # ----------------------------------------------------------------- rules
@@ -266,26 +275,26 @@ class PostgresRuleStore:
         conn = self._connect()
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT payload FROM rules WHERE rule_id = %s AND rule_version = %s",
+                "SELECT payload, status FROM rules WHERE rule_id = %s AND rule_version = %s",
                 (rule_id, version),
             )
             row = cur.fetchone()
         if row is None:
             return None
-        return Rule.model_validate_json(row[0])
+        return _rule_row(row)
 
     def list_rules(self, *, status: RuleStatus | None = None) -> list[Rule]:  # pragma: no cover
         conn = self._connect()
         if status is not None:
             cur = conn.cursor()
             cur.execute(
-                "SELECT payload FROM rules WHERE status = %s ORDER BY rule_id, rule_version",
+                "SELECT payload, status FROM rules WHERE status = %s ORDER BY rule_id, rule_version",
                 (status.value,),
             )
         else:
             cur = conn.cursor()
-            cur.execute("SELECT payload FROM rules ORDER BY rule_id, rule_version")
-        return [Rule.model_validate_json(r[0]) for r in cur.fetchall()]
+            cur.execute("SELECT payload, status FROM rules ORDER BY rule_id, rule_version")
+        return [_rule_row(r) for r in cur.fetchall()]
 
     def latest_version(self, rule_id: str) -> str | None:  # pragma: no cover - integration only
         conn = self._connect()
@@ -304,7 +313,7 @@ class PostgresRuleStore:
         self, version: str, rule_keys: list[tuple[str, str]], notes: str | None = None
     ) -> Release:  # pragma: no cover - integration only
         conn = self._connect()
-        with conn.cursor() as cur:
+        with conn, conn.cursor() as cur:  # one transaction
             cur.execute("SELECT 1 FROM rule_releases WHERE version = %s", (version,))
             if cur.fetchone() is not None:
                 conn.rollback()
@@ -362,7 +371,7 @@ class PostgresRuleStore:
 
     def activate_release(self, version: str) -> Release:  # pragma: no cover - integration
         conn = self._connect()
-        with conn.cursor() as cur:
+        with conn, conn.cursor() as cur:  # one transaction
             cur.execute("SELECT 1 FROM rule_releases WHERE version = %s", (version,))
             if cur.fetchone() is None:
                 conn.rollback()
@@ -418,7 +427,7 @@ class PostgresRuleStore:
 
     def record_feedback(self, req: FeedbackRequest) -> FeedbackRecord:  # pragma: no cover
         conn = self._connect()
-        with conn.cursor() as cur:
+        with conn, conn.cursor() as cur:  # one transaction
             cur.execute(
                 "SELECT payload FROM rules WHERE rule_id = %s AND rule_version = %s",
                 (req.rule_id, req.rule_version),
@@ -429,7 +438,7 @@ class PostgresRuleStore:
                 raise ValueError(
                     f"feedback references unknown rule " f"{(req.rule_id, req.rule_version)!r}"
                 )
-            rule = Rule.model_validate_json(existing[0])
+            rule = Rule.model_validate(existing[0])
             new_version: str | None = None
             if req.stages_new_version:
                 latest = self.latest_version(req.rule_id) or req.rule_version
@@ -508,7 +517,7 @@ class PostgresRuleStore:
                 analyst_id=r[5],
                 deal_id=r[6],
                 new_rule_version=r[7],
-                ts=r[8],
+                ts=r[8].isoformat() if hasattr(r[8], "isoformat") else r[8],
                 rejection_reason=r[9],
             )
             for r in rows

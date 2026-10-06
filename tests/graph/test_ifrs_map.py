@@ -142,3 +142,14 @@ def test_llm_fallback_canonical_none_is_pending_review(data_root) -> None:
     r = norm.normalise("Acme Custom Top-Line Sales", "EN", "pl")
     assert r.canonical_ifrs is None
     assert r.status == "pending_review"
+
+
+def test_a_trailing_acronym_does_not_hide_a_known_label() -> None:
+    """German/Dutch/English P&Ls append "(EBIT)", "(EBT)" to known labels."""
+    from fany_graph.ifrs import IFRSNormaliser
+
+    n = IFRSNormaliser()
+    assert n.normalise("Betriebsergebnis (EBIT)", "DE", "pl").canonical_ifrs == (
+        n.normalise("Betriebsergebnis", "DE", "pl").canonical_ifrs
+    )
+    assert n.normalise("Ergebnis vor Ertragsteuern (EBT)", "DE", "pl").via == "deterministic"

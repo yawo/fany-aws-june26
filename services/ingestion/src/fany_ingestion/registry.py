@@ -17,7 +17,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from fany_ingestion import crypto
-from fany_ingestion.classifier import Classification
+from fany_ingestion.classifier import Classification, classify
 from fany_ingestion.events import EventPublisher, NullEventPublisher
 from fany_ingestion.extractor import ExtractionResult
 from fany_ingestion.models import (
@@ -271,6 +271,13 @@ class DocumentRegistry:
             if existing is None:
                 raise KeyError(document_ulid)
             existing.extraction_key = extraction_key
+            # The async path stores the row before Docling runs; classify now
+            # (it was left "other", which the graph reads as a non-statement).
+            classification = classify("\n".join(b.text for b in extraction.text_blocks[:20]))
+            if existing.kind == "other" and existing.deal_id:
+                existing.kind = classification.kind
+                existing.classification_confidence = classification.confidence
+                self._auto_mark_received(session, existing.deal_id, existing.kind, document_ulid)
             existing.status = "extracted"
             existing.extracted_at = datetime.now(UTC)
             session.commit()

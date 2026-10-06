@@ -6,6 +6,8 @@ complete set of dummy env vars before Settings is first instantiated.
 
 from __future__ import annotations
 
+import os
+
 import pytest
 
 _DUMMY_ENV = {
@@ -34,7 +36,10 @@ _DUMMY_ENV = {
 @pytest.fixture(autouse=True)
 def _dummy_env(monkeypatch: pytest.MonkeyPatch) -> None:
     for key, value in _DUMMY_ENV.items():
-        monkeypatch.setenv(key, value)
+        # An explicitly exported value wins (e.g. POSTGRES_DSN for a throwaway
+        # database): forcing the dev DSN once pointed infra tests' TRUNCATEs
+        # at the developer's live database.
+        monkeypatch.setenv(key, os.environ.get(key, value) if key == "POSTGRES_DSN" else value)
     # Reset cached settings + llm clients so each test sees the env above.
     from fany_config import settings as settings_mod
 

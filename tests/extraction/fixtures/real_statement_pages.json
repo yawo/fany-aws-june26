@@ -1983,15 +1983,27 @@
        "rows": [
         [
          "",
-         "31 december 31 december 31 december.Toelichting",
-         "31 december 31 december 31 december.2023",
-         "31 december 31 december 31 december.2022",
-         "31 december 31 december 31 december.2021",
+         "31 december 31 december 31 december",
+         "31 december 31 december 31 december",
+         "31 december 31 december 31 december",
+         "31 december 31 december 31 december",
          "",
-         "31 december 31 december 31 december.Toelichting",
-         "31 december 31 december 31 december.2023",
-         "31 december 31 december 31 december.2022",
-         "31 december 31 december 31 december.2021"
+         "31 december 31 december 31 december",
+         "31 december 31 december 31 december",
+         "31 december 31 december 31 december",
+         "31 december 31 december 31 december"
+        ],
+        [
+         "",
+         "Toelichting",
+         "2023",
+         "2022",
+         "2021",
+         "",
+         "Toelichting",
+         "2023",
+         "2022",
+         "2021"
         ],
         [
          "Activa",
@@ -4282,10 +4294,16 @@
       {
        "rows": [
         [
-         "Gewinn- und Verlustrechnung 2023 (in TEUR).Umsatzerlöse",
-         "Anhang.1",
-         "2023.479.337",
-         "2022.487.134"
+         "Gewinn- und Verlustrechnung 2023 (in TEUR)",
+         "Anhang",
+         "2023",
+         "2022"
+        ],
+        [
+         "Umsatzerlöse",
+         "1",
+         "479.337",
+         "487.134"
         ],
         [
          "Erhöhung oder Verminderung des Bestands an fertigen und unfertigen Erzeugnissen / Leistungen",
@@ -5571,7 +5589,7 @@
         ]
        ],
        "page": 174,
-       "caption": null
+       "caption": "Consolidated statement of financial position - assets"
       }
      ],
      "text_blocks": [
@@ -5815,7 +5833,7 @@
         ]
        ],
        "page": 175,
-       "caption": null
+       "caption": "Consolidated statement of financial position - equity and liabilities"
       }
      ],
      "text_blocks": [
@@ -6057,7 +6075,7 @@
         ]
        ],
        "page": 176,
-       "caption": null
+       "caption": "Consolidated income statement"
       }
      ],
      "text_blocks": [

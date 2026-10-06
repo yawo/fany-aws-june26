@@ -269,6 +269,9 @@ class PostgresPortfolioStore(PortfolioStore):
         import psycopg2
 
         self._conn = psycopg2.connect(self._dsn)
+        # Reads must not hold a transaction (and its locks) open, and one
+        # failed statement must not poison the connection for good.
+        self._conn.autocommit = True
         return self._conn
 
     def _hydrate_company(self, company_id: str) -> None:  # pragma: no cover
@@ -357,7 +360,7 @@ class PostgresPortfolioStore(PortfolioStore):
             deal_id=deal_id,
         )
         conn = self._connect()
-        with conn.cursor() as cur:
+        with conn, conn.cursor() as cur:  # one transaction
             cur.execute(
                 "DELETE FROM recurring_snapshot" " WHERE portfolio_company_id = %s AND period = %s",
                 (company_id, period),

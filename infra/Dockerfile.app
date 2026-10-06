@@ -8,8 +8,12 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1
 
+# The X/GL libraries are for opencv (pulled in by Docling's RapidOCR): without
+# them Docling failed to import and every upload silently fell back to pypdf,
+# so no tables, no statements, no figures.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends build-essential curl ca-certificates \
+      libgl1 libglib2.0-0t64 libsm6 libice6 libx11-6 libxext6 libxcb1 \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=ghcr.io/astral-sh/uv:0.5.11 /uv /usr/local/bin/uv
@@ -31,7 +35,8 @@ COPY data/rules ./data/rules
 COPY data/datasets/damodaran/fixtures ./data/datasets/damodaran/fixtures
 COPY infra/ ./infra/
 
-RUN uv sync --frozen --no-dev --all-extras --all-packages
+RUN uv sync --frozen --no-dev --all-extras --all-packages \
+ && .venv/bin/python -c "import cv2, docling.document_converter"
 
 # LangGraph checkpoints for resumable linker + agent runs.
 RUN mkdir -p /data/checkpoints

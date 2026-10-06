@@ -143,6 +143,21 @@ def test_an_unquantified_impairment_mention_marks_nothing() -> None:
     assert "one_off" not in opex.get("extra", {})
 
 
+def test_an_impairment_inside_depreciation_is_not_an_ebitda_add_back() -> None:
+    """Wirecard 2018 p.181, verbatim: the charge is in D&A, already below EBITDA."""
+    registry = _registry()
+    updater = _RecordingUpdater(registry)
+    opex = _line_item("01LIEX2018A", "01DOCAR2018", "OtherOperatingExpense", -157_100_000.0)
+    footnote = _footnote(
+        "01FNIMP2018",
+        "01DOCAR2018",
+        "Amortisation and depreciation in the fiscal year 2018 included impairments totalling "
+        "EUR 12.5 million (previous year: EUR 4.5 million).",
+    )
+    enrich_line_items(_slice([opex, footnote]), updater=updater)
+    assert "one_off" not in opex.get("extra", {})
+
+
 def test_enrichment_is_idempotent_on_rerun() -> None:
     registry = _registry()
     updater = _RecordingUpdater(registry)

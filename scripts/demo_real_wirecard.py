@@ -173,7 +173,7 @@ def run_pipeline(records: list[Any]) -> tuple[Any, dict[str, Any]]:
         checkpointer=build_sqlite_checkpointer(path=":memory:"),
     )
     progress = pipeline.run(DEAL_ID, documents=records, run_id=RUN_ID)
-    graph_slice = registry.query(deal_id=DEAL_ID, depth=3, limit=500)
+    graph_slice = registry.deal_slice(DEAL_ID)
 
     store = InMemoryRuleStore()
     for rule in load_pack(default_data_root() / "cfi"):

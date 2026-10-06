@@ -58,6 +58,17 @@ _RELATED_PARTY_KEYWORDS: tuple[str, ...] = (
     "related party",
 )
 
+#: A charge the sentence places in D&A is already outside EBITDA. Not French
+#: "dépréciation", which also names receivable write-downs inside opex.
+_BELOW_EBITDA_WORDS: tuple[str, ...] = (
+    "amortisation",
+    "amortization",
+    "depreciation",
+    "abschreibung",
+    "amortissement",
+    "afschrijving",
+)
+
 #: Keywords that mark a footnote/disclosure as a one-off / restructuring item.
 _ONE_OFF_KEYWORDS: tuple[str, ...] = (
     "restructuring",
@@ -300,6 +311,10 @@ def _attach_one_off_flags(
         for sentence in re.split(r"(?<=[.;])\s+", _node_text(fn)):
             lowered = sentence.lower()
             if not any(kw in lowered for kw in _ONE_OFF_KEYWORDS):
+                continue
+            if any(word in lowered for word in _BELOW_EBITDA_WORDS):
+                # "Amortisation and depreciation included impairments of EUR
+                # 12.5 million" (Wirecard 2018): already below EBITDA.
                 continue
             amount = _parse_amount(sentence)
             if doc and amount:

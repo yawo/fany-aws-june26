@@ -59,6 +59,9 @@ def configure_env() -> None:
     for prefix, _target, port in (*SERVICES, PORTAL):
         os.environ.setdefault(f"{prefix}_BASE_URL", f"http://127.0.0.1:{port}")
     os.environ.setdefault("OTEL_SERVICE_NAME", "fany-app")
+    # Specialists call the configured judgment LLM (REVIEW_OPUS_OCT C5);
+    # hermetic tests leave it unset. FANY_SPECIALIST_LLM=0 opts out.
+    os.environ.setdefault("FANY_SPECIALIST_LLM", "1")
 
 
 def _server(target: str, host: str, port: int) -> object:

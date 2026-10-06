@@ -121,7 +121,11 @@ class PostgresFlagLifecycleStore(InMemoryFlagLifecycleStore):
             return self._conn
         import psycopg2
 
-        self._conn = psycopg2.connect(self._dsn)
+        conn = psycopg2.connect(self._dsn)
+        # Reads must not hold a transaction (and its locks) open, and one
+        # failed statement must not poison the connection for good.
+        conn.autocommit = True
+        self._conn = conn
         return self._conn
 
     def _row_to_state(self, row: tuple[object, ...]) -> FlagState:  # pragma: no cover

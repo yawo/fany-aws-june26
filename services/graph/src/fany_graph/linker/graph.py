@@ -141,7 +141,7 @@ class LinkerGraph:
         if candidates:
             return {"candidates": candidates}
         deal_id = state.get("deal_id", "")
-        result = self.registry.query(deal_id=deal_id, depth=2, limit=500)
+        result = self.registry.deal_slice(deal_id, depth=2)
         nodes = result.get("nodes", [])
         candidate_labels = {
             "LineItem",
@@ -394,7 +394,7 @@ class LinkerGraph:
         """
         deal_id = state.get("deal_id", "")
         try:
-            graph_slice = self.registry.query(deal_id=deal_id, depth=3, limit=500)
+            graph_slice = self.registry.deal_slice(deal_id)
             enrich_line_items(graph_slice, updater=self.registry)
         except Exception as exc:
             errors = list(state.get("errors", []))

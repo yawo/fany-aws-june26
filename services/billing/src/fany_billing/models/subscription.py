@@ -38,7 +38,8 @@ class TierRow(BaseModel):
 
     id: ULID
     name: Tier
-    stripe_price_id: str
+    # NULL until an operator sets the tier's Stripe price (admin seeds the tiers).
+    stripe_price_id: str | None = None
     monthly_price_cents: int = Field(ge=0)
     included_deals: int = Field(ge=0)
     overage_price_cents: int = Field(ge=0)

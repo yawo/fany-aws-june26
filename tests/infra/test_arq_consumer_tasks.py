@@ -128,3 +128,33 @@ def test_billing_deal_completion_loop_is_safe_without_infra() -> None:
     result = asyncio.run(arq_worker.billing_consume_deal_completions_loop({}))
     assert isinstance(result, str)
     assert not result.startswith("error:")
+
+
+def test_upload_enqueues_a_job_the_worker_runs(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """The enqueued job name must be a registered function (it once was not)."""
+    import arq
+    from fany_ingestion import tasks
+
+    enqueued: list[str] = []
+
+    class _Pool:
+        async def enqueue_job(self, name: str, **_: object) -> None:
+            enqueued.append(name)
+
+        async def aclose(self) -> None:
+            pass
+
+    async def _create_pool(*_: object, **__: object) -> _Pool:
+        return _Pool()
+
+    monkeypatch.setenv("REDIS_URL", "redis://localhost:6379/0")
+    monkeypatch.setattr(arq, "create_pool", _create_pool)
+    from fany_config import get_settings
+
+    get_settings.cache_clear()
+    try:
+        asyncio.run(tasks.enqueue_extraction("doc", "deal"))
+    finally:
+        get_settings.cache_clear()
+    names = {getattr(f, "__name__", "") for f in arq_worker.WorkerSettings.functions}
+    assert enqueued and enqueued[0] in names

@@ -48,7 +48,7 @@ def _li_payload(
     payload: dict[str, object] = {
         "label": NodeLabel.LINE_ITEM,
         "ulid": ulid,
-        "deal_id": "01J0DEALGRAPH000000000001",
+        "deal_id": "01J0DEA1GRAPH000000000001",
         "name": "Revenue",
         "value": value,
         "currency": "EUR",
@@ -73,7 +73,7 @@ def _li_payload(
 def test_write_node_and_get_node_round_trip(store: FalkorDBGraphStore) -> None:
     from fany_graph.schema import validate_node
 
-    node = validate_node("LineItem", _li_payload("01J0LIVEGRAPH0000000000001", 1_750.3))
+    node = validate_node("LineItem", _li_payload("01J0XYVEGRAPH0000000000001", 1_750.3))
     store.write_node(node)
     fetched = store.get_node(node.ulid)
     assert fetched is not None
@@ -89,8 +89,8 @@ def test_write_node_and_get_node_round_trip(store: FalkorDBGraphStore) -> None:
 def test_write_edge_round_trip(store: FalkorDBGraphStore) -> None:
     from fany_graph.schema import validate_node
 
-    src = validate_node("LineItem", _li_payload("01J0LIVEGRAPH0000000000002", 1_750.3))
-    dst = validate_node("Footnote", _li_payload("01J0LIVEGRAPHFN000000000002", 0.0))
+    src = validate_node("LineItem", _li_payload("01J0XYVEGRAPH0000000000002", 1_750.3))
+    dst = validate_node("Footnote", _li_payload("01J0XYVEGRAPHFN00000000002", 0.0))
     store.write_node(src)
     store.write_node(dst)
     store.write_edge(src.ulid, dst.ulid, EdgeType.QUALIFIES, props={"confidence": 0.85})
@@ -109,7 +109,7 @@ def test_update_node_extra_merges_additively_and_persists(store: FalkorDBGraphSt
     from fany_graph.schema import validate_node
 
     node = validate_node(
-        "LineItem", _li_payload("01J0LIVEGRAPH0000000000003", 1_750.3, extra={"already": True})
+        "LineItem", _li_payload("01J0XYVEGRAPH0000000000003", 1_750.3, extra={"already": True})
     )
     store.write_node(node)
     assert store.update_node_extra(node.ulid, {"prior_value": 1_300.0})
@@ -126,8 +126,8 @@ def test_update_node_extra_merges_additively_and_persists(store: FalkorDBGraphSt
 def test_registry_link_writes_qualifies_edge(registry: GraphRegistry) -> None:
     from fany_graph.schema import validate_node
 
-    src = validate_node("LineItem", _li_payload("01J0LIVEGRAPH0000000000004", 1_750.3))
-    dst = validate_node("Footnote", _li_payload("01J0LIVEGRAPHFN000000000004", 0.0))
+    src = validate_node("LineItem", _li_payload("01J0XYVEGRAPH0000000000004", 1_750.3))
+    dst = validate_node("Footnote", _li_payload("01J0XYVEGRAPHFN00000000004", 0.0))
     registry.store.write_node(src)
     registry.store.write_node(dst)
     registry.link(src.ulid, dst.ulid, EdgeType.QUALIFIES, confidence=0.9, quote="comprises")
@@ -135,3 +135,36 @@ def test_registry_link_writes_qualifies_edge(registry: GraphRegistry) -> None:
     assert edges
     assert edges[0]["confidence"] == 0.9
     assert edges[0]["quote"] == "comprises"
+
+
+def test_nested_extra_and_directed_edges_survive_query(store: FalkorDBGraphStore) -> None:
+    """The engine's slice read: label, nested extra (comparatives) and edge direction.
+
+    FalkorDB rejects map properties outright, so every LineItem carrying
+    ``extra.comparatives`` once failed to write and deployed runs saw nothing.
+    """
+    from fany_graph.schema import validate_node
+
+    deal = "01J0XYVEGRAPHDEA100000000"
+    line = validate_node(
+        "LineItem",
+        {
+            **_li_payload(
+                "01J0XYVEGRAPH0000000000010",
+                412_613_000.0,
+                extra={"scale": 1000, "comparatives": {"2016": 307_000_000.0}},
+            ),
+            "deal_id": deal,
+        },
+    )
+    other = validate_node(
+        "LineItem", {**_li_payload("01J0XYVEGRAPH0000000000011", 1.0), "deal_id": deal}
+    )
+    store.write_node(line)
+    store.write_node(other)
+    store.write_edge(line.ulid, other.ulid, EdgeType.QUALIFIES)
+    result = store.query(deal_id=deal, depth=3, limit=500)
+    by_ulid = {n["ulid"]: n for n in result["nodes"]}
+    assert by_ulid[line.ulid]["label"] == "LineItem"
+    assert by_ulid[line.ulid]["extra"]["comparatives"] == {"2016": 307_000_000.0}
+    assert result["edges"] == [{"from": line.ulid, "to": other.ulid, "type": "QUALIFIES"}]

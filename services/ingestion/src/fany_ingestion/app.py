@@ -318,7 +318,7 @@ def create_app(registry: DocumentRegistry | None = None) -> FastAPI:
                 deal_id=deal_id,
             )
             # Enqueue the extraction job; the arq worker runs
-            # `ingestion.extract_document` against the stored blob. Best-effort:
+            # `ingestion_extract_document` against the stored blob. Best-effort:
             # if the queue is unavailable, fall back to synchronous extraction
             # so the upload still produces a usable payload.
             try:

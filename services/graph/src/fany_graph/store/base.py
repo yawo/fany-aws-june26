@@ -8,6 +8,7 @@ Both backends implement the same `GraphStore` protocol.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 from typing import Any, Protocol, runtime_checkable
@@ -180,6 +181,19 @@ class InMemoryGraphStore:
         self._edges.clear()
 
 
+def _to_falkor(props: dict[str, Any]) -> dict[str, Any]:
+    """FalkorDB property values must be primitives or arrays of them: maps
+    (``extra``: comparatives, prior values, scale) are stored as JSON text."""
+    return {k: json.dumps(v) if isinstance(v, dict) else v for k, v in props.items()}
+
+
+def _from_falkor(props: dict[str, Any]) -> dict[str, Any]:
+    extra = props.get("extra")
+    if isinstance(extra, str):
+        props["extra"] = json.loads(extra)
+    return props
+
+
 class FalkorDBGraphStore:
     """FalkorDB-backed graph store (redis-protocol via redis-py).
 
@@ -248,7 +262,7 @@ class FalkorDBGraphStore:
         if graph is None:
             log.debug("write_node skipped (degraded mode): ulid=%s", node.ulid)
             return node.ulid
-        props = node.to_dict()
+        props = _to_falkor(node.to_dict())
         # Cypher MERGE on ulid (idempotent write).
         set_clause = ", ".join(f"n.{k} = ${k}" for k in props)
         graph.query(f"MERGE (n:{node.label.value} {{ulid: $ulid}}) SET {set_clause}", params=props)
@@ -262,7 +276,7 @@ class FalkorDBGraphStore:
         if not result.result_set:
             return None
         row = result.result_set[0][0]
-        props = dict(row.properties) if hasattr(row, "properties") else dict(row)
+        props = _from_falkor(dict(row.properties) if hasattr(row, "properties") else dict(row))
         label = props.pop("labels", None)
         if label is None and hasattr(row, "labels"):
             label = row.labels[0] if row.labels else None
@@ -294,6 +308,8 @@ class FalkorDBGraphStore:
         if not rows:
             return False
         current = rows[0][0]
+        if isinstance(current, str):
+            current = json.loads(current)
         if not isinstance(current, dict):
             current = {}
         merged: dict[str, Any] = dict(current)
@@ -301,7 +317,7 @@ class FalkorDBGraphStore:
             merged.setdefault(key, value)
         graph.query(
             "MATCH (n {ulid: $ulid}) SET n.extra = $extra",
-            params={"ulid": ulid, "extra": merged},
+            params={"ulid": ulid, "extra": json.dumps(merged)},
         )
         return True
 
@@ -379,7 +395,10 @@ class FalkorDBGraphStore:
         where_clause = (" WHERE " + " AND ".join(where)) if where else ""
         cypher = (
             f"{match}{where_clause} WITH n SKIP $offset LIMIT $limit "
-            "OPTIONAL MATCH (n)-[r]-(m) "
+            # Directed, like the in-memory store: specialists follow edge direction.
+            # ponytail: one hop from the deal's own nodes; `depth` is ignored
+            # here (every engine node carries deal_id), BFS if that changes.
+            "OPTIONAL MATCH (n)-[r]->(m) "
             "RETURN n, type(r), coalesce(m.ulid, null) AS m_ulid"
         )
         result = graph.query(cypher, params=params)
@@ -387,7 +406,9 @@ class FalkorDBGraphStore:
         edges: list[dict[str, Any]] = []
         for row in result.result_set:
             node_row = row[0]
-            props = dict(node_row.properties) if hasattr(node_row, "properties") else dict(node_row)
+            props = _from_falkor(
+                dict(node_row.properties) if hasattr(node_row, "properties") else dict(node_row)
+            )
             ulid = props.get("ulid", "")
             if ulid and ulid not in nodes:
                 nodes[ulid] = props

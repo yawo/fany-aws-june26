@@ -23,45 +23,27 @@ log = logging.getLogger("fany_ingestion.tasks")
 
 
 async def enqueue_extraction(document_ulid: str, deal_id: str) -> None:
-    """Enqueue an ``ingestion.extract_document`` job against the arq queue.
+    """Enqueue the worker's ``ingestion_extract_document`` job.
 
-    Best-effort: if the arq client cannot be built (no Redis), the call is a
-    no-op and the upload handler falls back to synchronous extraction. Never
-    raises — a queueing failure must not break the upload.
+    Raises when the queue is unreachable or unconfigured: the upload handler
+    then extracts inline. (This used to swallow every error and enqueue
+    ``ingestion.extract_document``, a name no worker registers, so async
+    uploads stayed ``received`` forever.)
     """
-    try:
-        from arq import ArqRedis
-        from fany_config import get_settings
-
-        redis_url = get_settings().redis_url
-        if not redis_url:
-            return
-        # arq's ArqRedis wraps an asyncio connection pool; enqueue_job is a
-        # coroutine. The upload handler awaits this (FastAPI async path).
-        from redis.asyncio import ConnectionPool as AsyncConnectionPool
-
-        pool = ArqRedis(AsyncConnectionPool.from_url(redis_url))
-        await pool.enqueue_job(
-            "ingestion.extract_document",
-            document_ulid=document_ulid,
-            deal_id=deal_id,
-        )
-    except Exception as exc:
-        log.warning("enqueue_extraction failed for %s: %s", document_ulid, exc)
-
-
-def _redis_settings(url: str) -> Any:  # pragma: no cover - import guard
-    from urllib.parse import urlparse
-
+    from arq import create_pool
     from arq.connections import RedisSettings
+    from fany_config import get_settings
 
-    parsed = urlparse(url)
-    return RedisSettings(
-        host=parsed.hostname or "redis",
-        port=parsed.port or 6379,
-        password=parsed.password,
-        database=int(parsed.path.lstrip("/") or 0),
-    )
+    redis_url = get_settings().redis_url
+    if not redis_url:
+        raise RuntimeError("REDIS_URL is not configured")
+    pool = await create_pool(RedisSettings.from_dsn(redis_url))
+    try:
+        await pool.enqueue_job(
+            "ingestion_extract_document", document_ulid=document_ulid, deal_id=deal_id
+        )
+    finally:
+        await pool.aclose()
 
 
 async def extract_document(ctx: dict[str, Any], *, document_ulid: str, deal_id: str) -> str:

@@ -15,7 +15,7 @@ a valid (empty) AdjustedFinancials.
 from __future__ import annotations
 
 import os
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 from fany_config import (
     AdjustedFinancials,
@@ -161,6 +161,64 @@ def _default_benchmark_sink() -> Any | None:
     return _post
 
 
+class _GraphService:
+    """A run's graph input in production: extract the deal's documents, read the slice.
+
+    Without this the deployed runner had no graph client, so every run
+    analysed an empty slice and still reported ``completed``.
+    """
+
+    def __init__(self, base_url: str) -> None:
+        self._base = base_url.rstrip("/")
+
+    def query(self, *, deal_id: str, depth: int, limit: int) -> dict[str, Any]:
+        import httpx
+
+        # ponytail: extraction runs inside the agents run (one call, up to 15 min);
+        # trigger it on document.extracted instead if runs outgrow that.
+        httpx.post(
+            f"{self._base}/extraction/run", json={"deal_id": deal_id}, timeout=900
+        ).raise_for_status()
+        # Every page: one 500-node page silently dropped most of a real deal.
+        nodes: dict[str, Any] = {}
+        edges: dict[tuple[Any, ...], Any] = {}
+        offset = 0
+        while True:
+            resp = httpx.get(
+                f"{self._base}/graph/query",
+                params={"deal_id": deal_id, "depth": depth, "limit": limit, "offset": offset},
+                timeout=60,
+            )
+            resp.raise_for_status()
+            page = resp.json()
+            for node in page["nodes"]:
+                nodes.setdefault(node["ulid"], node)
+            for edge in page["edges"]:
+                edges.setdefault((edge["from"], edge["to"], edge["type"]), edge)
+            if len(page["nodes"]) < limit:
+                return {"nodes": list(nodes.values()), "edges": list(edges.values())}
+            offset += limit
+
+
+class _RulesService:
+    """The active rules release, evaluated by the rules service (POST /rules/run)."""
+
+    def __init__(self, base_url: str) -> None:
+        self._base = base_url.rstrip("/")
+
+    def run(self, deal_id: str, graph_slice: dict[str, Any]) -> dict[str, Any]:
+        import httpx
+
+        resp = httpx.post(
+            f"{self._base}/rules/run",
+            params={"deal_id": deal_id},
+            json={"graph_slice": graph_slice},
+            timeout=120,
+        )
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
+
 # --------------------------------------------------------------------------- app
 
 
@@ -204,9 +262,18 @@ def create_app(
     def _runner() -> AgentsRunner:
         if app.state.runner is not None:
             return app.state.runner  # type: ignore[no-any-return]
+        graph_url = os.environ.get("GRAPH_BASE_URL")
+        rules_url = os.environ.get("RULES_BASE_URL")
+        judgment_fn = None
+        if os.environ.get("FANY_SPECIALIST_LLM") == "1":  # set by infra/app_main.py
+            from fany_llm import chat_complete
+
+            judgment_fn = chat_complete
         r = AgentsRunner(
-            registry=default_registry(),
+            registry=default_registry(judgment_fn=judgment_fn),
             audit_bus=NullAuditBus(),
+            graph_client=_GraphService(graph_url) if graph_url else None,
+            rules_runner=_RulesService(rules_url) if rules_url else None,
         )
         app.state.runner = r
         return r

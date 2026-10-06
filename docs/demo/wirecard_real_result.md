@@ -27,14 +27,14 @@ Reported EBITDA FY2018: 560.5m -> adjusted 560.5m.
 
 - **related_party_concentration: did not fire.**
 - **revenue_cashflow_divergence: did not fire.**
-- **off_balance_sheet: fired** — wirecard_ar_2017_en.pdf p.214 (high)
+- **off_balance_sheet: fired** — wirecard_ar_2017_en.pdf p.214 (high); wirecard_ar_2018_en.pdf p.143 (high)
 - **auditor_language_deviation: did not fire.**
 
 Why the silent flags are silent (this run's inputs):
 
 - revenue_cashflow_divergence: FY2018 revenue +35% vs reported operating cash flow +33%; the reported cash flow kept pace.
 - related_party_concentration: no note quantifies revenue from related parties (the third-party-acquirer revenue is not disclosed as related-party).
-- auditor_language_deviation: the auditor's opinions on these years use standard confirmatory wording.
+- auditor_language_deviation: the auditor's opinions on these years use standard confirmatory wording (EY signed unqualified opinions for 2017 and 2018).
 
 **1/4 PRD red flags fire on the real filings.**
 
@@ -43,10 +43,13 @@ Why the silent flags are silent (this run's inputs):
 | category | materiality | source | rule / agent |
 | :-- | :-- | :-- | :-- |
 | off_balance_sheet | high | wirecard_ar_2017_en.pdf p.214 | balance_sheet |
+| off_balance_sheet | high | wirecard_ar_2018_en.pdf p.143 | cfi.balance_sheet.contingent_liability |
 | contingent_asset | medium | wirecard_ar_2017_en.pdf p.214 | cfi.disclosure_gain_contingency |
+| contingent_asset | medium | wirecard_ar_2018_en.pdf p.143 | cfi.disclosure_gain_contingency |
+| deferred_tax_movement | medium | wirecard_ar_2018_en.pdf p.118 | cfi.expense.add_back.ias12_deferred_tax_movement |
 | deferred_tax_movement | medium | wirecard_ar_2017_en.pdf p.174 | cfi.expense.add_back.ias12_deferred_tax_movement |
 | ifrs16_ebitda_uplift | medium | wirecard_ar_2018_en.pdf p.123 | cfi.expense.add_back.ifrs16_lease_separation |
-| dso_deterioration | high | wirecard_ar_2018_en.pdf p.118 | working_capital |
 | goodwill_impairment_risk | high | wirecard_ar_2018_en.pdf p.118 | balance_sheet |
+| dso_deterioration | high | wirecard_ar_2018_en.pdf p.118 | working_capital |
 
-Extraction: 400 line items, 29 footnotes, 33 disclosures, 306 MD&A statements.
+Extraction: 420 line items, 11 footnotes, 29 disclosures, 180 MD&A statements.

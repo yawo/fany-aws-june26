@@ -131,6 +131,9 @@ class PostgresRunStore(RunStore):
         import psycopg2
 
         self._conn = psycopg2.connect(self._dsn)
+        # Reads must not hold a transaction (and its locks) open, and one
+        # failed statement must not poison the connection for good.
+        self._conn.autocommit = True
         return self._conn
 
     def _persist(self, state: RunState) -> None:  # pragma: no cover - integration only

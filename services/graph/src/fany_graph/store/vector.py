@@ -151,6 +151,9 @@ class PgvectorVectorStore:
         import psycopg2
 
         self._conn = psycopg2.connect(self._dsn)
+        # Reads must not hold a transaction (and its locks) open, and one
+        # failed statement must not poison the connection for good.
+        self._conn.autocommit = True
         return self._conn
 
     def upsert(  # pragma: no cover - integration only
@@ -188,10 +191,8 @@ class PgvectorVectorStore:
         conn = self._connect()
         vec = "[" + ",".join(str(float(v)) for v in query) + "]"
         where = "WHERE deal_id = %s" if deal_id is not None else ""
-        params: list[Any] = []
-        if deal_id is not None:
-            params.append(deal_id)
-        params.extend([vec, vec, limit])
+        # Placeholder order: similarity vector, [deal_id], order-by vector, limit.
+        params: list[Any] = [vec, *([deal_id] if deal_id is not None else []), vec, limit]
         with conn.cursor() as cur:
             cur.execute(
                 f"""SELECT ulid, deal_id, node_ulid, model_version,

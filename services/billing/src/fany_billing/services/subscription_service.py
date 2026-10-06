@@ -100,6 +100,8 @@ class SubscriptionService:
         tier_row = self._store.get_tier(tier)
         if tier_row is None:
             raise BillingError(f"unknown tier {tier!r}", status=404)
+        if not tier_row.stripe_price_id:
+            raise BillingError(f"tier {tier!r} has no Stripe price configured", status=409)
         base = self._settings.portal_base_url
         success = success_url or f"{base}/settings/billing?checkout=success"
         cancel = cancel_url or f"{base}/settings/billing?checkout=cancel"

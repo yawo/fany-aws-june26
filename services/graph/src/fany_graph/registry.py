@@ -15,6 +15,7 @@ data-root override so no live FalkorDB or external files are needed.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from fany_graph.ids import deterministic_id
@@ -295,6 +296,20 @@ class GraphRegistry:
     MAX_DEPTH = 5
     MAX_LIMIT = 500
 
+    def deal_slice(self, deal_id: str, *, depth: int = 3) -> dict[str, Any]:
+        """Every node of a deal, paged through ``MAX_LIMIT``.
+
+        The engine must see the whole deal: one annual report is 600+ nodes,
+        and a single 500-node page silently dropped the rest (footnotes and
+        disclosures the text rules read).
+        """
+        return page_through(
+            lambda offset: self.query(
+                deal_id=deal_id, depth=depth, limit=self.MAX_LIMIT, offset=offset
+            ),
+            self.MAX_LIMIT,
+        )
+
     # ------------------------------------------------------------------ ifrs
     def normalise_ifrs(
         self, reported_label: str, jurisdiction: str, statement: str
@@ -318,3 +333,28 @@ _EXTRACTED_LABELS: frozenset[NodeLabel] = frozenset(
         NodeLabel.EXTERNAL_SIGNAL,
     }
 )
+
+
+def page_through(fetch: Callable[[int], dict[str, Any]], limit: int) -> dict[str, Any]:
+    """Merge ``fetch(offset)`` pages until a short page (``total`` is not
+    reliable across stores)."""
+    nodes: dict[str, dict[str, Any]] = {}
+    edges: dict[tuple[str, str, str], dict[str, Any]] = {}
+    offset = 0
+    while True:
+        page = fetch(offset)
+        for node in page.get("nodes", []):
+            nodes.setdefault(str(node.get("ulid")), node)
+        for edge in page.get("edges", []):
+            edges.setdefault(
+                (str(edge.get("from")), str(edge.get("to")), str(edge.get("type"))), edge
+            )
+        if len(page.get("nodes", [])) < limit:
+            break
+        offset += limit
+    return {
+        "nodes": list(nodes.values()),
+        "edges": list(edges.values()),
+        "count": len(nodes),
+        "total": len(nodes),
+    }

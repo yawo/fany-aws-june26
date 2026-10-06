@@ -172,6 +172,9 @@ class PostgresSessionStore:  # pragma: no cover - integration only
         import psycopg2
 
         self._conn = psycopg2.connect(self._dsn)
+        # Reads must not hold a transaction (and its locks) open, and one
+        # failed statement must not poison the connection for good.
+        self._conn.autocommit = True
         return self._conn
 
     def create(

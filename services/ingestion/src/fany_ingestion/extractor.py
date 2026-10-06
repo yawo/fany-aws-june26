@@ -147,14 +147,13 @@ def extract_with_docling(
         if label == "table":
             rows: list[list[str]] = []
             try:
-                data = cast("Any", item).export_to_dataframe(doc)
-                # The header row (periods, "Note", scale) lives in the
-                # dataframe's columns; without it the statement parser cannot
-                # map columns to fiscal years (REVIEW_OPUS_OCT C3).
-                columns = [str(c) for c in data.columns]
-                if any(not h.isdigit() for h in columns):
-                    rows.append(columns)
-                rows.extend([str(c) for c in row] for row in data.values.tolist())
+                # The cell grid, row by row: header rows (periods, "Note",
+                # scale) stay rows of their own. The dataframe export folded
+                # the first data row into a two-level header ("…(in
+                # TEUR).Umsatzerlöse", "2023.479.337"), so the top line of a
+                # statement (usually revenue) was lost (REVIEW_OPUS_OCT C3).
+                grid = cast("Any", item).data.grid
+                rows = [[str(cell.text) for cell in row] for row in grid]
             except Exception:  # docling table parse is best-effort
                 rows = []
             try:

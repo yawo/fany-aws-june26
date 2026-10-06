@@ -1,0 +1,72 @@
+"""A production run loads its inputs from the services and never bills an empty analysis.
+
+The deployed runner once had no graph client and no rules runner: every run
+analysed an empty slice, reported ``completed`` and published ``run.finished``
+(which billing debits). These pin the wiring and the empty-deal outcome.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fany_agents.harness.runner import AgentsRunner
+from fany_agents.specialists import default_registry
+
+
+class _Bus:
+    def __init__(self) -> None:
+        self.events: list[dict[str, Any]] = []
+
+    def publish(self, event: dict[str, Any]) -> None:
+        self.events.append(event)
+
+
+class _Graph:
+    def __init__(self, nodes: list[dict[str, Any]]) -> None:
+        self.nodes = nodes
+
+    def query(self, *, deal_id: str, depth: int, limit: int) -> dict[str, Any]:
+        return {"nodes": self.nodes, "edges": []}
+
+
+class _Rules:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def run(self, deal_id: str, graph_slice: dict[str, Any]) -> dict[str, Any]:
+        self.calls += 1
+        return {"adjustments": [], "flags": []}
+
+
+def test_a_deal_with_nothing_extracted_fails_and_is_not_billed(sqlite_checkpointer: Any) -> None:
+    bus, rules = _Bus(), _Rules()
+    runner = AgentsRunner(
+        registry=default_registry(),
+        audit_bus=bus,
+        checkpointer=sqlite_checkpointer,
+        graph_client=_Graph([{"label": "SourceDocument", "ulid": "D1"}]),
+        rules_runner=rules,
+    )
+    state = runner.start_run("01J0DEALEMPTY000000000001")
+    assert state.status == "failed"
+    assert not any(e.get("event") == "run.finished" for e in bus.events)
+    assert rules.calls == 0
+
+
+def test_rules_service_json_feeds_the_run(sqlite_checkpointer: Any) -> None:
+    rules = _Rules()
+    line = {
+        "label": "LineItem",
+        "ulid": "01J0LI00000000000000000REV",
+        "props": {"canonical": "Revenue", "value": 100.0, "period": "2023", "statement_kind": "pl"},
+    }
+    runner = AgentsRunner(
+        registry=default_registry(),
+        audit_bus=_Bus(),
+        checkpointer=sqlite_checkpointer,
+        graph_client=_Graph([line]),
+        rules_runner=rules,
+    )
+    state = runner.start_run("01J0DEALREV0000000000001")
+    assert rules.calls == 1
+    assert state.status != "failed"

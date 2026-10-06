@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -41,6 +42,9 @@ FUZZY_MIN_RATIO: float = 0.6
 #: punctuation, OCR spacing); looser matches go to review. At 0.7 the real
 #: Wirecard filings mapped "Customer relationships" to D&A.
 FUZZY_ACCEPT_RATIO: float = 0.85
+
+#: A trailing parenthetical: "(EBIT)", "(EBT)", "(note 4)".
+_TRAILING_PAREN_RE = re.compile(r"\s*\([^()]*\)\s*$")
 
 #: Default data root: ``FANY_IFRS_DATA_ROOT`` or the repo's ``data/ifrs``.
 #: Overridable for tests via the constructor.
@@ -229,8 +233,13 @@ class IFRSNormaliser:
             return result
         jx = jurisdiction.upper().strip()
         stmt = statement.lower().strip()
-        # 1. Deterministic (exact, folded) match scoped by jurisdiction+statement.
+        # 1. Deterministic (exact, folded) match scoped by jurisdiction+statement;
+        #    then without a trailing acronym ("Betriebsergebnis (EBIT)").
         det = self._deterministic(reported_label, jx, stmt)
+        if det is None:
+            bare = _TRAILING_PAREN_RE.sub("", reported_label).strip()
+            if bare and bare != reported_label.strip():
+                det = self._deterministic(bare, jx, stmt)
         if det is not None:
             result = NormalisationResult(
                 reported_label=reported_label,
