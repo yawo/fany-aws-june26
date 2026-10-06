@@ -1,0 +1,6151 @@
+{
+ "description": "Twenty primary-statement pages from public annual reports (BE/NL/DE/FR/EN), as Docling emits them, with expected values read independently from each PDF's text layer (REVIEW_OPUS_OCT C3 gate). Regenerate only from the source PDFs.",
+ "documents": {
+  "be_jensen_2023_nl": {
+   "company": "Jensen-Group NV (BE)",
+   "language": "nl",
+   "url": "https://old.jensen-group.com/files/Documents/Annual_Report/NL/240327_JENSEN-GROUP_Annual_Report_2023_NL_FINAL.pdf",
+   "sha256": "46215330a8590e24ee69b69e05fb17b81765abbfebcf11cd406f20d9a3172e7b",
+   "pages": {
+    "96": {
+     "tables": [
+      {
+       "rows": [
+        [
+         "(in duizenden euro)",
+         "Toelichtingen",
+         "31 december 2023",
+         "31 december 2022"
+        ],
+        [
+         "Totaal vaste activa",
+         "",
+         "165.635",
+         "111.576"
+        ],
+        [
+         "Goodwill",
+         "4",
+         "22.826",
+         "22.879"
+        ],
+        [
+         "Immateriële vaste activa",
+         "4",
+         "5.832",
+         "4.300"
+        ],
+        [
+         "Terreinen en gebouwen",
+         "",
+         "22.073",
+         "16.479"
+        ],
+        [
+         "Machines en uitrusting",
+         "",
+         "4.134",
+         "4.349"
+        ],
+        [
+         "Meubilair en rollend materieel",
+         "",
+         "3.727",
+         "2.507"
+        ],
+        [
+         "Activa met gebruiksrecht",
+         "",
+         "10.405",
+         "10.195"
+        ],
+        [
+         "Overige materiële vaste activa",
+         "",
+         "0",
+         "23"
+        ],
+        [
+         "Activa in aanbouw en vooruitbetalingen",
+         "",
+         "881",
+         "794"
+        ],
+        [
+         "Materiële vaste activa",
+         "4",
+         "41.219",
+         "34.346"
+        ],
+        [
+         "Participaties opgenomen volgens de vermogensmutatiemethode",
+         "22",
+         "49.764",
+         "5.573"
+        ],
+        [
+         "Financiële vaste activa aan kostprijs",
+         "20",
+         "5.139",
+         "5.425"
+        ],
+        [
+         "Financiële vaste activa aan reële waarde via gerealiseerde en niet-gerealiseerde resultaten",
+         "20",
+         "25.953",
+         "26.520"
+        ],
+        [
+         "Handelsvorderingen",
+         "",
+         "6.574",
+         "4.949"
+        ],
+        [
+         "Overige vorderingen",
+         "",
+         "3.860",
+         "3.544"
+        ],
+        [
+         "Handelsvorderingen en andere vorderingen op lange termijn",
+         "7",
+         "10.434",
+         "8.493"
+        ],
+        [
+         "Afgeleide financiële instrumenten",
+         "20",
+         "307",
+         "418"
+        ],
+        [
+         "Uitgestelde belastingen",
+         "5",
+         "4.161",
+         "3.622"
+        ],
+        [
+         "Totaal vlottende activa",
+         "",
+         "284.906",
+         "229.300"
+        ],
+        [
+         "Grond- en hulpstoffen",
+         "",
+         "42.417",
+         "40.725"
+        ],
+        [
+         "Handelsgoederen",
+         "",
+         "20.765",
+         "14.100"
+        ],
+        [
+         "Voorraad",
+         "",
+         "63.182",
+         "54.825"
+        ],
+        [
+         "Vooruitbetalingen op aankopen",
+         "",
+         "1.713",
+         "5.200"
+        ],
+        [
+         "Contractactiva",
+         "6",
+         "62.336",
+         "52.920"
+        ],
+        [
+         "Handelsvorderingen",
+         "7",
+         "97.147",
+         "72.882"
+        ],
+        [
+         "Overige vorderingen",
+         "7",
+         "8.618",
+         "7.078"
+        ],
+        [
+         "Afgeleide financiële instrumenten",
+         "20",
+         "346",
+         "499"
+        ],
+        [
+         "Handels- en overige vorderingen",
+         "7",
+         "106.111",
+         "80.459"
+        ],
+        [
+         "Liquide middelen",
+         "18",
+         "51.112",
+         "35.427"
+        ],
+        [
+         "Te koop gestelde activa",
+         "21",
+         "452",
+         "469"
+        ],
+        [
+         "TOTAAL DER ACTIVA",
+         "",
+         "450.542",
+         "340.876"
+        ]
+       ],
+       "page": 96,
+       "caption": "Geconsolideerde balans - Activa"
+      }
+     ],
+     "text_blocks": [
+      {
+       "text": "Geconsolideerde balans - Activa",
+       "page": 96
+      }
+     ],
+     "expected": {
+      "totaalvasteactiva": {
+       "2023": 165635000.0,
+       "2022": 111576000.0
+      },
+      "goodwill": {
+       "2023": 22826000.0,
+       "2022": 22879000.0
+      },
+      "immateriëlevasteactiva": {
+       "2023": 5832000.0,
+       "2022": 4300000.0
+      },
+      "terreinenengebouwen": {
+       "2023": 22073000.0,
+       "2022": 16479000.0
+      },
+      "machinesenuitrusting": {
+       "2023": 4134000.0,
+       "2022": 4349000.0
+      },
+      "meubilairenrollendmaterieel": {
+       "2023": 3727000.0,
+       "2022": 2507000.0
+      },
+      "activametgebruiksrecht": {
+       "2023": 10405000.0,
+       "2022": 10195000.0
+      },
+      "overigemateriëlevasteactiva": {
+       "2023": 0.0,
+       "2022": 23000.0
+      },
+      "activainaanbouwenvooruitbetalingen": {
+       "2023": 881000.0,
+       "2022": 794000.0
+      },
+      "materiëlevasteactiva": {
+       "2023": 41219000.0,
+       "2022": 34346000.0
+      },
+      "vermogensmutatiemethode": {
+       "2023": 49764000.0,
+       "2022": 5573000.0
+      },
+      "financiëlevasteactivaaankostprijs": {
+       "2023": 5139000.0,
+       "2022": 5425000.0
+      },
+      "gerealiseerdeennietgerealiseerderesultaten": {
+       "2023": 25953000.0,
+       "2022": 26520000.0
+      },
+      "termijn": {
+       "2023": 10434000.0,
+       "2022": 8493000.0
+      },
+      "uitgesteldebelastingen": {
+       "2023": 4161000.0,
+       "2022": 3622000.0
+      },
+      "totaalvlottendeactiva": {
+       "2023": 284906000.0,
+       "2022": 229300000.0
+      },
+      "grondenhulpstoffen": {
+       "2023": 42417000.0,
+       "2022": 40725000.0
+      },
+      "handelsgoederen": {
+       "2023": 20765000.0,
+       "2022": 14100000.0
+      },
+      "voorraad": {
+       "2023": 63182000.0,
+       "2022": 54825000.0
+      },
+      "vooruitbetalingenopaankopen": {
+       "2023": 1713000.0,
+       "2022": 5200000.0
+      },
+      "contractactiva": {
+       "2023": 62336000.0,
+       "2022": 52920000.0
+      },
+      "handelsenoverigevorderingen": {
+       "2023": 106111000.0,
+       "2022": 80459000.0
+      },
+      "liquidemiddelen": {
+       "2023": 51112000.0,
+       "2022": 35427000.0
+      },
+      "tekoopgesteldeactiva": {
+       "2023": 452000.0,
+       "2022": 469000.0
+      },
+      "totaalderactiva": {
+       "2023": 450542000.0,
+       "2022": 340876000.0
+      }
+     }
+    },
+    "97": {
+     "tables": [
+      {
+       "rows": [
+        [
+         "(in duizenden euro)",
+         "Toelichtingen",
+         "31 december 2023",
+         "31 december 2022"
+        ],
+        [
+         "Eigen vermogen",
+         "8",
+         "262.142",
+         "170.567"
+        ],
+        [
+         "Kapitaal",
+         "",
+         "38.050",
+         "30.710"
+        ],
+        [
+         "Uitgiftepremie",
+         "",
+         "67.590",
+         "5.814"
+        ],
+        [
+         "Eigen aandelen",
+         "",
+         "-499",
+         "-1.850"
+        ],
+        [
+         "Overige reserves",
+         "",
+         "-8.409",
+         "-2.346"
+        ],
+        [
+         "Overgedragen resultaat",
+         "",
+         "163.514",
+         "136.496"
+        ],
+        [
+         "Minderheidsbelangen",
+         "22",
+         "1.896",
+         "1.743"
+        ],
+        [
+         "Lange termijn schulden",
+         "",
+         "46.734",
+         "50.391"
+        ],
+        [
+         "Leningen",
+         "9",
+         "30.543",
+         "34.958"
+        ],
+        [
+         "Uitgestelde belastingen",
+         "5",
+         "2.954",
+         "3.259"
+        ],
+        [
+         "Voorzieningen voor personeelsverplichtingen",
+         "10",
+         "10.692",
+         "9.538"
+        ],
+        [
+         "Overige schulden",
+         "",
+         "2.545",
+         "2.636"
+        ],
+        [
+         "Afgeleide financiële instrumenten",
+         "20",
+         "0",
+         "0"
+        ],
+        [
+         "Korte termijn schulden",
+         "",
+         "141.665",
+         "119.919"
+        ],
+        [
+         "Leningen",
+         "9",
+         "15.788",
+         "20.890"
+        ],
+        [
+         "Voorzieningen voor overige risico's en kosten",
+         "11",
+         "9.971",
+         "9.719"
+        ],
+        [
+         "Handelsschulden",
+         "12",
+         "28.450",
+         "22.261"
+        ],
+        [
+         "Contractpassiva",
+         "6",
+         "43.966",
+         "35.672"
+        ],
+        [
+         "Schulden m.b.t. bezoldigingen en sociale lasten",
+         "12",
+         "16.380",
+         "11.964"
+        ],
+        [
+         "Overige schulden en overlopende rekeningen",
+         "12",
+         "11.824",
+         "12.384"
+        ],
+        [
+         "Afgeleide financiële instrumenten",
+         "20",
+         "67",
+         "34"
+        ],
+        [
+         "Schulden m.b.t. belastingen",
+         "",
+         "15.219",
+         "6.995"
+        ],
+        [
+         "TOTAAL DER PASSIVA",
+         "",
+         "450.542",
+         "340.876"
+        ]
+       ],
+       "page": 97,
+       "caption": "Geconsolideerde balans - Passiva"
+      }
+     ],
+     "text_blocks": [
+      {
+       "text": "Geconsolideerde balans - Passiva",
+       "page": 97
+      }
+     ],
+     "expected": {
+      "eigenvermogen": {
+       "2023": 262142000.0,
+       "2022": 170567000.0
+      },
+      "kapitaal": {
+       "2023": 38050000.0,
+       "2022": 30710000.0
+      },
+      "uitgiftepremie": {
+       "2023": 67590000.0,
+       "2022": 5814000.0
+      },
+      "eigenaandelen": {
+       "2023": -499000.0,
+       "2022": -1850000.0
+      },
+      "overigereserves": {
+       "2023": -8409000.0,
+       "2022": -2346000.0
+      },
+      "overgedragenresultaat": {
+       "2023": 163514000.0,
+       "2022": 136496000.0
+      },
+      "minderheidsbelangen": {
+       "2023": 1896000.0,
+       "2022": 1743000.0
+      },
+      "langetermijnschulden": {
+       "2023": 46734000.0,
+       "2022": 50391000.0
+      },
+      "uitgesteldebelastingen": {
+       "2023": 2954000.0,
+       "2022": 3259000.0
+      },
+      "voorzieningenvoorpersoneelsverplichtingen": {
+       "2023": 10692000.0,
+       "2022": 9538000.0
+      },
+      "overigeschulden": {
+       "2023": 2545000.0,
+       "2022": 2636000.0
+      },
+      "kortetermijnschulden": {
+       "2023": 141665000.0,
+       "2022": 119919000.0
+      },
+      "voorzieningenvooroverigerisicosenkosten": {
+       "2023": 9971000.0,
+       "2022": 9719000.0
+      },
+      "handelsschulden": {
+       "2023": 28450000.0,
+       "2022": 22261000.0
+      },
+      "contractpassiva": {
+       "2023": 43966000.0,
+       "2022": 35672000.0
+      },
+      "schuldenmbtbezoldigingenensocialelasten": {
+       "2023": 16380000.0,
+       "2022": 11964000.0
+      },
+      "overigeschuldenenoverlopenderekeningen": {
+       "2023": 11824000.0,
+       "2022": 12384000.0
+      },
+      "schuldenmbtbelastingen": {
+       "2023": 15219000.0,
+       "2022": 6995000.0
+      },
+      "totaalderpassiva": {
+       "2023": 450542000.0,
+       "2022": 340876000.0
+      }
+     }
+    },
+    "98": {
+     "tables": [
+      {
+       "rows": [
+        [
+         "(in duizenden euro)",
+         "Toelichtingen",
+         "31 december 2023",
+         "31 december 2022"
+        ],
+        [
+         "Opbrengsten",
+         "6",
+         "400.121",
+         "341.639"
+        ],
+        [
+         "Grond- en hulpstoffen",
+         "",
+         "-188.928",
+         "-175.488"
+        ],
+        [
+         "Diensten en diverse goederen",
+         "",
+         "-45.772",
+         "-39.151"
+        ],
+        [
+         "Bezoldigingen en sociale lasten",
+         "",
+         "-118.486",
+         "-99.881"
+        ],
+        [
+         "Afschrijvingen, waardeverminderingen op activa en bijzondere waardeverminderingen",
+         "",
+         "-7.633",
+         "-7.155"
+        ],
+        [
+         "Operationele kosten",
+         "13",
+         "-360.819",
+         "-321.675"
+        ],
+        [
+         "Overige opbrengsten",
+         "14",
+         "1.797",
+         "2.481"
+        ],
+        [
+         "Overige kosten",
+         "14",
+         "-356",
+         "-34"
+        ],
+        [
+         "Operationeel resultaat (EBIT)",
+         "",
+         "40.743",
+         "22.411"
+        ],
+        [
+         "Interest opbrengsten",
+         "",
+         "1.994",
+         "891"
+        ],
+        [
+         "Overige financiële opbrengsten",
+         "",
+         "1.703",
+         "2.554"
+        ],
+        [
+         "Financiële opbrengsten",
+         "15",
+         "3.697",
+         "3.445"
+        ],
+        [
+         "Interest kosten",
+         "",
+         "-1.653",
+         "-1.983"
+        ],
+        [
+         "Overige financiële kosten",
+         "",
+         "-3.002",
+         "-3.327"
+        ],
+        [
+         "Financiële kosten",
+         "15",
+         "-4.655",
+         "-5.310"
+        ],
+        [
+         "Resultaat van geassocieerde deelnemingen opgenomen volgens de vermogensmutatiemethode",
+         "22",
+         "2.141",
+         "986"
+        ],
+        [
+         "Resultaat voor belastingen",
+         "",
+         "41.926",
+         "21.532"
+        ],
+        [
+         "Belastingen",
+         "16",
+         "-10.494",
+         "-4.968"
+        ],
+        [
+         "Resultaat van de voortgezette activiteiten",
+         "",
+         "31.432",
+         "16.564"
+        ],
+        [
+         "Resultaat van te koop gestelde activa",
+         "21",
+         "-124",
+         "-139"
+        ],
+        [
+         "Resultaat",
+         "",
+         "31.308",
+         "16.425"
+        ],
+        [
+         "Resultaat toerekenbaar aan minderheidsaandeelhouders",
+         "22",
+         "277",
+         "100"
+        ],
+        [
+         "Resultaat toerekenbaar aan de eigenaars van de moedermaatschappij",
+         "",
+         "31.031",
+         "16.325"
+        ],
+        [
+         "Gewone en verwaterde winst per aandeel (in euro)",
+         "17",
+         "3,39",
+         "2,10"
+        ],
+        [
+         "Gewogen gemiddeld aantal aandelen",
+         "",
+         "9.150.330",
+         "7.786.615"
+        ]
+       ],
+       "page": 98,
+       "caption": "Geconsolideerd overzicht van de winst- en verliesrekening"
+      }
+     ],
+     "text_blocks": [
+      {
+       "text": "Geconsolideerd overzicht van de winst- en verliesrekening",
+       "page": 98
+      }
+     ],
+     "expected": {
+      "opbrengsten": {
+       "2023": 400121000.0,
+       "2022": 341639000.0
+      },
+      "grondenhulpstoffen": {
+       "2023": -188928000.0,
+       "2022": -175488000.0
+      },
+      "dienstenendiversegoederen": {
+       "2023": -45772000.0,
+       "2022": -39151000.0
+      },
+      "bezoldigingenensocialelasten": {
+       "2023": -118486000.0,
+       "2022": -99881000.0
+      },
+      "waardeverminderingen": {
+       "2023": -7633000.0,
+       "2022": -7155000.0
+      },
+      "operationelekosten": {
+       "2023": -360819000.0,
+       "2022": -321675000.0
+      },
+      "overigeopbrengsten": {
+       "2023": 1797000.0,
+       "2022": 2481000.0
+      },
+      "overigekosten": {
+       "2023": -356000.0,
+       "2022": -34000.0
+      },
+      "operationeelresultaatebit": {
+       "2023": 40743000.0,
+       "2022": 22411000.0
+      },
+      "interestopbrengsten": {
+       "2023": 1994000.0,
+       "2022": 891000.0
+      },
+      "overigefinanciëleopbrengsten": {
+       "2023": 1703000.0,
+       "2022": 2554000.0
+      },
+      "financiëleopbrengsten": {
+       "2023": 3697000.0,
+       "2022": 3445000.0
+      },
+      "interestkosten": {
+       "2023": -1653000.0,
+       "2022": -1983000.0
+      },
+      "overigefinanciëlekosten": {
+       "2023": -3002000.0,
+       "2022": -3327000.0
+      },
+      "financiëlekosten": {
+       "2023": -4655000.0,
+       "2022": -5310000.0
+      },
+      "devermogensmutatiemethode": {
+       "2023": 2141000.0,
+       "2022": 986000.0
+      },
+      "resultaatvoorbelastingen": {
+       "2023": 41926000.0,
+       "2022": 21532000.0
+      },
+      "belastingen": {
+       "2023": -10494000.0,
+       "2022": -4968000.0
+      },
+      "resultaatvandevoortgezetteactiviteiten": {
+       "2023": 31432000.0,
+       "2022": 16564000.0
+      },
+      "resultaatvantekoopgesteldeactiva": {
+       "2023": -124000.0,
+       "2022": -139000.0
+      },
+      "resultaat": {
+       "2023": 31308000.0,
+       "2022": 16425000.0
+      },
+      "resultaattoerekenbaaraanminderheidsaandeelhouders": {
+       "2023": 277000.0,
+       "2022": 100000.0
+      },
+      "moedermaatschappij": {
+       "2023": 31031000.0,
+       "2022": 16325000.0
+      },
+      "gewogengemiddeldaantalaandelen": {
+       "2023": 9150330000.0,
+       "2022": 7786615000.0
+      }
+     }
+    },
+    "102": {
+     "tables": [
+      {
+       "rows": [
+        [
+         "(in duizenden euro)",
+         "Toelichtingen",
+         "31 december",
+         "31 december"
+        ],
+        [
+         "KASSTROOM UIT OPERATIONELE ACTIVITEITEN",
+         "",
+         "9,568",
+         "26,968"
+        ],
+        [
+         "Resultaat toerekenbaar aan de eigenaars van de moedermaatschappij",
+         "",
+         "31.031",
+         "16.325"
+        ],
+        [
+         "Resultaat toerekenbaar aan minderheidsaandeelhouders",
+         "22",
+         "277",
+         "100"
+        ],
+        [
+         "Aangepast voor",
+         "",
+         "",
+         ""
+        ],
+        [
+         "- Belastingen en uitgestelde belastingen",
+         "",
+         "10.494",
+         "4.968"
+        ],
+        [
+         "- Interesten en andere financiële inkomsten en kosten",
+         "",
+         "958",
+         "1.865"
+        ],
+        [
+         "- Afschrijvingen en waardeverminderingen",
+         "13",
+         "5.995",
+         "6.405"
+        ],
+        [
+         "- Waardeverminderingen op handelsvorderingen",
+         "13",
+         "1.210",
+         "327"
+        ],
+        [
+         "- Waardeverminderingen op voorraden",
+         "13, 14",
+         "309",
+         "403"
+        ],
+        [
+         "- Wijzigingen in voorzieningen",
+         "10, 11",
+         "62",
+         "-3.329"
+        ],
+        [
+         "- Meer- of minderwaarden bij verkoop vaste activa",
+         "",
+         "-22",
+         "0"
+        ],
+        [
+         "- Participaties opgenomen volgens de vermogensmutatiemethode",
+         "21",
+         "-2.141",
+         "-986"
+        ],
+        [
+         "Verkregen interesten",
+         "15",
+         "1.994",
+         "891"
+        ],
+        [
+         "Wijzigingen in werkkapitaal",
+         "",
+         "-24.014",
+         "-41.612"
+        ],
+        [
+         "Afname / toename (-) in vooruitbetalingen op aankopen",
+         "",
+         "3.081",
+         "-2.304"
+        ],
+        [
+         "Afname / toename (-) in voorraden",
+         "",
+         "-7.289",
+         "-6.819"
+        ],
+        [
+         "Afname / toename (-) in contract activa (voor netting)",
+         "",
+         "-11.227",
+         "-46.843"
+        ],
+        [
+         "Afname / toename (-) korte en lange termijn vorderingen",
+         "",
+         "-28.466",
+         "-16.875"
+        ],
+        [
+         "Toename / afname (-) in handels- en overige schulden",
+         "",
+         "9.788",
+         "4.075"
+        ],
+        [
+         "Toename / afname (-) in contract passiva (voor netting)",
+         "",
+         "10.098",
+         "27.157"
+        ],
+        [
+         "Winstbelastingen betaald (-) / ontvangen (+)",
+         "",
+         "-4.534",
+         "-3.470"
+        ],
+        [
+         "Netto kasstroom uit operationele activiteiten",
+         "",
+         "21.621",
+         "-18.112"
+        ],
+        [
+         "KASSTROOM UIT INVESTERINGSACTIVITEITEN",
+         "",
+         "",
+         ""
+        ],
+        [
+         "Aankoop van immateriële en materiële vaste activa",
+         "4",
+         "-8.086",
+         "-5.551"
+        ],
+        [
+         "Verkoop van immateriële en materiële vaste activa",
+         "4",
+         "137",
+         "11"
+        ],
+        [
+         "Verwerving van nieuwe dochterondernemingen en participaties (na aftrek van hun liquide middelen)",
+         "23",
+         "-6.101",
+         "0"
+        ],
+        [
+         "Verkoop (+) van financiële instrumenten",
+         "",
+         "13.771",
+         "3.719"
+        ],
+        [
+         "Aankoop (-) van financiële instrumenten",
+         "",
+         "-12.478",
+         "-2.051"
+        ],
+        [
+         "Netto kasstroom uit investeringen",
+         "",
+         "-12.756",
+         "-3.871"
+        ],
+        [
+         "Netto kasstroom voor financieringsactiviteiten",
+         "",
+         "8.864",
+         "-21.983"
+        ],
+        [
+         "KASSTROOM UIT FINANCIERINGSACTIVITEITEN",
+         "",
+         "",
+         ""
+        ],
+        [
+         "Aankoop (-) / verkoop (+) van eigen aandelen",
+         "8",
+         "-2.074",
+         "-1.850"
+        ],
+        [
+         "Kapitaalverhoging",
+         "8",
+         "26.820",
+         "0"
+        ],
+        [
+         "Uitgekeerde dividenden",
+         "8",
+         "-3.972",
+         "-3.899"
+        ],
+        [
+         "Ontvangen subsidies",
+         "",
+         "0",
+         "397"
+        ],
+        [
+         "Opname (+) van leningen",
+         "9",
+         "1.502",
+         "1.233"
+        ],
+        [
+         "Terugbetalingen (-) van leningen",
+         "9",
+         "-15.636",
+         "-2.785"
+        ],
+        [
+         "Betalingen van lease verplichtingen",
+         "9",
+         "-1.328",
+         "-1.857"
+        ],
+        [
+         "Betaalde interesten",
+         "15",
+         "-1.653",
+         "-1.983"
+        ],
+        [
+         "Overige financiële inkomsten",
+         "15",
+         "121",
+         "50"
+        ],
+        [
+         "Overige financiële lasten",
+         "15",
+         "-954",
+         "-785"
+        ],
+        [
+         "Netto kasstroom gegenereerd / (gebruikt) door financieringsactiviteiten",
+         "",
+         "2.826",
+         "-11.481"
+        ],
+        [
+         "Netto toename / (afname) van liquide middelen",
+         "",
+         "11.691",
+         "-33.46 2"
+        ],
+        [
+         "Liquide middelen en opgenomen kredietlijnen bij het begin van het",
+         "",
+         "",
+         ""
+        ],
+        [
+         "boekjaar",
+         "18",
+         "29.913",
+         "60.682"
+        ],
+        [
+         "Wisselkoerswinst /(verlies) op liquide middelen en opgenomen kredietlijnen",
+         "",
+         "-147",
+         "2.694"
+        ],
+        [
+         "Liquide middelen en opgenomen kredietlijnen op het einde van het boekjaar",
+         "18",
+         "41.456",
+         "29.913"
+        ]
+       ],
+       "page": 102,
+       "caption": "Geconsolideerd kasstroomoverzicht"
+      }
+     ],
+     "text_blocks": [
+      {
+       "text": "Geconsolideerd kasstroomoverzicht",
+       "page": 102
+      }
+     ],
+     "expected": {
+      "kasstroomuitoperationeleactiviteiten": {
+       "2023": 9568000.0,
+       "2022": 26968000.0
+      },
+      "resultaattoerekenbaaraandeeigenaarsvandemoedermaatschappij": {
+       "2023": 31031000.0,
+       "2022": 16325000.0
+      },
+      "resultaattoerekenbaaraanminderheidsaandeelhouders": {
+       "2023": 277000.0,
+       "2022": 100000.0
+      },
+      "belastingenenuitgesteldebelastingen": {
+       "2023": 10494000.0,
+       "2022": 4968000.0
+      },
+      "interestenenanderefinanciëleinkomstenenkosten": {
+       "2023": 958000.0,
+       "2022": 1865000.0
+      },
+      "afschrijvingenenwaardeverminderingen": {
+       "2023": 5995000.0,
+       "2022": 6405000.0
+      },
+      "waardeverminderingenophandelsvorderingen": {
+       "2023": 1210000.0,
+       "2022": 327000.0
+      },
+      "waardeverminderingenopvoorraden": {
+       "2023": 309000.0,
+       "2022": 403000.0
+      },
+      "wijzigingeninvoorzieningen": {
+       "2023": 62000.0,
+       "2022": -3329000.0
+      },
+      "participatiesopgenomenvolgensdevermogensmutatiemethode": {
+       "2023": -2141000.0,
+       "2022": -986000.0
+      },
+      "verkregeninteresten": {
+       "2023": 1994000.0,
+       "2022": 891000.0
+      },
+      "wijzigingeninwerkkapitaal": {
+       "2023": -24014000.0,
+       "2022": -41612000.0
+      },
+      "afnametoenameinvooruitbetalingenopaankopen": {
+       "2023": 3081000.0,
+       "2022": -2304000.0
+      },
+      "afnametoenameinvoorraden": {
+       "2023": -7289000.0,
+       "2022": -6819000.0
+      },
+      "afnametoenameincontractactivavoornetting": {
+       "2023": -11227000.0,
+       "2022": -46843000.0
+      },
+      "afnametoenamekorteenlangetermijnvorderingen": {
+       "2023": -28466000.0,
+       "2022": -16875000.0
+      },
+      "toenameafnameinhandelsenoverigeschulden": {
+       "2023": 9788000.0,
+       "2022": 4075000.0
+      },
+      "toenameafnameincontractpassivavoornetting": {
+       "2023": 10098000.0,
+       "2022": 27157000.0
+      },
+      "winstbelastingenbetaaldontvangen": {
+       "2023": -4534000.0,
+       "2022": -3470000.0
+      },
+      "nettokasstroomuitoperationeleactiviteiten": {
+       "2023": 21621000.0,
+       "2022": -18112000.0
+      },
+      "aankoopvanimmateriëleenmateriëlevasteactiva": {
+       "2023": -8086000.0,
+       "2022": -5551000.0
+      },
+      "verkoopvanimmateriëleenmateriëlevasteactiva": {
+       "2023": 137000.0,
+       "2022": 11000.0
+      },
+      "aftrekvanhunliquidemiddelen": {
+       "2023": -6101000.0,
+       "2022": 0.0
+      },
+      "verkoopvanfinanciëleinstrumenten": {
+       "2023": 13771000.0,
+       "2022": 3719000.0
+      },
+      "aankoopvanfinanciëleinstrumenten": {
+       "2023": -12478000.0,
+       "2022": -2051000.0
+      },
+      "nettokasstroomuitinvesteringen": {
+       "2023": -12756000.0,
+       "2022": -3871000.0
+      },
+      "nettokasstroomvoorfinancieringsactiviteiten": {
+       "2023": 8864000.0,
+       "2022": -21983000.0
+      },
+      "aankoopverkoopvaneigenaandelen": {
+       "2023": -2074000.0,
+       "2022": -1850000.0
+      },
+      "kapitaalverhoging": {
+       "2023": 26820000.0,
+       "2022": 0.0
+      },
+      "uitgekeerdedividenden": {
+       "2023": -3972000.0,
+       "2022": -3899000.0
+      },
+      "opnamevanleningen": {
+       "2023": 1502000.0,
+       "2022": 1233000.0
+      },
+      "terugbetalingenvanleningen": {
+       "2023": -15636000.0,
+       "2022": -2785000.0
+      },
+      "betalingenvanleaseverplichtingen": {
+       "2023": -1328000.0,
+       "2022": -1857000.0
+      },
+      "betaaldeinteresten": {
+       "2023": -1653000.0,
+       "2022": -1983000.0
+      },
+      "overigefinanciëleinkomsten": {
+       "2023": 121000.0,
+       "2022": 50000.0
+      },
+      "overigefinanciëlelasten": {
+       "2023": -954000.0,
+       "2022": -785000.0
+      },
+      "nettokasstroomgegenereerdgebruiktdoorfinancieringsactiviteiten": {
+       "2023": 2826000.0,
+       "2022": -11481000.0
+      },
+      "nettotoenameafnamevanliquidemiddelen": {
+       "2023": 11691000.0,
+       "2022": -33462000.0
+      },
+      "kredietlijnen": {
+       "2023": -147000.0,
+       "2022": 2694000.0
+      }
+     }
+    }
+   }
+  },
+  "nl_sligro_2023": {
+   "company": "Sligro Food Group NV (NL)",
+   "language": "nl",
+   "url": "https://sligrofoodgroup.nl/sites/default/files/pdf/SLIGRO%20JV23-NED_pdf.pdf",
+   "sha256": "6f14f953484bdb8c76425cb1603994d2b35c986fe2cbaa1e460b57af76754a37",
+   "pages": {
+    "102": {
+     "tables": [
+      {
+       "rows": [
+        [
+         "",
+         "Toelichting",
+         "2023",
+         "2022",
+         "2021"
+        ],
+        [
+         "Omzet",
+         "2,3",
+         "2.859",
+         "2.483",
+         "1.898"
+        ],
+        [
+         "Kostprijs van de omzet",
+         "",
+         "(2.097)",
+         "(1.820)",
+         "(1.400)"
+        ],
+        [
+         "Brutowinst",
+         "",
+         "762",
+         "663",
+         "498"
+        ],
+        [
+         "Overige bedrijfsopbrengsten",
+         "4",
+         "8",
+         "18",
+         "7"
+        ],
+        [
+         "Personeelskosten",
+         "5",
+         "(370)",
+         "(314)",
+         "(226)"
+        ],
+        [
+         "Huisvestingskosten",
+         "",
+         "(41)",
+         "(34)",
+         "(29)"
+        ],
+        [
+         "Verkoopkosten",
+         "",
+         "(22)",
+         "(22)",
+         "(10)"
+        ],
+        [
+         "Logistieke kosten",
+         "",
+         "(144)",
+         "(140)",
+         "(91)"
+        ],
+        [
+         "Algemene en beheerskosten",
+         "",
+         "(56)",
+         "(45)",
+         "(40)"
+        ],
+        [
+         "Afschrijving materiële vaste activa en activa met gebruiksrecht",
+         "11, 12",
+         "(65)",
+         "(59)",
+         "(60)"
+        ],
+        [
+         "Amortisatie immateriële activa",
+         "10",
+         "(38)",
+         "(21)",
+         "(21)"
+        ],
+        [
+         "Bijzondere waardeverminderingen materiële vaste activa en activa met gebruiksrecht",
+         "11, 12",
+         "(2)",
+         "0",
+         "(0)"
+        ],
+        [
+         "Bijzondere waardeverminderingen goodwill en overige immateriële activa",
+         "10",
+         "(17)",
+         "(3)",
+         "(3)"
+        ],
+        [
+         "Totale bedrijfskosten",
+         "",
+         "(755)",
+         "(638)",
+         "(480)"
+        ],
+        [
+         "Bedrijfsresultaat",
+         "2",
+         "15",
+         "43",
+         "25"
+        ],
+        [
+         "Financieringsbaten",
+         "8",
+         "0",
+         "0",
+         "0"
+        ],
+        [
+         "Financieringslasten",
+         "8",
+         "(16)",
+         "(7)",
+         "(7)"
+        ],
+        [
+         "Aandeel in het resultaat van geassocieerde deelnemingen",
+         "13",
+         "7",
+         "7",
+         "8"
+        ],
+        [
+         "Winst (verlies) voor belastingen",
+         "",
+         "6",
+         "43",
+         "26"
+        ],
+        [
+         "Winstbelastingen",
+         "9",
+         "0",
+         "(4)",
+         "(6)"
+        ],
+        [
+         "Nettowinst (verlies)",
+         "",
+         "6",
+         "39",
+         "20"
+        ],
+        [
+         "Winst (verlies), toe te rekenen aan aandeelhouders van de vennootschap",
+         "",
+         "6",
+         "39",
+         "20"
+        ],
+        [
+         "Gegevens per aandeel (x €1)",
+         "",
+         "2023",
+         "2022",
+         "2021"
+        ],
+        [
+         "Gewone winst (verlies) per aandeel",
+         "20",
+         "0,14",
+         "0,88",
+         "0,45"
+        ],
+        [
+         "Verwaterde winst (verlies) per aandeel",
+         "20",
+         "0,14",
+         "0,87",
+         "0,45"
+        ],
+        [
+         "Voorgesteld dividend per aandeel",
+         "19",
+         "0,30",
+         "0,55",
+         "0,00"
+        ]
+       ],
+       "page": 102,
+       "caption": "Geconsolideerde winst- en verliesrekening"
+      }
+     ],
+     "text_blocks": [
+      {
+       "text": "Geconsolideerde winst- en verliesrekening",
+       "page": 102
+      },
+      {
+       "text": "x € miljoen",
+       "page": 102
+      }
+     ],
+     "expected": {
+      "omzet": {
+       "2023": 2859000000.0,
+       "2022": 2483000000.0,
+       "2021": 1898000000.0
+      },
+      "brutowinst": {
+       "2023": 762000000.0,
+       "2022": 663000000.0,
+       "2021": 498000000.0
+      },
+      "overigebedrijfsopbrengsten": {
+       "2023": 8000000.0,
+       "2022": 18000000.0,
+       "2021": 7000000.0
+      },
+      "personeelskosten": {
+       "2023": -370000000.0,
+       "2022": -314000000.0,
+       "2021": -226000000.0
+      },
+      "huisvestingskosten": {
+       "2023": -41000000.0,
+       "2022": -34000000.0,
+       "2021": -29000000.0
+      },
+      "verkoopkosten": {
+       "2023": -22000000.0,
+       "2022": -22000000.0,
+       "2021": -10000000.0
+      },
+      "logistiekekosten": {
+       "2023": -144000000.0,
+       "2022": -140000000.0,
+       "2021": -91000000.0
+      },
+      "algemeneenbeheerskosten": {
+       "2023": -56000000.0,
+       "2022": -45000000.0,
+       "2021": -40000000.0
+      },
+      "afschrijvingmateriëlevasteactivaenactivametgebruiksrecht": {
+       "2023": -65000000.0,
+       "2022": -59000000.0,
+       "2021": -60000000.0
+      },
+      "amortisatieimmateriëleactiva": {
+       "2023": -38000000.0,
+       "2022": -21000000.0,
+       "2021": -21000000.0
+      },
+      "bijzonderewaardeverminderingenmateriëlevasteactivaenactivametgebruiksrecht": {
+       "2023": -2000000.0,
+       "2022": 0.0,
+       "2021": -0.0
+      },
+      "bijzonderewaardeverminderingengoodwillenoverigeimmateriëleactiva": {
+       "2023": -17000000.0,
+       "2022": -3000000.0,
+       "2021": -3000000.0
+      },
+      "totalebedrijfskosten": {
+       "2023": -755000000.0,
+       "2022": -638000000.0,
+       "2021": -480000000.0
+      },
+      "bedrijfsresultaat": {
+       "2023": 15000000.0,
+       "2022": 43000000.0,
+       "2021": 25000000.0
+      },
+      "financieringsbaten": {
+       "2023": 0.0,
+       "2022": 0.0,
+       "2021": 0.0
+      },
+      "financieringslasten": {
+       "2023": -16000000.0,
+       "2022": -7000000.0,
+       "2021": -7000000.0
+      },
+      "aandeelinhetresultaatvangeassocieerdedeelnemingen": {
+       "2023": 7000000.0,
+       "2022": 7000000.0,
+       "2021": 8000000.0
+      },
+      "winstverliesvoorbelastingen": {
+       "2023": 6000000.0,
+       "2022": 43000000.0,
+       "2021": 26000000.0
+      },
+      "winstbelastingen": {
+       "2023": 0.0,
+       "2022": -4000000.0,
+       "2021": -6000000.0
+      },
+      "nettowinstverlies": {
+       "2023": 6000000.0,
+       "2022": 39000000.0,
+       "2021": 20000000.0
+      },
+      "winstverliestoeterekenenaanaandeelhoudersvandevennootschap": {
+       "2023": 6000000.0,
+       "2022": 39000000.0,
+       "2021": 20000000.0
+      }
+     }
+    },
+    "104": {
+     "tables": [
+      {
+       "rows": [
+        [
+         "",
+         "Toelichting",
+         "2023",
+         "2022",
+         "2021"
+        ],
+        [
+         "Ontvangsten van afnemers",
+         "",
+         "3.260",
+         "2.739",
+         "2.162"
+        ],
+        [
+         "Ontvangsten uit overige bedrijfsopbrengsten",
+         "",
+         "1",
+         "1",
+         "3"
+        ],
+        [
+         "",
+         "",
+         "3.261",
+         "2.740",
+         "2.165"
+        ],
+        [
+         "Betalingen aan leveranciers",
+         "",
+         "(2.728)",
+         "(2.308)",
+         "(1.802)"
+        ],
+        [
+         "Betalingen aan werknemers",
+         "",
+         "(159)",
+         "(132)",
+         "(128)"
+        ],
+        [
+         "Betalingen aan de overheid 1)",
+         "",
+         "(222)",
+         "(200)",
+         "(164)"
+        ],
+        [
+         "",
+         "",
+         "(3.109)",
+         "(2.640)",
+         "(2.094)"
+        ],
+        [
+         "Netto kasstroom uit bedrijfsoperaties",
+         "29",
+         "152",
+         "100",
+         "71"
+        ],
+        [
+         "Betaalde rente",
+         "",
+         "(9)",
+         "(3)",
+         "(2)"
+        ],
+        [
+         "Ontvangen dividenden uit deelnemingen",
+         "13",
+         "8",
+         "6",
+         "5"
+        ],
+        [
+         "Ontvangen (betaalde) winstbelasting",
+         "",
+         "(9)",
+         "(12)",
+         "(1)"
+        ],
+        [
+         "Netto kasstroom uit operationele activiteiten",
+         "",
+         "142",
+         "91",
+         "73"
+        ],
+        [
+         "Acquisities van dochterondernemingen",
+         "1",
+         "(44)",
+         "0",
+         "0"
+        ],
+        [
+         "Opbrengsten uit de verkoop van dochterondernemingen",
+         "1",
+         "0",
+         "1",
+         "0"
+        ],
+        [
+         "Aankoop van materiële vaste activa",
+         "11",
+         "(64)",
+         "(40)",
+         "(21)"
+        ],
+        [
+         "Opbrengsten uit de verkoop van materiële vaste activa / activa voor verkoop",
+         "",
+         "8",
+         "1",
+         "7"
+        ],
+        [
+         "Aankoop van immateriële activa",
+         "10",
+         "(19)",
+         "(21)",
+         "(23)"
+        ],
+        [
+         "Aankoop van belangen in en verstrekte leningen aan geassocieerde deelnemingen",
+         "13",
+         "0",
+         "0",
+         "0"
+        ],
+        [
+         "Opbrengsten uit de verkoop van belangen in en aflossingen door geassocieerde deelnemingen",
+         "13",
+         "0",
+         "18",
+         "2"
+        ],
+        [
+         "Netto kasstroom uit investeringsactiviteiten",
+         "",
+         "(119)",
+         "(41)",
+         "(35)"
+        ],
+        [
+         "Opname van lang- en kortlopende leningen",
+         "22",
+         "161",
+         "0",
+         "0"
+        ],
+        [
+         "Aflossing van lang- en kortlopende leningen",
+         "22",
+         "(100)",
+         "(20)",
+         "0"
+        ],
+        [
+         "Mutatie eigen aandelen",
+         "",
+         "1",
+         "1",
+         "1"
+        ],
+        [
+         "Betaalde leaseverplichtingen",
+         "",
+         "(33)",
+         "(25)",
+         "(23)"
+        ],
+        [
+         "Betaald dividend",
+         "",
+         "(24)",
+         "(13)",
+         "0"
+        ],
+        [
+         "Netto kasstroom uit financieringsactiviteiten",
+         "",
+         "5",
+         "(57)",
+         "(22)"
+        ],
+        [
+         "Mutatie geldmiddelen, kasequivalenten en kortlopende leningen",
+         "",
+         "28",
+         "(7)",
+         "16"
+        ],
+        [
+         "Stand begin boekjaar",
+         "",
+         "4",
+         "11",
+         "(5)"
+        ],
+        [
+         "Stand ultimo boekjaar",
+         "",
+         "32",
+         "4",
+         "11"
+        ]
+       ],
+       "page": 104,
+       "caption": "Geconsolideerd kasstroomoverzicht"
+      }
+     ],
+     "text_blocks": [
+      {
+       "text": "Geconsolideerd kasstroomoverzicht",
+       "page": 104
+      },
+      {
+       "text": "x € miljoen",
+       "page": 104
+      },
+      {
+       "text": "1) Bevat de van de overheid ontvangen tegemoetkoming NOW van € 0 miljoen (2022: € 4; 2021: € 28).",
+       "page": 104
+      }
+     ],
+     "expected": {
+      "ontvangstenvanafnemers": {
+       "2023": 3260000000.0,
+       "2022": 2739000000.0,
+       "2021": 2162000000.0
+      },
+      "ontvangstenuitoverigebedrijfsopbrengsten": {
+       "2023": 1000000.0,
+       "2022": 1000000.0,
+       "2021": 3000000.0
+      },
+      "betalingenaanwerknemers": {
+       "2023": -159000000.0,
+       "2022": -132000000.0,
+       "2021": -128000000.0
+      },
+      "betalingenaandeoverheid": {
+       "2023": -222000000.0,
+       "2022": -200000000.0,
+       "2021": -164000000.0
+      },
+      "nettokasstroomuitbedrijfsoperaties": {
+       "2023": 152000000.0,
+       "2022": 100000000.0,
+       "2021": 71000000.0
+      },
+      "betaalderente": {
+       "2023": -9000000.0,
+       "2022": -3000000.0,
+       "2021": -2000000.0
+      },
+      "ontvangendividendenuitdeelnemingen": {
+       "2023": 8000000.0,
+       "2022": 6000000.0,
+       "2021": 5000000.0
+      },
+      "ontvangenbetaaldewinstbelasting": {
+       "2023": -9000000.0,
+       "2022": -12000000.0,
+       "2021": -1000000.0
+      },
+      "nettokasstroomuitoperationeleactiviteiten": {
+       "2023": 142000000.0,
+       "2022": 91000000.0,
+       "2021": 73000000.0
+      },
+      "acquisitiesvandochterondernemingen": {
+       "2023": -44000000.0,
+       "2022": 0.0,
+       "2021": 0.0
+      },
+      "opbrengstenuitdeverkoopvandochterondernemingen": {
+       "2023": 0.0,
+       "2022": 1000000.0,
+       "2021": 0.0
+      },
+      "aankoopvanmateriëlevasteactiva": {
+       "2023": -64000000.0,
+       "2022": -40000000.0,
+       "2021": -21000000.0
+      },
+      "opbrengstenuitdeverkoopvanmateriëlevasteactivaactivavoorverkoop": {
+       "2023": 8000000.0,
+       "2022": 1000000.0,
+       "2021": 7000000.0
+      },
+      "aankoopvanimmateriëleactiva": {
+       "2023": -19000000.0,
+       "2022": -21000000.0,
+       "2021": -23000000.0
+      },
+      "aankoopvanbelangeninenverstrekteleningenaangeassocieerdedeelnemingen": {
+       "2023": 0.0,
+       "2022": 0.0,
+       "2021": 0.0
+      },
+      "opbrengstenuitdeverkoopvanbelangeninenaflossingendoorgeassocieerdedeelnemingen": {
+       "2023": 0.0,
+       "2022": 18000000.0,
+       "2021": 2000000.0
+      },
+      "nettokasstroomuitinvesteringsactiviteiten": {
+       "2023": -119000000.0,
+       "2022": -41000000.0,
+       "2021": -35000000.0
+      },
+      "opnamevanlangenkortlopendeleningen": {
+       "2023": 161000000.0,
+       "2022": 0.0,
+       "2021": 0.0
+      },
+      "aflossingvanlangenkortlopendeleningen": {
+       "2023": -100000000.0,
+       "2022": -20000000.0,
+       "2021": 0.0
+      },
+      "mutatieeigenaandelen": {
+       "2023": 1000000.0,
+       "2022": 1000000.0,
+       "2021": 1000000.0
+      },
+      "betaaldeleaseverplichtingen": {
+       "2023": -33000000.0,
+       "2022": -25000000.0,
+       "2021": -23000000.0
+      },
+      "betaalddividend": {
+       "2023": -24000000.0,
+       "2022": -13000000.0,
+       "2021": 0.0
+      },
+      "nettokasstroomuitfinancieringsactiviteiten": {
+       "2023": 5000000.0,
+       "2022": -57000000.0,
+       "2021": -22000000.0
+      },
+      "mutatiegeldmiddelenkasequivalentenenkortlopendeleningen": {
+       "2023": 28000000.0,
+       "2022": -7000000.0,
+       "2021": 16000000.0
+      },
+      "standbeginboekjaar": {
+       "2023": 4000000.0,
+       "2022": 11000000.0,
+       "2021": -5000000.0
+      },
+      "standultimoboekjaar": {
+       "2023": 32000000.0,
+       "2022": 4000000.0,
+       "2021": 11000000.0
+      }
+     }
+    },
+    "105": {
+     "tables": [
+      {
+       "rows": [
+        [
+         "",
+         "31 december 31 december 31 december.Toelichting",
+         "31 december 31 december 31 december.2023",
+         "31 december 31 december 31 december.2022",
+         "31 december 31 december 31 december.2021",
+         "",
+         "31 december 31 december 31 december.Toelichting",
+         "31 december 31 december 31 december.2023",
+         "31 december 31 december 31 december.2022",
+         "31 december 31 december 31 december.2021"
+        ],
+        [
+         "Activa",
+         "",
+         "",
+         "",
+         "",
+         "Passiva",
+         "",
+         "",
+         "",
+         ""
+        ],
+        [
+         "Goodwill",
+         "10",
+         "130",
+         "125",
+         "125",
+         "Gestort en opgevraagd kapitaal",
+         "",
+         "3",
+         "3",
+         "3"
+        ],
+        [
+         "Overige immateriële activa",
+         "10",
+         "143",
+         "144",
+         "146",
+         "Agio",
+         "",
+         "31",
+         "31",
+         "31"
+        ],
+        [
+         "Materiële vaste activa",
+         "11",
+         "296",
+         "281",
+         "282",
+         "Overige reserves",
+         "",
+         "(2)",
+         "(4)",
+         "(4)"
+        ],
+        [
+         "Activa met gebruiksrecht",
+         "12",
+         "250",
+         "203",
+         "211",
+         "Ingehouden winsten",
+         "",
+         "429",
+         "449",
+         "423"
+        ],
+        [
+         "Investeringen in geassocieerde",
+         "",
+         "",
+         "",
+         "",
+         "Totaal eigen vermogen",
+         "19",
+         "461",
+         "479",
+         "453"
+        ],
+        [
+         "deelnemingen",
+         "13",
+         "56",
+         "56",
+         "55",
+         "",
+         "",
+         "",
+         "",
+         ""
+        ],
+        [
+         "Overige financiële vaste activa",
+         "13",
+         "13",
+         "6",
+         "7",
+         "Uitgestelde belastingverplichtingen",
+         "9",
+         "9",
+         "12",
+         "22"
+        ],
+        [
+         "Uitgestelde belastingvorderingen",
+         "9",
+         "4",
+         "1",
+         "0",
+         "Voorziening personeelsbeloningen",
+         "5",
+         "2",
+         "2",
+         "2"
+        ],
+        [
+         "Totaal vaste activa",
+         "",
+         "892",
+         "816",
+         "826",
+         "Overige voorzieningen",
+         "21",
+         "0",
+         "0",
+         "0"
+        ],
+        [
+         "",
+         "",
+         "",
+         "",
+         "",
+         "Langlopende leningen",
+         "22",
+         "40",
+         "110",
+         "160"
+        ],
+        [
+         "Voorraden",
+         "14",
+         "268",
+         "266",
+         "226",
+         "Langlopende leaseverplichtingen",
+         "12",
+         "255",
+         "208",
+         "214"
+        ],
+        [
+         "Handels- en overige vorderingen",
+         "15",
+         "244",
+         "240",
+         "131",
+         "Overige verplichtingen",
+         "21",
+         "3",
+         "0",
+         "0"
+        ],
+        [
+         "Overige vlottende activa",
+         "16",
+         "37",
+         "39",
+         "36",
+         "Totaal langlopende verplichtingen",
+         "",
+         "309",
+         "332",
+         "398"
+        ],
+        [
+         "Winstbelasting",
+         "9",
+         "0",
+         "0",
+         "0",
+         "",
+         "",
+         "",
+         "",
+         ""
+        ],
+        [
+         "Geldmiddelen en kasequivalenten",
+         "17",
+         "32",
+         "59",
+         "12",
+         "Voorzieningen",
+         "21",
+         "0",
+         "0",
+         "0"
+        ],
+        [
+         "",
+         "",
+         "581",
+         "604",
+         "405",
+         "Kortlopend gedeelte van langlopende",
+         "",
+         "",
+         "",
+         ""
+        ],
+        [
+         "Activa aangehouden voor verkoop",
+         "18",
+         "9",
+         "1",
+         "2",
+         "leningen",
+         "22",
+         "0",
+         "30",
+         "0"
+        ],
+        [
+         "Totaal vlottende activa",
+         "",
+         "590",
+         "605",
+         "407",
+         "Kortlopende leningen",
+         "22",
+         "161",
+         "55",
+         "1"
+        ],
+        [
+         "",
+         "",
+         "",
+         "",
+         "",
+         "Kortlopende leaseverplichtingen",
+         "12",
+         "26",
+         "21",
+         "20"
+        ],
+        [
+         "",
+         "",
+         "",
+         "",
+         "",
+         "Crediteuren",
+         "30",
+         "364",
+         "364",
+         "255"
+        ],
+        [
+         "",
+         "",
+         "",
+         "",
+         "",
+         "Winstbelasting",
+         "9",
+         "5",
+         "7",
+         "3"
+        ],
+        [
+         "",
+         "",
+         "",
+         "",
+         "",
+         "Overige belastingen en premies",
+         "23",
+         "37",
+         "29",
+         "22"
+        ],
+        [
+         "",
+         "",
+         "",
+         "",
+         "",
+         "Overige schulden en overlopende passiva",
+         "24",
+         "119",
+         "104",
+         "81"
+        ],
+        [
+         "",
+         "",
+         "",
+         "",
+         "",
+         "Totaal kortlopende verplichtingen",
+         "",
+         "712",
+         "610",
+         "382"
+        ],
+        [
+         "Totaal activa",
+         "",
+         "1.482",
+         "1.421",
+         "1.233",
+         "Totaal passiva",
+         "",
+         "1.482",
+         "1.421",
+         "1.233"
+        ]
+       ],
+       "page": 105,
+       "caption": "Geconsolideerde balans"
+      }
+     ],
+     "text_blocks": [
+      {
+       "text": "Geconsolideerde balans",
+       "page": 105
+      },
+      {
+       "text": "x € miljoen",
+       "page": 105
+      }
+     ],
+     "expected": {
+      "goodwill": {
+       "2023": 130000000.0,
+       "2022": 125000000.0,
+       "2021": 125000000.0
+      },
+      "overigeimmateriëleactiva": {
+       "2023": 143000000.0,
+       "2022": 144000000.0,
+       "2021": 146000000.0
+      },
+      "materiëlevasteactiva": {
+       "2023": 296000000.0,
+       "2022": 281000000.0,
+       "2021": 282000000.0
+      },
+      "activametgebruiksrecht": {
+       "2023": 250000000.0,
+       "2022": 203000000.0,
+       "2021": 211000000.0
+      },
+      "deelnemingen": {
+       "2023": 56000000.0,
+       "2022": 56000000.0,
+       "2021": 55000000.0
+      },
+      "overigefinanciëlevasteactiva": {
+       "2023": 13000000.0,
+       "2022": 6000000.0,
+       "2021": 7000000.0
+      },
+      "uitgesteldebelastingvorderingen": {
+       "2023": 4000000.0,
+       "2022": 1000000.0,
+       "2021": 0.0
+      },
+      "totaalvasteactiva": {
+       "2023": 892000000.0,
+       "2022": 816000000.0,
+       "2021": 826000000.0
+      },
+      "voorraden": {
+       "2023": 268000000.0,
+       "2022": 266000000.0,
+       "2021": 226000000.0
+      },
+      "handelsenoverigevorderingen": {
+       "2023": 244000000.0,
+       "2022": 240000000.0,
+       "2021": 131000000.0
+      },
+      "overigevlottendeactiva": {
+       "2023": 37000000.0,
+       "2022": 39000000.0,
+       "2021": 36000000.0
+      },
+      "geldmiddelenenkasequivalenten": {
+       "2023": 32000000.0,
+       "2022": 59000000.0,
+       "2021": 12000000.0
+      },
+      "activaaangehoudenvoorverkoop": {
+       "2023": 9000000.0,
+       "2022": 1000000.0,
+       "2021": 2000000.0
+      },
+      "totaalvlottendeactiva": {
+       "2023": 590000000.0,
+       "2022": 605000000.0,
+       "2021": 407000000.0
+      },
+      "totaalactiva": {
+       "2023": 1482000000.0,
+       "2022": 1421000000.0,
+       "2021": 1233000000.0
+      },
+      "gestortenopgevraagdkapitaal": {
+       "2023": 3000000.0,
+       "2022": 3000000.0,
+       "2021": 3000000.0
+      },
+      "agio": {
+       "2023": 31000000.0,
+       "2022": 31000000.0,
+       "2021": 31000000.0
+      },
+      "overigereserves": {
+       "2023": -2000000.0,
+       "2022": -4000000.0,
+       "2021": -4000000.0
+      },
+      "ingehoudenwinsten": {
+       "2023": 429000000.0,
+       "2022": 449000000.0,
+       "2021": 423000000.0
+      },
+      "totaaleigenvermogen": {
+       "2023": 461000000.0,
+       "2022": 479000000.0,
+       "2021": 453000000.0
+      },
+      "uitgesteldebelastingverplichtingen": {
+       "2023": 9000000.0,
+       "2022": 12000000.0,
+       "2021": 22000000.0
+      },
+      "voorzieningpersoneelsbeloningen": {
+       "2023": 2000000.0,
+       "2022": 2000000.0,
+       "2021": 2000000.0
+      },
+      "overigevoorzieningen": {
+       "2023": 0.0,
+       "2022": 0.0,
+       "2021": 0.0
+      },
+      "langlopendeleningen": {
+       "2023": 40000000.0,
+       "2022": 110000000.0,
+       "2021": 160000000.0
+      },
+      "langlopendeleaseverplichtingen": {
+       "2023": 255000000.0,
+       "2022": 208000000.0,
+       "2021": 214000000.0
+      },
+      "overigeverplichtingen": {
+       "2023": 3000000.0,
+       "2022": 0.0,
+       "2021": 0.0
+      },
+      "totaallanglopendeverplichtingen": {
+       "2023": 309000000.0,
+       "2022": 332000000.0,
+       "2021": 398000000.0
+      },
+      "voorzieningen": {
+       "2023": 0.0,
+       "2022": 0.0,
+       "2021": 0.0
+      },
+      "leningen": {
+       "2023": 0.0,
+       "2022": 30000000.0,
+       "2021": 0.0
+      },
+      "kortlopendeleningen": {
+       "2023": 161000000.0,
+       "2022": 55000000.0,
+       "2021": 1000000.0
+      },
+      "kortlopendeleaseverplichtingen": {
+       "2023": 26000000.0,
+       "2022": 21000000.0,
+       "2021": 20000000.0
+      },
+      "crediteuren": {
+       "2023": 364000000.0,
+       "2022": 364000000.0,
+       "2021": 255000000.0
+      },
+      "overigebelastingenenpremies": {
+       "2023": 37000000.0,
+       "2022": 29000000.0,
+       "2021": 22000000.0
+      },
+      "overigeschuldenenoverlopendepassiva": {
+       "2023": 119000000.0,
+       "2022": 104000000.0,
+       "2021": 81000000.0
+      },
+      "totaalkortlopendeverplichtingen": {
+       "2023": 712000000.0,
+       "2022": 610000000.0,
+       "2021": 382000000.0
+      },
+      "totaalpassiva": {
+       "2023": 1482000000.0,
+       "2022": 1421000000.0,
+       "2021": 1233000000.0
+      }
+     }
+    }
+   }
+  },
+  "de_vbx_2023": {
+   "company": "VBX (DE)",
+   "language": "de",
+   "url": "https://hauptversammlung.de/fileadmin/public/user_upload/VBX_Konzernabschluss_2023_Web.pdf",
+   "sha256": "1bdb2eca56bc23820d921c1f6deff5d04c2b61cab0dddcea87878bc964f4b6e4",
+   "pages": {
+    "2": {
+     "tables": [
+      {
+       "rows": [
+        [
+         "In TEUR",
+         "Anhang",
+         "01.01.- 31.12.2023",
+         "01.01.- 31.12.2022"
+        ],
+        [
+         "Umsatzerlöse",
+         "9",
+         "10.628",
+         "2.983"
+        ],
+        [
+         "Sonstige betriebliche Erträge",
+         "10",
+         "1.136",
+         "995"
+        ],
+        [
+         "Erhöhung des Bestands an fertigen und unfertigen Erzeugnissen",
+         "",
+         "68",
+         "203"
+        ],
+        [
+         "Gesamtleistung",
+         "",
+         "11.832",
+         "4.181"
+        ],
+        [
+         "Materialaufwand",
+         "11",
+         "-8.610",
+         "-2.442"
+        ],
+        [
+         "Rohertrag",
+         "",
+         "3.222",
+         "1.739"
+        ],
+        [
+         "Personalaufwand",
+         "12",
+         "-2.200",
+         "-1.078"
+        ],
+        [
+         "Abschreibungen auf Sachanlagen und immaterielle Vermögenswerte",
+         "14, 23",
+         "-249",
+         "-597"
+        ],
+        [
+         "Wertminderungen auf Gegenstände des Umlaufvermögens",
+         "",
+         "-3",
+         "0"
+        ],
+        [
+         "Wertminderung auf finanzielle Vermögenswerte",
+         "",
+         "0",
+         "-1.000"
+        ],
+        [
+         "Sonstige betriebliche Aufwendungen",
+         "13",
+         "-3.525",
+         "-2.960"
+        ],
+        [
+         "Ergebnis vor Zinsen und Steuern (EBIT)",
+         "",
+         "-2.755",
+         "-3.896"
+        ],
+        [
+         "Finanzierungsaufwendungen",
+         "15",
+         "-72",
+         "-65"
+        ],
+        [
+         "Finanzergebnis",
+         "",
+         "-72",
+         "-65"
+        ],
+        [
+         "Ergebnis vor Steuern (EBT)",
+         "",
+         "-2.827",
+         "-3.961"
+        ],
+        [
+         "Ertragsteuern",
+         "16",
+         "-402",
+         "0"
+        ],
+        [
+         "Konzernergebnis",
+         "",
+         "-3.229",
+         "-3.961"
+        ],
+        [
+         "Ergebnis je Aktie in € (unverwässert)",
+         "17",
+         "-0,17",
+         "-0,23"
+        ],
+        [
+         "Ergebnis je Aktie in € (verwässert)",
+         "17",
+         "-0,17",
+         "-0,23"
+        ],
+        [
+         "Durchschnitt im Umlauf befindlicher Aktien (unverwässert)",
+         "17",
+         "18.928.867",
+         "16.895.897"
+        ],
+        [
+         "Durchschnitt im Umlauf befindlicher Aktien (verwässert)",
+         "17",
+         "18.928.867",
+         "16.895.897"
+        ]
+       ],
+       "page": 2,
+       "caption": "Konzern-Gewinn- und Verlustrechnung"
+      }
+     ],
+     "text_blocks": [
+      {
+       "text": "Konzern-Gewinn- und Verlustrechnung",
+       "page": 2
+      }
+     ],
+     "expected": {
+      "umsatzerlöse": {
+       "2023": 10628000.0,
+       "2022": 2983000.0
+      },
+      "sonstigebetrieblicheerträge": {
+       "2023": 1136000.0,
+       "2022": 995000.0
+      },
+      "gesamtleistung": {
+       "2023": 11832000.0,
+       "2022": 4181000.0
+      },
+      "materialaufwand": {
+       "2023": -8610000.0,
+       "2022": -2442000.0
+      },
+      "rohertrag": {
+       "2023": 3222000.0,
+       "2022": 1739000.0
+      },
+      "personalaufwand": {
+       "2023": -2200000.0,
+       "2022": -1078000.0
+      },
+      "wertminderungaufnanziellevermögenswerte": {
+       "2023": 0.0,
+       "2022": -1000000.0
+      },
+      "sonstigebetrieblicheaufwendungen": {
+       "2023": -3525000.0,
+       "2022": -2960000.0
+      },
+      "ergebnisvorzinsenundsteuernebit": {
+       "2023": -2755000.0,
+       "2022": -3896000.0
+      },
+      "finanzierungsaufwendungen": {
+       "2023": -72000.0,
+       "2022": -65000.0
+      },
+      "finanzergebnis": {
+       "2023": -72000.0,
+       "2022": -65000.0
+      },
+      "ergebnisvorsteuernebt": {
+       "2023": -2827000.0,
+       "2022": -3961000.0
+      },
+      "ertragsteuern": {
+       "2023": -402000.0,
+       "2022": 0.0
+      },
+      "konzernergebnis": {
+       "2023": -3229000.0,
+       "2022": -3961000.0
+      },
+      "durchschnittimumlaufbendlicheraktienverwässert": {
+       "2023": 18928867000.0,
+       "2022": 16895897000.0
+      }
+     }
+    },
+    "4": {
+     "tables": [
+      {
+       "rows": [
+        [
+         "In TEUR",
+         "Anhang",
+         "31.12.2023",
+         "31.12.2022"
+        ],
+        [
+         "AKTIVA",
+         "",
+         "",
+         ""
+        ],
+        [
+         "Langfristige Vermögenswerte",
+         "",
+         "",
+         ""
+        ],
+        [
+         "Immaterielle Vermögenswerte",
+         "18",
+         "616",
+         "35"
+        ],
+        [
+         "Sachanlagen",
+         "19, 20",
+         "659",
+         "503"
+        ],
+        [
+         "Finanzanlagen",
+         "21",
+         "476",
+         "475"
+        ],
+        [
+         "",
+         "",
+         "1.751",
+         "1.013"
+        ],
+        [
+         "Kurzfristige Vermögenswerte",
+         "",
+         "",
+         ""
+        ],
+        [
+         "Vorräte",
+         "22",
+         "754",
+         "824"
+        ],
+        [
+         "Forderungen aus Lieferungen und Leistungen",
+         "23",
+         "838",
+         "1.675"
+        ],
+        [
+         "Forderungen gegen nahestehende Personen",
+         "38",
+         "0",
+         "2"
+        ],
+        [
+         "Sonstige Vermögenswerte",
+         "24",
+         "591",
+         "2.296"
+        ],
+        [
+         "Flüssige Mittel",
+         "25",
+         "931",
+         "800"
+        ],
+        [
+         "",
+         "",
+         "3.114",
+         "5.597"
+        ],
+        [
+         "Summe Aktiva",
+         "",
+         "4.865",
+         "6.610"
+        ]
+       ],
+       "page": 4,
+       "caption": "Konzernbilanz"
+      },
+      {
+       "rows": [
+        [
+         "In TEUR",
+         "Anhang",
+         "31.12.2023",
+         "31.12.2022"
+        ],
+        [
+         "PASSIVA",
+         "",
+         "",
+         ""
+        ],
+        [
+         "Eigenkapital",
+         "",
+         "",
+         ""
+        ],
+        [
+         "Gezeichnetes Kapital",
+         "26",
+         "19.148",
+         "17.408"
+        ],
+        [
+         "Kapitalrücklage",
+         "26",
+         "20.878",
+         "20.704"
+        ],
+        [
+         "Zur Durchführung der beschlossenen Kapitalerhöhung geleistete Einlage",
+         "26",
+         "0",
+         "1.915"
+        ],
+        [
+         "Anteile im Fremdbesitz",
+         "26",
+         "-63",
+         "-37"
+        ],
+        [
+         "Anteile der Eigentümer",
+         "26",
+         "-41.458",
+         "-38.255"
+        ],
+        [
+         "",
+         "",
+         "-1.494",
+         "1.735"
+        ],
+        [
+         "Langfristige Rückstellungen und Verbindlichkeiten",
+         "",
+         "",
+         ""
+        ],
+        [
+         "Langfristige Verbindlichkeiten aus Leasing- Verhältnissen",
+         "27",
+         "222",
+         "195"
+        ],
+        [
+         "Kurzfristige Rückstellungen und Verbindlichkeiten",
+         "",
+         "",
+         ""
+        ],
+        [
+         "Kurzfristige Leasing-Verbindlichkeiten",
+         "27",
+         "122",
+         "122"
+        ],
+        [
+         "Verbindlichkeiten aus Lieferungen und Leistungen",
+         "",
+         "365",
+         "1.028"
+        ],
+        [
+         "Verbindlichkeiten gegenüber nahestehenden Personen",
+         "38",
+         "2.440",
+         "82"
+        ],
+        [
+         "Sonstige Rückstellungen",
+         "29",
+         "1.481",
+         "768"
+        ],
+        [
+         "Sonstige kurzfristige Verbindlichkeiten",
+         "28",
+         "1.729",
+         "2.680"
+        ],
+        [
+         "",
+         "",
+         "6.137",
+         "4.680"
+        ],
+        [
+         "Summe Passiva",
+         "",
+         "4.865",
+         "6.610"
+        ]
+       ],
+       "page": 4,
+       "caption": "Konzernbilanz"
+      }
+     ],
+     "text_blocks": [
+      {
+       "text": "Konzernbilanz",
+       "page": 4
+      }
+     ],
+     "expected": {
+      "sachanlagen": {
+       "2023": 659000.0,
+       "2022": 503000.0
+      },
+      "finanzanlagen": {
+       "2023": 476000.0,
+       "2022": 475000.0
+      },
+      "forderungenauslieferungenundleistungen": {
+       "2023": 838000.0,
+       "2022": 1675000.0
+      },
+      "forderungengegennahestehendepersonen": {
+       "2023": 0.0,
+       "2022": 2000.0
+      },
+      "sonstigevermögenswerte": {
+       "2023": 591000.0,
+       "2022": 2296000.0
+      },
+      "flüssigemittel": {
+       "2023": 931000.0,
+       "2022": 800000.0
+      },
+      "summeaktiva": {
+       "2023": 4865000.0,
+       "2022": 6610000.0
+      },
+      "kapitalrücklage": {
+       "2023": 20878000.0,
+       "2022": 20704000.0
+      },
+      "anteileimfremdbesitz": {
+       "2023": -63000.0,
+       "2022": -37000.0
+      },
+      "anteiledereigentümer": {
+       "2023": -41458000.0,
+       "2022": -38255000.0
+      },
+      "verbindlichkeitenauslieferungenundleistungen": {
+       "2023": 365000.0,
+       "2022": 1028000.0
+      },
+      "verbindlichkeitengegenübernahestehendenpersonen": {
+       "2023": 2440000.0,
+       "2022": 82000.0
+      },
+      "sonstigerückstellungen": {
+       "2023": 1481000.0,
+       "2022": 768000.0
+      },
+      "sonstigekurzfristigeverbindlichkeiten": {
+       "2023": 1729000.0,
+       "2022": 2680000.0
+      },
+      "summepassiva": {
+       "2023": 4865000.0,
+       "2022": 6610000.0
+      }
+     }
+    },
+    "5": {
+     "tables": [
+      {
+       "rows": [
+        [
+         "In TEUR",
+         "Anhang",
+         "01.01.- 31.12.2023",
+         "01.01.- 31.12.2022"
+        ],
+        [
+         "Konzernergebnis",
+         "",
+         "-3.228",
+         "-3.961"
+        ],
+        [
+         "Abschreibungen auf Gegenstände des Anlagevermögens",
+         "",
+         "249",
+         "1.597"
+        ],
+        [
+         "Finanzergebnis",
+         "",
+         "72",
+         "65"
+        ],
+        [
+         "Gewinn (-), Verlust (+) aus Anlagenabgang des Sach- und Finanzanlagevermögens",
+         "",
+         "0",
+         "62"
+        ],
+        [
+         "Zunahme (+), Abnahme (-) der anderen Rückstellungen und Pensionsrückstellungen",
+         "",
+         "713",
+         "-60"
+        ],
+        [
+         "Gewinn (-), Verlust (+) aus Entkonsolidierung von Tochterunternehmen",
+         "",
+         "-133",
+         "0"
+        ],
+        [
+         "Sonstige nicht zahlungswirksame Aufwendungen und Erträge",
+         "",
+         "-45",
+         "-27"
+        ],
+        [
+         "Zunahme (-), Abnahme (+) der Forderungen aus Lieferungen und Leistungen, anderer Forderungen und sonstiger Aktiva",
+         "",
+         "2.446",
+         "-1.015"
+        ],
+        [
+         "Zunahme (-), Abnahme (+) der Vorräte",
+         "",
+         "70",
+         "-751"
+        ],
+        [
+         "Zunahme (+), Abnahme (-) der Verbindlichkeiten aus Lieferungen und Leistungen und anderer Passiva",
+         "",
+         "771",
+         "1.436"
+        ],
+        [
+         "Auszahlungen für kurzfristige Mietverträge",
+         "",
+         "60",
+         "553"
+        ],
+        [
+         "Steueraufwand",
+         "",
+         "402",
+         "0"
+        ],
+        [
+         "Cashflow aus betrieblicher Geschä/f_shorttstätigkeit",
+         "34",
+         "1.377",
+         "-2.101"
+        ],
+        [
+         "Einzahlungen aus Abgängen von Gegenständen des Sachanlagevermögens",
+         "",
+         "0",
+         "43"
+        ],
+        [
+         "Auszahlungen für Investitionen in das Sachanlagevermögen",
+         "",
+         "-226",
+         "-310"
+        ],
+        [
+         "Auszahlungen für Investitionen in immaterielle Vermögenswerte",
+         "",
+         "-591",
+         "-43"
+        ],
+        [
+         "Auszahlungen für Investitionen in das Finanzanlagevermögen",
+         "",
+         "-1",
+         "-75"
+        ],
+        [
+         "Auszahlungen für kurzfristige Mietverträge",
+         "",
+         "-60",
+         "-553"
+        ],
+        [
+         "Cashflow aus Investitionstätigkeit",
+         "34",
+         "-878",
+         "-938"
+        ],
+        [
+         "Auszahlungen für die Tilgung von Verbindlichkeiten aus Leasingverhältnissen",
+         "",
+         "-159",
+         "-508"
+        ],
+        [
+         "Einzahlungen aus Kapitalerhöhung",
+         "",
+         "0",
+         "3.973"
+        ],
+        [
+         "Gezahlte Zinsen",
+         "",
+         "-72",
+         "-41"
+        ],
+        [
+         "Cashflow aus Finanzierungstätigkeit",
+         "34",
+         "-231",
+         "3.424"
+        ],
+        [
+         "Zahlungswirksame Veränderung des Finanzmittelfonds",
+         "",
+         "268",
+         "385"
+        ],
+        [
+         "Konsolidierungskreisbedingte Änderungen des Finanzmittelfonds",
+         "",
+         "-137",
+         "5"
+        ],
+        [
+         "Finanzmittelfonds am Anfang der Periode",
+         "",
+         "800",
+         "410"
+        ],
+        [
+         "Finanzmittelfonds am Ende der Periode",
+         "25, 34",
+         "931",
+         "800"
+        ]
+       ],
+       "page": 5,
+       "caption": "Konzern-Kapitalflussrechnung"
+      }
+     ],
+     "text_blocks": [
+      {
+       "text": "Konzern-Kapitalflussrechnung",
+       "page": 5
+      }
+     ],
+     "expected": {
+      "konzernergebnis": {
+       "2023": -3228000.0,
+       "2022": -3961000.0
+      },
+      "finanzergebnis": {
+       "2023": 72000.0,
+       "2022": 65000.0
+      },
+      "zunahmeabnahmedervorräte": {
+       "2023": 70000.0,
+       "2022": -751000.0
+      },
+      "steueraufwand": {
+       "2023": 402000.0,
+       "2022": 0.0
+      },
+      "cashflowausbetrieblichergeschäftstätigkeit": {
+       "2023": 1377000.0,
+       "2022": -2101000.0
+      },
+      "cashflowausinvestitionstätigkeit": {
+       "2023": -878000.0,
+       "2022": -938000.0
+      },
+      "einzahlungenauskapitalerhöhung": {
+       "2023": 0.0,
+       "2022": 3973000.0
+      },
+      "gezahltezinsen": {
+       "2023": -72000.0,
+       "2022": -41000.0
+      },
+      "cashflowausfinanzierungstätigkeit": {
+       "2023": -231000.0,
+       "2022": 3424000.0
+      },
+      "zahlungswirksameveränderungdesfinanzmittelfonds": {
+       "2023": 268000.0,
+       "2022": 385000.0
+      },
+      "finanzmittelfondsamanfangderperiode": {
+       "2023": 800000.0,
+       "2022": 410000.0
+      },
+      "finanzmittelfondsamendederperiode": {
+       "2023": 931000.0,
+       "2022": 800000.0
+      }
+     }
+    }
+   }
+  },
+  "de_polytec_2023": {
+   "company": "POLYTEC Holding AG (AT/DE)",
+   "language": "de",
+   "url": "https://www.polytec-group.com/fileadmin/CORPORATE_WEBSITE/04_INVESTOR_RELATIONS/06_Publikationen/Berichte/Jahresfinanzberichte/2023/POLYTEC_JFB-2023_PDF_de.pdf",
+   "sha256": "30420e07b8f609f9ee0207a95379f2af2b263896695f5ceb7a6132b841efeacd",
+   "pages": {
+    "4": {
+     "tables": [
+      {
+       "rows": [
+        [
+         "in TEUR",
+         "Konzernanhang",
+         "2023",
+         "2022"
+        ],
+        [
+         "Umsatzerlöse",
+         "E. 1",
+         "635.987",
+         "601.385"
+        ],
+        [
+         "Sonstige betriebliche Erträge",
+         "E. 2",
+         "5.238",
+         "7.780"
+        ],
+        [
+         "Bestandsveränderung",
+         "",
+         "494",
+         "-825"
+        ],
+        [
+         "Andere aktivierte Eigenleistungen",
+         "",
+         "148",
+         "183"
+        ],
+        [
+         "Aufwendungen für Material und sonstige bezogene Herstellungsleistungen",
+         "E. 3",
+         "-337.607",
+         "-334.353"
+        ],
+        [
+         "Personalaufwand",
+         "E. 4",
+         "-218.150",
+         "-189.698"
+        ],
+        [
+         "Sonstige betriebliche Aufwendungen",
+         "E. 5",
+         "-59.471",
+         "-51.269"
+        ],
+        [
+         "Ergebnis vor Zinsen, Steuern und Abschreibungen (EBITDA)",
+         "",
+         "26.639",
+         "33.204"
+        ],
+        [
+         "Abschreibungen",
+         "E. 8/E. 9",
+         "-33.358",
+         "-32.500"
+        ],
+        [
+         "Ergebnis vor Zinsen und Steuern = operatives Ergebnis (EBIT)",
+         "",
+         "-6.719",
+         "704"
+        ],
+        [
+         "Zinsergebnis",
+         "",
+         "-9.124",
+         "-2.893"
+        ],
+        [
+         "Sonstige Finanzerträge",
+         "",
+         "54",
+         "16"
+        ],
+        [
+         "Sonstige Finanzierungsaufwendungen",
+         "",
+         "0",
+         "-227"
+        ],
+        [
+         "Finanzergebnis",
+         "E. 6",
+         "-9.070",
+         "-3.104"
+        ],
+        [
+         "Ergebnis vor Steuern",
+         "",
+         "-15.789",
+         "-2.400"
+        ],
+        [
+         "Steuererträge/-aufwendungen",
+         "E. 7",
+         "1.730",
+         "156"
+        ],
+        [
+         "Ergebnis nach Steuern",
+         "",
+         "-14.059",
+         "-2.244"
+        ],
+        [
+         "davon Ergebnis der nicht beherrschenden Anteile",
+         "",
+         "9",
+         "59"
+        ],
+        [
+         "davon Ergebnis der Muttergesellschaft",
+         "",
+         "-14.068",
+         "-2.303"
+        ],
+        [
+         "unverwässertes Ergebnis je Aktie in EUR",
+         "E. 20",
+         "-0,64",
+         "-0,10"
+        ]
+       ],
+       "page": 4,
+       "caption": "KONZERN-GEWINN- UND VERLUSTRECHNUNG FÜR DAS GESCHÄFTSJAHR 2023"
+      }
+     ],
+     "text_blocks": [
+      {
+       "text": "KONZERNABSCHLUSS",
+       "page": 4
+      },
+      {
+       "text": "KONZERN-GEWINN- UND VERLUSTRECHNUNG FÜR DAS GESCHÄFTSJAHR 2023",
+       "page": 4
+      },
+      {
+       "text": "mit Gegenüberstellung der Vorjahreszahlen",
+       "page": 4
+      }
+     ],
+     "expected": {
+      "umsatzerlöse": {
+       "2023": 635987000.0,
+       "2022": 601385000.0
+      },
+      "sonstigebetrieblicheerträge": {
+       "2023": 5238000.0,
+       "2022": 7780000.0
+      },
+      "bestandsveränderung": {
+       "2023": 494000.0,
+       "2022": -825000.0
+      },
+      "andereaktivierteeigenleistungen": {
+       "2023": 148000.0,
+       "2022": 183000.0
+      },
+      "personalaufwand": {
+       "2023": -218150000.0,
+       "2022": -189698000.0
+      },
+      "sonstigebetrieblicheaufwendungen": {
+       "2023": -59471000.0,
+       "2022": -51269000.0
+      },
+      "ergebnisvorzinsensteuernundabschreibungenebitda": {
+       "2023": 26639000.0,
+       "2022": 33204000.0
+      },
+      "abschreibungene": {
+       "2023": -33358000.0,
+       "2022": -32500000.0
+      },
+      "ergebnisvorzinsenundsteuernoperativesergebnisebit": {
+       "2023": -6719000.0,
+       "2022": 704000.0
+      },
+      "zinsergebnis": {
+       "2023": -9124000.0,
+       "2022": -2893000.0
+      },
+      "sonstigefinanzerträge": {
+       "2023": 54000.0,
+       "2022": 16000.0
+      },
+      "sonstigefinanzierungsaufwendungen": {
+       "2023": 0.0,
+       "2022": -227000.0
+      },
+      "finanzergebnis": {
+       "2023": -9070000.0,
+       "2022": -3104000.0
+      },
+      "ergebnisvorsteuern": {
+       "2023": -15789000.0,
+       "2022": -2400000.0
+      },
+      "steuererträgeaufwendungen": {
+       "2023": 1730000.0,
+       "2022": 156000.0
+      },
+      "ergebnisnachsteuern": {
+       "2023": -14059000.0,
+       "2022": -2244000.0
+      },
+      "davonergebnisdernichtbeherrschendenanteile": {
+       "2023": 9000.0,
+       "2022": 59000.0
+      },
+      "davonergebnisdermuttergesellschaft": {
+       "2023": -14068000.0,
+       "2022": -2303000.0
+      }
+     }
+    },
+    "6": {
+     "tables": [
+      {
+       "rows": [
+        [
+         "in TEUR",
+         "Konzernanhang",
+         "31.12.2023",
+         "31.12.2022"
+        ],
+        [
+         "A. Langfristiges Vermögen",
+         "",
+         "",
+         ""
+        ],
+        [
+         "I. Immaterielle Vermögenswerte",
+         "E. 8",
+         "6.253",
+         "7.343"
+        ],
+        [
+         "II. Firmenwerte",
+         "E. 8",
+         "0",
+         "0"
+        ],
+        [
+         "III. Sachanlagen",
+         "E. 9",
+         "242.204",
+         "251.591"
+        ],
+        [
+         "IV. Sonstige langfristige Vermögenswerte",
+         "E. 10",
+         "1.129",
+         "1.088"
+        ],
+        [
+         "V. Vertragsvermögenswerte aus Verträgen mit Kunden",
+         "E. 14",
+         "31.574",
+         "40.390"
+        ],
+        [
+         "VI. Latente Steueransprüche",
+         "E. 11",
+         "8.725",
+         "6.119"
+        ],
+        [
+         "",
+         "",
+         "289.884",
+         "306.530"
+        ],
+        [
+         "B. Kurzfristiges Vermögen",
+         "",
+         "",
+         ""
+        ],
+        [
+         "I. Vorräte",
+         "E. 12",
+         "41.303",
+         "37.553"
+        ],
+        [
+         "II. Forderungen aus Lieferungen und Leistungen",
+         "E. 13",
+         "52.165",
+         "60.109"
+        ],
+        [
+         "III. Vertragsvermögenswerte aus Verträgen mit Kunden",
+         "E. 14",
+         "70.506",
+         "64.099"
+        ],
+        [
+         "IV. Sonstige kurzfristige Forderungen",
+         "E. 15",
+         "25.895",
+         "25.531"
+        ],
+        [
+         "V. Steuererstattungsansprüche",
+         "",
+         "3.662",
+         "2.230"
+        ],
+        [
+         "VI. Zahlungsmittel",
+         "E. 16",
+         "49.610",
+         "55.136"
+        ],
+        [
+         "",
+         "",
+         "243.141",
+         "244.657"
+        ],
+        [
+         "",
+         "",
+         "533.025",
+         "551.187"
+        ]
+       ],
+       "page": 6,
+       "caption": "AKTIVA"
+      },
+      {
+       "rows": [
+        [
+         "in TEUR",
+         "Konzernanhang",
+         "31.12.2023",
+         "31.12.2022"
+        ],
+        [
+         "A. Eigenkapital",
+         "",
+         "",
+         ""
+        ],
+        [
+         "I. Grundkapital",
+         "",
+         "22.330",
+         "22.330"
+        ],
+        [
+         "II. Kapitalrücklagen",
+         "",
+         "37.563",
+         "37.563"
+        ],
+        [
+         "III. Eigene Anteile",
+         "",
+         "-1.855",
+         "-1.855"
+        ],
+        [
+         "IV. Gewinnrücklagen",
+         "",
+         "167.433",
+         "183.700"
+        ],
+        [
+         "V. Andere Rücklagen",
+         "",
+         "-8.554",
+         "-8.258"
+        ],
+        [
+         "",
+         "",
+         "216.917",
+         "233.480"
+        ],
+        [
+         "VI. Nicht beherrschende Anteile",
+         "",
+         "3.595",
+         "3.611"
+        ],
+        [
+         "",
+         "E. 19",
+         "220.512",
+         "237.092"
+        ],
+        [
+         "B. Langfristige Verbindlichkeiten",
+         "",
+         "",
+         ""
+        ],
+        [
+         "I. Langfristige verzinsliche Verbindlichkeiten",
+         "E. 21",
+         "88.626",
+         "119.316"
+        ],
+        [
+         "II. Latente Steuerverpflichtungen",
+         "E. 11",
+         "1.172",
+         "819"
+        ],
+        [
+         "III. Verpflichtungen gegenüber Arbeitnehmern",
+         "E. 22",
+         "20.058",
+         "21.096"
+        ],
+        [
+         "",
+         "",
+         "109.856",
+         "141.231"
+        ],
+        [
+         "C. Kurzfristige Verbindlichkeiten",
+         "",
+         "",
+         ""
+        ],
+        [
+         "I. Kurzfristige verzinsliche Verbindlichkeiten",
+         "E. 23",
+         "83.638",
+         "56.200"
+        ],
+        [
+         "II. Steuerschulden",
+         "E. 24",
+         "622",
+         "1.553"
+        ],
+        [
+         "III. Erhaltene Anzahlungen auf Bestellungen",
+         "",
+         "27",
+         "56"
+        ],
+        [
+         "IV. Verbindlichkeiten aus Lieferungen und Leistungen",
+         "E. 25",
+         "63.734",
+         "60.960"
+        ],
+        [
+         "V. Vertragsverbindlichkeiten aus Verträgen mit Kunden",
+         "E. 14",
+         "1.982",
+         "6.064"
+        ],
+        [
+         "VI. Sonstige kurzfristige Verbindlichkeiten",
+         "E. 26",
+         "44.576",
+         "34.516"
+        ],
+        [
+         "VII. Kurzfristige Rückstellungen",
+         "E. 27",
+         "8.078",
+         "13.515"
+        ],
+        [
+         "",
+         "",
+         "202.657",
+         "172.864"
+        ],
+        [
+         "",
+         "",
+         "533.025",
+         "551.187"
+        ]
+       ],
+       "page": 6,
+       "caption": "PASSIVA"
+      }
+     ],
+     "text_blocks": [
+      {
+       "text": "KONZERNBILANZ ZUM 31. DEZEMBER 2023",
+       "page": 6
+      },
+      {
+       "text": "mit Gegenüberstellung der Vorjahreszahlen",
+       "page": 6
+      },
+      {
+       "text": "AKTIVA",
+       "page": 6
+      },
+      {
+       "text": "PASSIVA",
+       "page": 6
+      }
+     ],
+     "expected": {
+      "immateriellevermögenswerte": {
+       "2023": 6253000.0,
+       "2022": 7343000.0
+      },
+      "firmenwerte": {
+       "2023": 0.0,
+       "2022": 0.0
+      },
+      "sachanlagen": {
+       "2023": 242204000.0,
+       "2022": 251591000.0
+      },
+      "sonstigelangfristigevermögenswerte": {
+       "2023": 1129000.0,
+       "2022": 1088000.0
+      },
+      "latentesteueransprüche": {
+       "2023": 8725000.0,
+       "2022": 6119000.0
+      },
+      "vorräte": {
+       "2023": 41303000.0,
+       "2022": 37553000.0
+      },
+      "forderungenauslieferungenundleistungen": {
+       "2023": 52165000.0,
+       "2022": 60109000.0
+      },
+      "sonstigekurzfristigeforderungen": {
+       "2023": 25895000.0,
+       "2022": 25531000.0
+      },
+      "steuererstattungsansprüche": {
+       "2023": 3662000.0,
+       "2022": 2230000.0
+      },
+      "zahlungsmittel": {
+       "2023": 49610000.0,
+       "2022": 55136000.0
+      },
+      "grundkapital": {
+       "2023": 22330000.0,
+       "2022": 22330000.0
+      },
+      "kapitalrücklagen": {
+       "2023": 37563000.0,
+       "2022": 37563000.0
+      },
+      "eigeneanteile": {
+       "2023": -1855000.0,
+       "2022": -1855000.0
+      },
+      "gewinnrücklagen": {
+       "2023": 167433000.0,
+       "2022": 183700000.0
+      },
+      "andererücklagen": {
+       "2023": -8554000.0,
+       "2022": -8258000.0
+      },
+      "nichtbeherrschendeanteile": {
+       "2023": 3595000.0,
+       "2022": 3611000.0
+      },
+      "langfristigeverzinslicheverbindlichkeiten": {
+       "2023": 88626000.0,
+       "2022": 119316000.0
+      },
+      "latentesteuerverpflichtungen": {
+       "2023": 1172000.0,
+       "2022": 819000.0
+      },
+      "verpflichtungengegenüberarbeitnehmern": {
+       "2023": 20058000.0,
+       "2022": 21096000.0
+      },
+      "kurzfristigeverzinslicheverbindlichkeiten": {
+       "2023": 83638000.0,
+       "2022": 56200000.0
+      },
+      "steuerschulden": {
+       "2023": 622000.0,
+       "2022": 1553000.0
+      },
+      "erhalteneanzahlungenaufbestellungen": {
+       "2023": 27000.0,
+       "2022": 56000.0
+      },
+      "verbindlichkeitenauslieferungenundleistungen": {
+       "2023": 63734000.0,
+       "2022": 60960000.0
+      },
+      "vertragsverbindlichkeitenausverträgenmitkunden": {
+       "2023": 1982000.0,
+       "2022": 6064000.0
+      },
+      "sonstigekurzfristigeverbindlichkeiten": {
+       "2023": 44576000.0,
+       "2022": 34516000.0
+      },
+      "kurzfristigerückstellungen": {
+       "2023": 8078000.0,
+       "2022": 13515000.0
+      }
+     }
+    },
+    "7": {
+     "tables": [
+      {
+       "rows": [
+        [
+         "in TEUR",
+         "in TEUR",
+         "Konzernanhang",
+         "2023",
+         "2022"
+        ],
+        [
+         "",
+         "Ergebnis vor Steuern",
+         "",
+         "-15.789",
+         "-2.400"
+        ],
+        [
+         "+",
+         "Abschreibungen auf das Anlagevermögen",
+         "",
+         "33.358",
+         "32.500"
+        ],
+        [
+         "-(+)",
+         "Zinsergebnis",
+         "E. 6",
+         "9.124",
+         "2.893"
+        ],
+        [
+         "+(-)",
+         "Sonstige unbare Aufwendungen und Erträge",
+         "F.",
+         "442",
+         "733"
+        ],
+        [
+         "+(-)",
+         "Erhöhung (Senkung) von langfristigen Verpflichtungen gegenüber Arbeitnehmern",
+         "",
+         "-761",
+         "-2.058"
+        ],
+        [
+         "-(+)",
+         "Gewinne (Verluste) aus dem Abgang vom Anlagevermögen",
+         "E. 2",
+         "-253",
+         "-161"
+        ],
+        [
+         "-(+)",
+         "Gewinne (Verluste) aus dem Verkauf aus zur Veräußerung gehaltenem Vermögen",
+         "E. 17",
+         "0",
+         "-42"
+        ],
+        [
+         "-(+)",
+         "Erhöhung (Senkung) von Vorräten",
+         "",
+         "-3.936",
+         "4.892"
+        ],
+        [
+         "-(+)",
+         "Erhöhung (Senkung) von Liefer- und sonstigen Forderungen sowie Vertragsvermögenswerten",
+         "",
+         "10.653",
+         "-13.903"
+        ],
+        [
+         "+(-)",
+         "Erhöhung (Senkung) von Liefer- und sonstigen Verbindlichkeiten sowie Vertragsverbindlichkeiten",
+         "",
+         "8.768",
+         "12.661"
+        ],
+        [
+         "+(-)",
+         "Erhöhung (Senkung) von Rückstellungen",
+         "",
+         "-5.394",
+         "-1.335"
+        ],
+        [
+         "=",
+         "Konzern-Cash-Flow aus der laufenden Tätigkeit",
+         "",
+         "36.211",
+         "33.780"
+        ],
+        [
+         "-",
+         "Steuerzahlungen",
+         "",
+         "-2.823",
+         "-115"
+        ],
+        [
+         "=",
+         "Konzern-Cash-Flow aus dem operativen Bereich",
+         "",
+         "33.389",
+         "33.665"
+        ],
+        [
+         "-",
+         "Investitionen in das Anlagevermögen",
+         "F.",
+         "-22.395",
+         "-24.027"
+        ],
+        [
+         "+",
+         "Einzahlungen aus zur Veräußerung gehaltenem Vermögen",
+         "",
+         "0",
+         "700"
+        ],
+        [
+         "+",
+         "Einzahlungen aus dem Verkauf von immateriellen Vermögenswerten und Sachanlagen",
+         "",
+         "1.116",
+         "1.728"
+        ],
+        [
+         "+",
+         "Erhaltene Zinsen",
+         "",
+         "250",
+         "154"
+        ],
+        [
+         "-(+)",
+         "Erhöhung (Senkung) von verzinslichen und sonstigen langfristigen Forderungen",
+         "",
+         "-41",
+         "0"
+        ],
+        [
+         "=",
+         "Konzern-Cash-Flow aus der Investitionstätigkeit",
+         "",
+         "-21.070",
+         "-21.445"
+        ],
+        [
+         "+",
+         "Aufnahme von Darlehensfinanzierungen 1)",
+         "",
+         "0",
+         "15.913"
+        ],
+        [
+         "-",
+         "Rückzahlungen von Darlehensfinanzierungen 1)",
+         "",
+         "-7.052",
+         "-6.441"
+        ],
+        [
+         "-",
+         "Rückzahlungen aus Schuldscheindarlehen",
+         "",
+         "-34.346",
+         "-21.051"
+        ],
+        [
+         "+",
+         "Aufnahme Beteiligungsfinanzierungen",
+         "",
+         "35.226",
+         "0"
+        ],
+        [
+         "-",
+         "Rückzahlungen von Immobilienkrediten 1)",
+         "",
+         "-2.520",
+         "-3.360"
+        ],
+        [
+         "-",
+         "Abflüsse aus Leasingvereinbarungen 2)",
+         "",
+         "-8.868",
+         "-6.725"
+        ],
+        [
+         "+(-)",
+         "Veränderung kurzfristige Finanzverbindlichkeiten",
+         "",
+         "10.141",
+         "343"
+        ],
+        [
+         "-",
+         "Bezahlte Zinsen",
+         "",
+         "-8.025",
+         "-3.041"
+        ],
+        [
+         "-",
+         "Ausschüttungen an Dritte",
+         "",
+         "-2.225",
+         "-2.419"
+        ],
+        [
+         "=",
+         "Konzern-Cash-Flow aus der Finanzierungstätigkeit",
+         "F.",
+         "-17.669",
+         "-26.780"
+        ],
+        [
+         "+(-)",
+         "Konzern-Cash-Flow aus dem operativen Bereich",
+         "",
+         "33.389",
+         "33.665"
+        ],
+        [
+         "+(-)",
+         "Konzern-Cash-Flow aus der Investitionstätigkeit",
+         "",
+         "-21.070",
+         "-21.445"
+        ],
+        [
+         "+(-)",
+         "Konzern-Cash-Flow aus der Finanzierungstätigkeit",
+         "",
+         "-17.669",
+         "-26.780"
+        ],
+        [
+         "=",
+         "Veränderung der Zahlungsmittel",
+         "",
+         "-5.349",
+         "-14.560"
+        ],
+        [
+         "+(-)",
+         "Einfluss von Wechselkursänderungen",
+         "",
+         "-176",
+         "-18"
+        ],
+        [
+         "+",
+         "Anfangsbestand der Zahlungsmittel",
+         "",
+         "55.136",
+         "69.714"
+        ],
+        [
+         "=",
+         "Endbestand der Zahlungsmittel",
+         "",
+         "49.610",
+         "55.136"
+        ]
+       ],
+       "page": 7,
+       "caption": "KONZERN-KAPITALFLUSSRECHNUNG FÜR DAS GESCHÄFTSJAHR 2023"
+      }
+     ],
+     "text_blocks": [
+      {
+       "text": "KONZERN-KAPITALFLUSSRECHNUNG FÜR DAS GESCHÄFTSJAHR 2023",
+       "page": 7
+      },
+      {
+       "text": "mit Gegenüberstellung der Vorjahreszahlen",
+       "page": 7
+      }
+     ],
+     "expected": {
+      "ergebnisvorsteuern": {
+       "2023": -15789000.0,
+       "2022": -2400000.0
+      },
+      "abschreibungenaufdasanlagevermögen": {
+       "2023": 33358000.0,
+       "2022": 32500000.0
+      },
+      "zinsergebnis": {
+       "2023": 9124000.0,
+       "2022": 2893000.0
+      },
+      "sonstigeunbareaufwendungenunderträge": {
+       "2023": 442000.0,
+       "2022": 733000.0
+      },
+      "gewinneverlusteausdemabgangvomanlagevermögen": {
+       "2023": -253000.0,
+       "2022": -161000.0
+      },
+      "gewinneverlusteausdemverkaufauszurveräuerunggehaltenemvermögen": {
+       "2023": 0.0,
+       "2022": -42000.0
+      },
+      "erhöhungsenkungvonvorräten": {
+       "2023": -3936000.0,
+       "2022": 4892000.0
+      },
+      "erhöhungsenkungvonrückstellungen": {
+       "2023": -5394000.0,
+       "2022": -1335000.0
+      },
+      "konzerncashflowausderlaufendentätigkeit": {
+       "2023": 36211000.0,
+       "2022": 33780000.0
+      },
+      "steuerzahlungen": {
+       "2023": -2823000.0,
+       "2022": -115000.0
+      },
+      "investitionenindasanlagevermögen": {
+       "2023": -22395000.0,
+       "2022": -24027000.0
+      },
+      "einzahlungenauszurveräuerunggehaltenemvermögen": {
+       "2023": 0.0,
+       "2022": 700000.0
+      },
+      "erhaltenezinsen": {
+       "2023": 250000.0,
+       "2022": 154000.0
+      },
+      "erhöhungsenkungvonverzinslichenundsonstigenlangfristigenforderungen": {
+       "2023": -41000.0,
+       "2022": 0.0
+      },
+      "aufnahmevondarlehensfinanzierungen": {
+       "2023": 0.0,
+       "2022": 15913000.0
+      },
+      "rückzahlungenvondarlehensfinanzierungen": {
+       "2023": -7052000.0,
+       "2022": -6441000.0
+      },
+      "rückzahlungenausschuldscheindarlehen": {
+       "2023": -34346000.0,
+       "2022": -21051000.0
+      },
+      "aufnahmebeteiligungsfinanzierungen": {
+       "2023": 35226000.0,
+       "2022": 0.0
+      },
+      "rückzahlungenvonimmobilienkrediten": {
+       "2023": -2520000.0,
+       "2022": -3360000.0
+      },
+      "abflüsseausleasingvereinbarungen": {
+       "2023": -8868000.0,
+       "2022": -6725000.0
+      },
+      "veränderungkurzfristigefinanzverbindlichkeiten": {
+       "2023": 10141000.0,
+       "2022": 343000.0
+      },
+      "bezahltezinsen": {
+       "2023": -8025000.0,
+       "2022": -3041000.0
+      },
+      "ausschüttungenandritte": {
+       "2023": -2225000.0,
+       "2022": -2419000.0
+      },
+      "veränderungderzahlungsmittel": {
+       "2023": -5349000.0,
+       "2022": -14560000.0
+      },
+      "einflussvonwechselkursänderungen": {
+       "2023": -176000.0,
+       "2022": -18000.0
+      },
+      "anfangsbestandderzahlungsmittel": {
+       "2023": 55136000.0,
+       "2022": 69714000.0
+      },
+      "endbestandderzahlungsmittel": {
+       "2023": 49610000.0,
+       "2022": 55136000.0
+      }
+     }
+    }
+   }
+  },
+  "de_uzin_2023_guv": {
+   "company": "Uzin Utz SE (DE)",
+   "language": "de",
+   "url": "https://geschaeftsbericht.uzin-utz.com/fileadmin/FILES/Uploads/Teilkapitel/Konzern-GuV_Uzin_Utz_2023_DE.pdf",
+   "sha256": "09e9d40eccf3ef707ae2ec35024d1a0eaa17475af3daf61fc8cc96539e05a250",
+   "pages": {
+    "1": {
+     "tables": [
+      {
+       "rows": [
+        [
+         "Gewinn- und Verlustrechnung 2023 (in TEUR).Umsatzerlöse",
+         "Anhang.1",
+         "2023.479.337",
+         "2022.487.134"
+        ],
+        [
+         "Erhöhung oder Verminderung des Bestands an fertigen und unfertigen Erzeugnissen / Leistungen",
+         "",
+         "-4.493",
+         "12.817"
+        ],
+        [
+         "Gesamtleistung",
+         "",
+         "474.844",
+         "499.951"
+        ],
+        [
+         "Sonstige betriebliche Erträge",
+         "2",
+         "5.492",
+         "7.774"
+        ],
+        [
+         "Erträge aus als Finanzinvestitionen gehal- tene Immobilien",
+         "2",
+         "0",
+         "284"
+        ],
+        [
+         "Materialaufwand",
+         "3",
+         "212.622",
+         "241.791"
+        ],
+        [
+         "Personalaufwand",
+         "4",
+         "125.009",
+         "121.420"
+        ],
+        [
+         "Abschreibungen",
+         "10, 11, 12, 14",
+         "18.732",
+         "17.164"
+        ],
+        [
+         "Sonstige betriebliche Aufwendungen",
+         "5",
+         "89.468",
+         "91.292"
+        ],
+        [
+         "Betriebsergebnis (EBIT)",
+         "",
+         "34.505",
+         "36.341"
+        ],
+        [
+         "Gewinn- und Verlustanteile an Unterneh- men, die nach der Equity-Methode bilanziert wer- den",
+         "6",
+         "25",
+         "-43"
+        ],
+        [
+         "Finanzerträge",
+         "7",
+         "237",
+         "90"
+        ],
+        [
+         "Finanzaufwendungen",
+         "7",
+         "3.519",
+         "935"
+        ],
+        [
+         "Finanzergebnis",
+         "7",
+         "-3.258",
+         "-888"
+        ],
+        [
+         "Ergebnis vor Ertragsteuern (EBT)",
+         "",
+         "31.247",
+         "35.453"
+        ],
+        [
+         "Steuern vom Einkommen und vom Ertrag",
+         "8",
+         "8.650",
+         "9.321"
+        ],
+        [
+         "Ergebnis nach Steuern",
+         "",
+         "22.598",
+         "26.132"
+        ],
+        [
+         "Davon entfallen auf:",
+         "",
+         "",
+         ""
+        ],
+        [
+         "Anteilseigner des Mutterunternehmens",
+         "",
+         "22.584",
+         "25.307"
+        ],
+        [
+         "Nicht beherrschende Anteile",
+         "9",
+         "13",
+         "825"
+        ]
+       ],
+       "page": 1,
+       "caption": "Gesamtergebnisrechnung"
+      }
+     ],
+     "text_blocks": [
+      {
+       "text": "Uzin Utz Societas Europaea, Ulm Konzernabschluss",
+       "page": 1
+      },
+      {
+       "text": "Gesamtergebnisrechnung",
+       "page": 1
+      }
+     ],
+     "expected": {
+      "umsatzerlöse": {
+       "2023": 479337000.0,
+       "2022": 487134000.0
+      },
+      "unfertigenerzeugnissenleistungen": {
+       "2023": -4493000.0,
+       "2022": 12817000.0
+      },
+      "gesamtleistung": {
+       "2023": 474844000.0,
+       "2022": 499951000.0
+      },
+      "sonstigebetrieblicheerträge": {
+       "2023": 5492000.0,
+       "2022": 7774000.0
+      },
+      "teneimmobilien": {
+       "2023": 0.0,
+       "2022": 284000.0
+      },
+      "materialaufwand": {
+       "2023": 212622000.0,
+       "2022": 241791000.0
+      },
+      "personalaufwand": {
+       "2023": 125009000.0,
+       "2022": 121420000.0
+      },
+      "sonstigebetrieblicheaufwendungen": {
+       "2023": 89468000.0,
+       "2022": 91292000.0
+      },
+      "betriebsergebnisebit": {
+       "2023": 34505000.0,
+       "2022": 36341000.0
+      },
+      "finanzerträge": {
+       "2023": 237000.0,
+       "2022": 90000.0
+      },
+      "finanzaufwendungen": {
+       "2023": 3519000.0,
+       "2022": 935000.0
+      },
+      "finanzergebnis": {
+       "2023": -3258000.0,
+       "2022": -888000.0
+      },
+      "ergebnisvorertragsteuernebt": {
+       "2023": 31247000.0,
+       "2022": 35453000.0
+      },
+      "steuernvomeinkommenundvomertrag": {
+       "2023": 8650000.0,
+       "2022": 9321000.0
+      },
+      "ergebnisnachsteuern": {
+       "2023": 22598000.0,
+       "2022": 26132000.0
+      },
+      "anteilseignerdesmutterunternehmens": {
+       "2023": 22584000.0,
+       "2022": 25307000.0
+      },
+      "nichtbeherrschendeanteile": {
+       "2023": 13000.0,
+       "2022": 825000.0
+      }
+     }
+    }
+   }
+  },
+  "fr_streamwide_2023": {
+   "company": "Streamwide SA (FR)",
+   "language": "fr",
+   "url": "https://www.streamwide.com/wp-content/uploads/2024/04/RFA-2023-_-STREAMWIDE-_-26042024.pdf",
+   "sha256": "2d5a632c7828454c36215252645f8ce2325a1f717f6f523bcc5039ae07a169b5",
+   "pages": {
+    "47": {
+     "tables": [
+      {
+       "rows": [
+        [
+         "en K€",
+         "31-déc-23",
+         "31-déc-22",
+         "Note"
+        ],
+        [
+         "",
+         "(12 mois)",
+         "(12 mois)",
+         ""
+        ],
+        [
+         "Licences",
+         "8 092",
+         "8 937",
+         ""
+        ],
+        [
+         "Maintenance",
+         "5 172",
+         "4 139",
+         ""
+        ],
+        [
+         "Prestations de services",
+         "6 235",
+         "4 532",
+         ""
+        ],
+        [
+         "Ventes tiers",
+         "-",
+         "-",
+         ""
+        ],
+        [
+         "Chiffre d'affaires",
+         "19 499",
+         "17 607",
+         "7.1"
+        ],
+        [
+         "Subventions",
+         "-",
+         "-",
+         ""
+        ],
+        [
+         "Achats et variations de stocks",
+         "-",
+         "-",
+         "7.3"
+        ],
+        [
+         "Charges externes",
+         "-2 488",
+         "-2 296",
+         "7.3"
+        ],
+        [
+         "Impôts et taxes",
+         "-159",
+         "-175",
+         ""
+        ],
+        [
+         "Charges de personnel",
+         "-6 444",
+         "-6 399",
+         "7.2"
+        ],
+        [
+         "Dotations aux amortissements",
+         "-5 833",
+         "-5 341",
+         "7.4"
+        ],
+        [
+         "Dotations nettes aux provisions",
+         "15",
+         "-16",
+         "7.4"
+        ],
+        [
+         "Autres produits d'exploitation",
+         "1 035",
+         "1 001",
+         "7.5"
+        ],
+        [
+         "Résultat opérationnel courant",
+         "5 626",
+         "4 382",
+         ""
+        ],
+        [
+         "Autres produits opérationnels",
+         "4",
+         "0",
+         ""
+        ],
+        [
+         "Autres charges opérationnelles",
+         "0",
+         "-2",
+         "7.5"
+        ],
+        [
+         "Résultat opérationnel",
+         "5 629",
+         "4 380",
+         ""
+        ],
+        [
+         "Produits de trésorerie et d'équivalents",
+         "332",
+         "20",
+         ""
+        ],
+        [
+         "Coût financier Brut",
+         "-429",
+         "-105",
+         ""
+        ],
+        [
+         "Coût financier Net",
+         "-97",
+         "-85",
+         "7.6"
+        ],
+        [
+         "Autres produits financiers",
+         "41",
+         "316",
+         "7.6"
+        ],
+        [
+         "Autres charges financières",
+         "-214",
+         "-228",
+         "7.6"
+        ],
+        [
+         "Résultat financier",
+         "-270",
+         "4",
+         ""
+        ],
+        [
+         "Charges / Produits d'impôts",
+         "-1 186",
+         "-985",
+         "7.7"
+        ],
+        [
+         "Résultat net des activités poursuivies",
+         "4 174",
+         "3 399",
+         ""
+        ],
+        [
+         "Résultat net d'impôt des activités arrêtées ou en cours de cession",
+         "",
+         "",
+         ""
+        ],
+        [
+         "Résultat net",
+         "4 174",
+         "3 399",
+         ""
+        ],
+        [
+         "Part du Groupe Intérêts ne conférant pas le contrôle",
+         "4 174",
+         "3 399",
+         ""
+        ],
+        [
+         "Résultat de base par action",
+         "1,49",
+         "1,16",
+         "7.8"
+        ],
+        [
+         "Résultat dilué par action",
+         "1,49",
+         "1,16",
+         "7.8"
+        ]
+       ],
+       "page": 47,
+       "caption": " Comptes de résultat consolidés des exercices clos les 31 décembre 2023 et 31 décembre 2022"
+      }
+     ],
+     "text_blocks": [
+      {
+       "text": " Comptes de résultat consolidés des exercices clos les 31 décembre 2023 et 31 décembre 2022",
+       "page": 47
+      }
+     ],
+     "expected": {
+      "licences": {
+       "2023": 8092000.0,
+       "2022": 8937000.0
+      },
+      "maintenance": {
+       "2023": 5172000.0,
+       "2022": 4139000.0
+      },
+      "prestationsdeservices": {
+       "2023": 6235000.0,
+       "2022": 4532000.0
+      },
+      "ventestiers": {
+       "2023": 0.0,
+       "2022": 0.0
+      },
+      "chiffredaffaires": {
+       "2023": 19499000.0,
+       "2022": 17607000.0
+      },
+      "subventions": {
+       "2023": 0.0,
+       "2022": 0.0
+      },
+      "achatsetvariationsdestocks": {
+       "2023": 0.0,
+       "2022": 0.0
+      },
+      "chargesexternes": {
+       "2023": -2488000.0,
+       "2022": -2296000.0
+      },
+      "impôtsettaxes": {
+       "2023": -159000.0,
+       "2022": -175000.0
+      },
+      "chargesdepersonnel": {
+       "2023": -6444000.0,
+       "2022": -6399000.0
+      },
+      "dotationsauxamortissements": {
+       "2023": -5833000.0,
+       "2022": -5341000.0
+      },
+      "dotationsnettesauxprovisions": {
+       "2023": 15000.0,
+       "2022": -16000.0
+      },
+      "autresproduitsdexploitation": {
+       "2023": 1035000.0,
+       "2022": 1001000.0
+      },
+      "résultatopérationnelcourant": {
+       "2023": 5626000.0,
+       "2022": 4382000.0
+      },
+      "autresproduitsopérationnels": {
+       "2023": 4000.0,
+       "2022": 0.0
+      },
+      "autreschargesopérationnelles": {
+       "2023": 0.0,
+       "2022": -2000.0
+      },
+      "résultatopérationnel": {
+       "2023": 5629000.0,
+       "2022": 4380000.0
+      },
+      "produitsdetrésorerieetdéquivalents": {
+       "2023": 332000.0,
+       "2022": 20000.0
+      },
+      "coûtfinancierbrut": {
+       "2023": -429000.0,
+       "2022": -105000.0
+      },
+      "coûtfinanciernet": {
+       "2023": -97000.0,
+       "2022": -85000.0
+      },
+      "autreschargesfinancières": {
+       "2023": -214000.0,
+       "2022": -228000.0
+      },
+      "résultatfinancier": {
+       "2023": -270000.0,
+       "2022": 4000.0
+      },
+      "chargesproduitsdimpôts": {
+       "2023": -1186000.0,
+       "2022": -985000.0
+      },
+      "résultatnetdesactivitéspoursuivies": {
+       "2023": 4174000.0,
+       "2022": 3399000.0
+      },
+      "résultatnet": {
+       "2023": 4174000.0,
+       "2022": 3399000.0
+      },
+      "partdugroupe": {
+       "2023": 4174000.0,
+       "2022": 3399000.0
+      }
+     }
+    },
+    "48": {
+     "tables": [
+      {
+       "rows": [
+        [
+         "en K€",
+         "31-déc.-23",
+         "31-déc.-22",
+         "Note"
+        ],
+        [
+         "Immobilisations incorporelles",
+         "15 746",
+         "13 938",
+         "8.1"
+        ],
+        [
+         "Immobilisations corporelles",
+         "3 399",
+         "4 083",
+         "8.2"
+        ],
+        [
+         "Autres actifs financiers",
+         "456",
+         "468",
+         "8.3"
+        ],
+        [
+         "Actifs d'impôts différés",
+         "-",
+         "75",
+         "8.4"
+        ],
+        [
+         "ACTIFSNON COURANTS",
+         "19 601",
+         "18 564",
+         ""
+        ],
+        [
+         "Créances clients",
+         "10 748",
+         "6 704",
+         "8.5"
+        ],
+        [
+         "Autres débiteurs",
+         "1 269",
+         "1 144",
+         "8.5"
+        ],
+        [
+         "Autres actifs fiscaux",
+         "1 200",
+         "1 193",
+         "8.5"
+        ],
+        [
+         "Trésorerie et équivalents de trésorerie",
+         "15 622",
+         "11 341",
+         "8.6"
+        ],
+        [
+         "ACTIFS COURANTS",
+         "28 839",
+         "20 382",
+         ""
+        ],
+        [
+         "TOTAL ACTIFS",
+         "48 440",
+         "38 946",
+         ""
+        ],
+        [
+         "Capital",
+         "280",
+         "305",
+         ""
+        ],
+        [
+         "Primes",
+         "4 164",
+         "9 894",
+         ""
+        ],
+        [
+         "Réserves consolidées",
+         "15 141",
+         "10 360",
+         ""
+        ],
+        [
+         "Titres auto détenus",
+         "-1 290",
+         "-2 814",
+         ""
+        ],
+        [
+         "Résultat net part du Groupe",
+         "4 174",
+         "3 399",
+         ""
+        ],
+        [
+         "Intérêts ne conférant pas le contrôle",
+         "-",
+         "-",
+         ""
+        ],
+        [
+         "CAPITAUX PROPRES",
+         "22 468",
+         "21 145",
+         "8.7"
+        ],
+        [
+         "Passifs financiers",
+         "7 911",
+         "2 089",
+         "8.8"
+        ],
+        [
+         "Passifs locatifs",
+         "2 082",
+         "2 499",
+         "8.10"
+        ],
+        [
+         "Provisions non courantes",
+         "323",
+         "304",
+         "8.9"
+        ],
+        [
+         "Produits fiscaux différés",
+         "1 843",
+         "1 742",
+         "8.10"
+        ],
+        [
+         "Passifs d'impôts différés",
+         "2 725",
+         "1 608",
+         "8.10"
+        ],
+        [
+         "PASSIFSNON COURANTS",
+         "14 886",
+         "8 243",
+         ""
+        ],
+        [
+         "Passifs financiers",
+         "1 268",
+         "734",
+         "8.8"
+        ],
+        [
+         "Passifs locatifs",
+         "443",
+         "499",
+         "8.10"
+        ],
+        [
+         "Provisions courantes",
+         "0",
+         "0",
+         "8.9"
+        ],
+        [
+         "Fournisseurs et autres créditeurs",
+         "570",
+         "719",
+         "8.10"
+        ],
+        [
+         "Dettes fiscales et sociales",
+         "3 888",
+         "2 588",
+         "8.10"
+        ],
+        [
+         "Produits fiscaux différés",
+         "922",
+         "871",
+         "8.10"
+        ],
+        [
+         "Produits constatés d'avance",
+         "3 995",
+         "4 147",
+         "8.10"
+        ],
+        [
+         "PASSIFS COURANTS",
+         "11 086",
+         "9 558",
+         ""
+        ],
+        [
+         "TOTAL CAPITAUX PROPRES ET PASSIFS",
+         "48 440",
+         "38 946",
+         ""
+        ]
+       ],
+       "page": 48,
+       "caption": " Situations financières consolidées aux 31 décembre 2023 et 31 décembre 2022"
+      }
+     ],
+     "text_blocks": [
+      {
+       "text": " Situations financières consolidées aux 31 décembre 2023 et 31 décembre 2022",
+       "page": 48
+      }
+     ],
+     "expected": {
+      "immobilisationsincorporelles": {
+       "2023": 15746000.0,
+       "2022": 13938000.0
+      },
+      "immobilisationscorporelles": {
+       "2023": 3399000.0,
+       "2022": 4083000.0
+      },
+      "autresactifsfinanciers": {
+       "2023": 456000.0,
+       "2022": 468000.0
+      },
+      "actifsdimpôtsdifférés": {
+       "2023": 0.0,
+       "2022": 75000.0
+      },
+      "actifsnoncourants": {
+       "2023": 19601000.0,
+       "2022": 18564000.0
+      },
+      "créancesclients": {
+       "2023": 10748000.0,
+       "2022": 6704000.0
+      },
+      "autresdébiteurs": {
+       "2023": 1269000.0,
+       "2022": 1144000.0
+      },
+      "autresactifsfiscaux": {
+       "2023": 1200000.0,
+       "2022": 1193000.0
+      },
+      "trésorerieetéquivalentsdetrésorerie": {
+       "2023": 15622000.0,
+       "2022": 11341000.0
+      },
+      "actifscourants": {
+       "2023": 28839000.0,
+       "2022": 20382000.0
+      },
+      "totalactifs": {
+       "2023": 48440000.0,
+       "2022": 38946000.0
+      },
+      "capital": {
+       "2023": 280000.0,
+       "2022": 305000.0
+      },
+      "primes": {
+       "2023": 4164000.0,
+       "2022": 9894000.0
+      },
+      "réservesconsolidées": {
+       "2023": 15141000.0,
+       "2022": 10360000.0
+      },
+      "titresautodétenus": {
+       "2023": -1290000.0,
+       "2022": -2814000.0
+      },
+      "résultatnetpartdugroupe": {
+       "2023": 4174000.0,
+       "2022": 3399000.0
+      },
+      "intérêtsneconférantpaslecontrôle": {
+       "2023": 0.0,
+       "2022": 0.0
+      },
+      "capitauxpropres": {
+       "2023": 22468000.0,
+       "2022": 21145000.0
+      },
+      "provisionsnoncourantes": {
+       "2023": 323000.0,
+       "2022": 304000.0
+      },
+      "passifsdimpôtsdifférés": {
+       "2023": 2725000.0,
+       "2022": 1608000.0
+      },
+      "passifsnoncourants": {
+       "2023": 14886000.0,
+       "2022": 8243000.0
+      },
+      "provisionscourantes": {
+       "2023": 0.0,
+       "2022": 0.0
+      },
+      "fournisseursetautrescréditeurs": {
+       "2023": 570000.0,
+       "2022": 719000.0
+      },
+      "dettesfiscalesetsociales": {
+       "2023": 3888000.0,
+       "2022": 2588000.0
+      },
+      "produitsconstatésdavance": {
+       "2023": 3995000.0,
+       "2022": 4147000.0
+      },
+      "passifscourants": {
+       "2023": 11086000.0,
+       "2022": 9558000.0
+      },
+      "totalcapitauxpropresetpassifs": {
+       "2023": 48440000.0,
+       "2022": 38946000.0
+      }
+     }
+    },
+    "50": {
+     "tables": [
+      {
+       "rows": [
+        [
+         "(En K€)",
+         "31-déc.-23",
+         "31-déc.-22"
+        ],
+        [
+         "Résultat Net consolidé",
+         "4 174",
+         "3 399"
+        ],
+        [
+         "Eléments non constitutifs de flux liés à l'activité",
+         "",
+         ""
+        ],
+        [
+         "Dotations aux amortissements",
+         "5 158",
+         "4 602"
+        ],
+        [
+         "[IFRS 16] Dotations droits d'usage",
+         "674",
+         "739"
+        ],
+        [
+         "Variation des provisions",
+         "-15",
+         "-16"
+        ],
+        [
+         "Plus ou moins value de cession",
+         "",
+         ""
+        ],
+        [
+         "Autres produits d'exploitation (*)",
+         "-1 022",
+         "-1 001"
+        ],
+        [
+         "Capacité d'autofinancement après coût de l'endettement financier net et impôts",
+         "8 969",
+         "7 723"
+        ],
+        [
+         "Coût de l'endettement financier net",
+         "97",
+         "85"
+        ],
+        [
+         "Charge d'impôts sur le résultat",
+         "1 186",
+         "985"
+        ],
+        [
+         "Capacité d'autofinancement avant coût de l'endettement financier net et impôts",
+         "10 252",
+         "8 793"
+        ],
+        [
+         "Variation actifs",
+         "5 292",
+         "-261"
+        ],
+        [
+         "Variation passifs",
+         "1 668",
+         "273"
+        ],
+        [
+         "Variation du BFR lié à l'activité",
+         "-3 624",
+         "534"
+        ],
+        [
+         "Impôts versés",
+         "-",
+         "-"
+        ],
+        [
+         "FLUX NET DETRESORERIE LIEAUX ACTIVITES OPERATIONNELLES",
+         "6 629",
+         "9 327"
+        ],
+        [
+         "Acquisition d'immobilisations corporelles et incorporelles",
+         "-6 956",
+         "-9 161"
+        ],
+        [
+         "Variation immobilisations financières Cession d'immobilisations financières",
+         "12",
+         "27"
+        ],
+        [
+         "Variation des autres flux liés aux opérations d'investissement (**)",
+         "1 131",
+         "2 065"
+        ],
+        [
+         "FLUX NET DETRESORERIE LIEAUX ACTIVITES D'INVESTISSEMENT",
+         "-5 813",
+         "-7 069"
+        ],
+        [
+         "Augmentation (diminution) de capital",
+         "-",
+         "-"
+        ],
+        [
+         "Augmentation (diminution) des emprunts",
+         "6 357",
+         "32"
+        ],
+        [
+         "[IFRS 16] Augmentation (diminution) des dettes locatives",
+         "-383",
+         "2 134"
+        ],
+        [
+         "[IFRS 16] Intérêts financiers nets versés",
+         "-90",
+         "-88"
+        ],
+        [
+         "Dividendes versés Rachats et reventes d'actions propres",
+         "-2 419",
+         "-1 195"
+        ],
+        [
+         "FLUX NET DETRESORERIE LIEAUX ACTIVITES DEFINANCEMENT",
+         "3 465",
+         "883"
+        ],
+        [
+         "VARIATION DELATRESORERIE NETTE",
+         "4 281",
+         "3 141"
+        ],
+        [
+         "Trésorerie début de période",
+         "11 341",
+         "8 200"
+        ],
+        [
+         "Trésorerie fin de période",
+         "15 622",
+         "11 341"
+        ]
+       ],
+       "page": 50,
+       "caption": " Tableaux de flux de trésorerie consolidés aux 31 décembre 2023 et 31 décembre 2022"
+      }
+     ],
+     "text_blocks": [
+      {
+       "text": " Tableaux de flux de trésorerie consolidés aux 31 décembre 2023 et 31 décembre 2022",
+       "page": 50
+      }
+     ],
+     "expected": {
+      "résultatnetconsolidé": {
+       "2023": 4174000.0,
+       "2022": 3399000.0
+      },
+      "dotationsauxamortissements": {
+       "2023": 5158000.0,
+       "2022": 4602000.0
+      },
+      "ifrsdotationsdroitsdusage": {
+       "2023": 674000.0,
+       "2022": 739000.0
+      },
+      "variationdesprovisions": {
+       "2023": -15000.0,
+       "2022": -16000.0
+      },
+      "autresproduitsdexploitation": {
+       "2023": -1022000.0,
+       "2022": -1001000.0
+      },
+      "coûtdelendettementfinanciernet": {
+       "2023": 97000.0,
+       "2022": 85000.0
+      },
+      "chargedimpôtssurlerésultat": {
+       "2023": 1186000.0,
+       "2022": 985000.0
+      },
+      "variationactifs": {
+       "2023": 5292000.0,
+       "2022": -261000.0
+      },
+      "variationpassifs": {
+       "2023": 1668000.0,
+       "2022": 273000.0
+      },
+      "variationdubfrliéàlactivité": {
+       "2023": -3624000.0,
+       "2022": 534000.0
+      },
+      "impôtsversés": {
+       "2023": 0.0,
+       "2022": 0.0
+      },
+      "fluxnetdetresorerielieauxactivitesoperationnelles": {
+       "2023": 6629000.0,
+       "2022": 9327000.0
+      },
+      "acquisitiondimmobilisationscorporellesetincorporelles": {
+       "2023": -6956000.0,
+       "2022": -9161000.0
+      },
+      "variationimmobilisationsfinancières": {
+       "2023": 12000.0,
+       "2022": 27000.0
+      },
+      "variationdesautresfluxliésauxopérationsdinvestissement": {
+       "2023": 1131000.0,
+       "2022": 2065000.0
+      },
+      "fluxnetdetresorerielieauxactivitesdinvestissement": {
+       "2023": -5813000.0,
+       "2022": -7069000.0
+      },
+      "augmentationdiminutiondecapital": {
+       "2023": 0.0,
+       "2022": 0.0
+      },
+      "augmentationdiminutiondesemprunts": {
+       "2023": 6357000.0,
+       "2022": 32000.0
+      },
+      "ifrsaugmentationdiminutiondesdetteslocatives": {
+       "2023": -383000.0,
+       "2022": 2134000.0
+      },
+      "ifrsintérêtsfinanciersnetsversés": {
+       "2023": -90000.0,
+       "2022": -88000.0
+      },
+      "rachatsetreventesdactionspropres": {
+       "2023": -2419000.0,
+       "2022": -1195000.0
+      },
+      "fluxnetdetresorerielieauxactivitesdefinancement": {
+       "2023": 3465000.0,
+       "2022": 883000.0
+      },
+      "variationdelatresorerienette": {
+       "2023": 4281000.0,
+       "2022": 3141000.0
+      },
+      "trésoreriedébutdepériode": {
+       "2023": 11341000.0,
+       "2022": 8200000.0
+      },
+      "trésoreriefindepériode": {
+       "2023": 15622000.0,
+       "2022": 11341000.0
+      }
+     }
+    }
+   }
+  },
+  "en_wirecard_2017": {
+   "company": "Wirecard AG (DE, English report)",
+   "language": "en",
+   "url": "https://www.wirecard.com/wp-content/uploads/2020/12/Annual-Report-2017.pdf",
+   "sha256": "ac12a892ca48d534e0b16fd2d4ff424da3bbd3dfe09c029511de07cd7987c654",
+   "pages": {
+    "174": {
+     "tables": [
+      {
+       "rows": [
+        [
+         "in kEUR",
+         "Notes",
+         "31 Dec 2017",
+         "31 Dec 2016"
+        ],
+        [
+         "ASSETS",
+         "(3.1.), (2.2.)",
+         "",
+         ""
+        ],
+        [
+         "I. Non-current assets",
+         "",
+         "",
+         ""
+        ],
+        [
+         "1. Intangible assets",
+         "(3.1.), (2.3.)",
+         "",
+         ""
+        ],
+        [
+         "Goodwill",
+         "",
+         "675,768",
+         "534,892"
+        ],
+        [
+         "Customer relationships",
+         "",
+         "484,941",
+         "392,329"
+        ],
+        [
+         "Internally-generated intangible assets",
+         "",
+         "120,048",
+         "99,224"
+        ],
+        [
+         "Other intangible assets",
+         "",
+         "109,012",
+         "81,682"
+        ],
+        [
+         "",
+         "",
+         "1,389,769",
+         "1,108,127"
+        ],
+        [
+         "2. Property, plant and equipment",
+         "(3.2.), (2.3.)",
+         "57,460",
+         "44,656"
+        ],
+        [
+         "3. Investments accounted for using the equity method",
+         "(3.3.)",
+         "14,588",
+         "14,803"
+        ],
+        [
+         "4. Financial and other assets / interest-bearing securities",
+         "(3.4.), (2.2.)",
+         "310,167",
+         "216,196"
+        ],
+        [
+         "5. Tax credits",
+         "",
+         "",
+         ""
+        ],
+        [
+         "Deferred tax assets",
+         "(3.5.), (2.4.)",
+         "9,118",
+         "2,657"
+        ],
+        [
+         "Total non-current assets",
+         "",
+         "1,781,101",
+         "1,386,438"
+        ],
+        [
+         "II. Current assets",
+         "",
+         "",
+         ""
+        ],
+        [
+         "1. Inventories and work in progress",
+         "(3.6.), (2.3.)",
+         "13,349",
+         "4,540"
+        ],
+        [
+         "2. Receivables of the acquiring business",
+         "(3.7.), (2.2.)",
+         "442,012",
+         "402,423"
+        ],
+        [
+         "3. Trade and other receivables",
+         "(3.8.), (2.2.)",
+         "269,669",
+         "190,185"
+        ],
+        [
+         "4. Tax credits",
+         "(3.9.), (2.4.)",
+         "",
+         ""
+        ],
+        [
+         "Tax refund entitlements",
+         "(3.9.)",
+         "10,956",
+         "9,353"
+        ],
+        [
+         "5. Interest-bearing securities and fixed-term deposits",
+         "(3.10.)",
+         "109,099",
+         "156,493"
+        ],
+        [
+         "6. Cash and cash equivalents",
+         "(3.11.), (6.)",
+         "1,901,334",
+         "1,332,631"
+        ],
+        [
+         "Total current assets",
+         "",
+         "2,746,420",
+         "2,095,624"
+        ],
+        [
+         "Total assets",
+         "",
+         "4,527,521",
+         "3,482,062"
+        ]
+       ],
+       "page": 174,
+       "caption": null
+      }
+     ],
+     "text_blocks": [
+      {
+       "text": "Consolidated statement of financial position - assets",
+       "page": 174
+      },
+      {
+       "text": "Consolidated accounts",
+       "page": 174
+      },
+      {
+       "text": "Consolidated statement of financial position",
+       "page": 174
+      }
+     ],
+     "expected": {
+      "goodwill": {
+       "2017": 675768000.0,
+       "2016": 534892000.0
+      },
+      "customerrelationships": {
+       "2017": 484941000.0,
+       "2016": 392329000.0
+      },
+      "internallygeneratedintangibleassets": {
+       "2017": 120048000.0,
+       "2016": 99224000.0
+      },
+      "otherintangibleassets": {
+       "2017": 109012000.0,
+       "2016": 81682000.0
+      },
+      "propertyplantandequipment": {
+       "2017": 57460000.0,
+       "2016": 44656000.0
+      },
+      "investmentsaccountedforusingtheequitymethod": {
+       "2017": 14588000.0,
+       "2016": 14803000.0
+      },
+      "financialandotherassetsinterestbearingsecurities": {
+       "2017": 310167000.0,
+       "2016": 216196000.0
+      },
+      "deferredtaxassets": {
+       "2017": 9118000.0,
+       "2016": 2657000.0
+      },
+      "totalnoncurrentassets": {
+       "2017": 1781101000.0,
+       "2016": 1386438000.0
+      },
+      "inventoriesandworkinprogress": {
+       "2017": 13349000.0,
+       "2016": 4540000.0
+      },
+      "receivablesoftheacquiringbusiness": {
+       "2017": 442012000.0,
+       "2016": 402423000.0
+      },
+      "tradeandotherreceivables": {
+       "2017": 269669000.0,
+       "2016": 190185000.0
+      },
+      "taxrefundentitlements": {
+       "2017": 10956000.0,
+       "2016": 9353000.0
+      },
+      "interestbearingsecuritiesandfixedtermdeposits": {
+       "2017": 109099000.0,
+       "2016": 156493000.0
+      },
+      "cashandcashequivalents": {
+       "2017": 1901334000.0,
+       "2016": 1332631000.0
+      },
+      "totalcurrentassets": {
+       "2017": 2746420000.0,
+       "2016": 2095624000.0
+      },
+      "totalassets": {
+       "2017": 4527521000.0,
+       "2016": 3482062000.0
+      }
+     }
+    },
+    "175": {
+     "tables": [
+      {
+       "rows": [
+        [
+         "in kEUR",
+         "Notes",
+         "31 Dec 2017",
+         "31 Dec 2016"
+        ],
+        [
+         "EQUITY AND LIABILITIES",
+         "",
+         "",
+         ""
+        ],
+        [
+         "I. Equity",
+         "(4.)",
+         "",
+         ""
+        ],
+        [
+         "1. Subscribed capital",
+         "(4.1.)",
+         "123,566",
+         "123,566"
+        ],
+        [
+         "2. Capital reserve",
+         "(4.2.)",
+         "494,682",
+         "494,682"
+        ],
+        [
+         "3. Retained earnings",
+         "(4.3.)",
+         "1,069,234",
+         "829,286"
+        ],
+        [
+         "4. Other components of equity",
+         "(4.4.)",
+         "-52,298",
+         "27,429"
+        ],
+        [
+         "Total equity",
+         "",
+         "1,635,183",
+         "1,474,963"
+        ],
+        [
+         "II. Liabilities",
+         "(4.), (2.2.)",
+         "",
+         ""
+        ],
+        [
+         "1. Non-current liabilities",
+         "(4.5.), (2.3.)",
+         "",
+         ""
+        ],
+        [
+         "Non-current interest-bearing liabilities",
+         "",
+         "754,792",
+         "579,475"
+        ],
+        [
+         "Other non-current liabilities",
+         "",
+         "85,406",
+         "31,425"
+        ],
+        [
+         "Deferred tax liabilities",
+         "",
+         "76,916",
+         "59,747"
+        ],
+        [
+         "",
+         "",
+         "917,115",
+         "670,648"
+        ],
+        [
+         "2. Current liabilities",
+         "(4.6.), (2.3.)",
+         "",
+         ""
+        ],
+        [
+         "Liabilities of the acquiring business",
+         "",
+         "422,640",
+         "404,767"
+        ],
+        [
+         "Trade payables",
+         "",
+         "71,393",
+         "34,920"
+        ],
+        [
+         "Interest-bearing liabilities",
+         "",
+         "311,611",
+         "15,066"
+        ],
+        [
+         "Other provisions",
+         "",
+         "2,403",
+         "3,914"
+        ],
+        [
+         "Other liabilities",
+         "",
+         "149,401",
+         "119,505"
+        ],
+        [
+         "Customer deposits from banking operations",
+         "",
+         "973,178",
+         "734,003"
+        ],
+        [
+         "Tax provisions",
+         "(2.4.)",
+         "44,596",
+         "24,276"
+        ],
+        [
+         "",
+         "",
+         "1,975,223",
+         "1,336,452"
+        ],
+        [
+         "Total liabilities",
+         "",
+         "2,892,338",
+         "2,007,099"
+        ],
+        [
+         "Total equity and liabilities",
+         "",
+         "4,527,521",
+         "3,482,062"
+        ]
+       ],
+       "page": 175,
+       "caption": null
+      }
+     ],
+     "text_blocks": [
+      {
+       "text": "Consolidated statement of financial position - equity and liabilities",
+       "page": 175
+      }
+     ],
+     "expected": {
+      "subscribedcapital": {
+       "2017": 123566000.0,
+       "2016": 123566000.0
+      },
+      "capitalreserve": {
+       "2017": 494682000.0,
+       "2016": 494682000.0
+      },
+      "retainedearnings": {
+       "2017": 1069234000.0,
+       "2016": 829286000.0
+      },
+      "othercomponentsofequity": {
+       "2017": -52298000.0,
+       "2016": 27429000.0
+      },
+      "totalequity": {
+       "2017": 1635183000.0,
+       "2016": 1474963000.0
+      },
+      "noncurrentinterestbearingliabilities": {
+       "2017": 754792000.0,
+       "2016": 579475000.0
+      },
+      "othernoncurrentliabilities": {
+       "2017": 85406000.0,
+       "2016": 31425000.0
+      },
+      "deferredtaxliabilities": {
+       "2017": 76916000.0,
+       "2016": 59747000.0
+      },
+      "liabilitiesoftheacquiringbusiness": {
+       "2017": 422640000.0,
+       "2016": 404767000.0
+      },
+      "tradepayables": {
+       "2017": 71393000.0,
+       "2016": 34920000.0
+      },
+      "interestbearingliabilities": {
+       "2017": 311611000.0,
+       "2016": 15066000.0
+      },
+      "otherprovisions": {
+       "2017": 2403000.0,
+       "2016": 3914000.0
+      },
+      "otherliabilities": {
+       "2017": 149401000.0,
+       "2016": 119505000.0
+      },
+      "customerdepositsfrombankingoperations": {
+       "2017": 973178000.0,
+       "2016": 734003000.0
+      },
+      "taxprovisions": {
+       "2017": 44596000.0,
+       "2016": 24276000.0
+      },
+      "totalliabilities": {
+       "2017": 2892338000.0,
+       "2016": 2007099000.0
+      },
+      "totalequityandliabilities": {
+       "2017": 4527521000.0,
+       "2016": 3482062000.0
+      }
+     }
+    },
+    "176": {
+     "tables": [
+      {
+       "rows": [
+        [
+         "in kEUR",
+         "Notes",
+         "1 Jan 2017 -31 Dec 2017",
+         "1 Jan 2016 -31 Dec 2016"
+        ],
+        [
+         "Revenues",
+         "(5.1.), (2.3.)",
+         "1,489,954",
+         "1,028,358"
+        ],
+        [
+         "Own work capitalised",
+         "(5.2.)",
+         "45,305",
+         "30,201"
+        ],
+        [
+         "Cost of materials",
+         "(5.3.)",
+         "788,755",
+         "530,761"
+        ],
+        [
+         "Gross profit",
+         "",
+         "746,504",
+         "527,799"
+        ],
+        [
+         "Personnel expenses",
+         "(5.4.)",
+         "186,003",
+         "129,852"
+        ],
+        [
+         "Other operating expenses",
+         "(5.5.)",
+         "159,443",
+         "97,888"
+        ],
+        [
+         "Other operating income",
+         "(5.6.)",
+         "11,770",
+         "7,502"
+        ],
+        [
+         "Share of profit or loss from associates (at equity)",
+         "(1.1.), (3.3.)",
+         "-215",
+         "-197"
+        ],
+        [
+         "EBITDA",
+         "",
+         "412,613",
+         "307,363"
+        ],
+        [
+         "Amortisation/depreciation",
+         "(5.7.)",
+         "97,914",
+         "72,175"
+        ],
+        [
+         "EBIT",
+         "",
+         "314,699",
+         "235,188"
+        ],
+        [
+         "Financial result",
+         "(5.8.)",
+         "-18,195",
+         "* 67,651"
+        ],
+        [
+         "Other financial income",
+         "",
+         "15,175",
+         "* 93,869"
+        ],
+        [
+         "Financial expenses",
+         "",
+         "33,371",
+         "26,218"
+        ],
+        [
+         "Earnings before tax **",
+         "",
+         "296,504",
+         "* 302,840"
+        ],
+        [
+         "Income tax expense",
+         "(5.9.)",
+         "36,785",
+         "36,091"
+        ],
+        [
+         "Earnings after tax **",
+         "(5.10.)",
+         "259,719",
+         "* 266,749"
+        ],
+        [
+         "Earnings per share (basic and diluted) in EUR",
+         "(5.10.)",
+         "2.10",
+         "* 2.16"
+        ],
+        [
+         "Average shares outstanding(basic)",
+         "(5.10.), (4.1.)",
+         "123,565,586",
+         "123,565,586"
+        ],
+        [
+         "Average shares outstanding(diluted)",
+         "(5.10.), (4.1.)",
+         "123,565,586",
+         "123,565,586"
+        ],
+        [
+         "EBITDA",
+         "",
+         "412,613",
+         "307,363"
+        ],
+        [
+         "Amortisation and depreciation (M&A adjusted)***",
+         "(5.7.)",
+         "57,044",
+         "39,042"
+        ],
+        [
+         "EBIT adjusted***",
+         "",
+         "355,569",
+         "268,322"
+        ],
+        [
+         "Amortisation and depreciation (M&A-related)",
+         "(5.7.)",
+         "40,870",
+         "33,133"
+        ],
+        [
+         "EBIT",
+         "",
+         "314,699",
+         "235,188"
+        ]
+       ],
+       "page": 176,
+       "caption": null
+      }
+     ],
+     "text_blocks": [
+      {
+       "text": "Consolidated income statement",
+       "page": 176
+      },
+      {
+       "text": "* By one-off visa effect greatly increased (financial result by Mio. EUR 91.575",
+       "page": 176
+      },
+      {
+       "text": "** Attributable entirely to the shareholders of the parent company",
+       "page": 176
+      },
+      {
+       "text": "Consolidated income statement",
+       "page": 176
+      }
+     ],
+     "expected": {
+      "revenues": {
+       "2017": 1489954000.0,
+       "2016": 1028358000.0
+      },
+      "ownworkcapitalised": {
+       "2017": 45305000.0,
+       "2016": 30201000.0
+      },
+      "costofmaterials": {
+       "2017": 788755000.0,
+       "2016": 530761000.0
+      },
+      "grossprofit": {
+       "2017": 746504000.0,
+       "2016": 527799000.0
+      },
+      "personnelexpenses": {
+       "2017": 186003000.0,
+       "2016": 129852000.0
+      },
+      "otheroperatingexpenses": {
+       "2017": 159443000.0,
+       "2016": 97888000.0
+      },
+      "otheroperatingincome": {
+       "2017": 11770000.0,
+       "2016": 7502000.0
+      },
+      "shareofprofitorlossfromassociatesatequity": {
+       "2017": -215000.0,
+       "2016": -197000.0
+      },
+      "amortisationdepreciation": {
+       "2017": 97914000.0,
+       "2016": 72175000.0
+      },
+      "financialexpenses": {
+       "2017": 33371000.0,
+       "2016": 26218000.0
+      },
+      "incometaxexpense": {
+       "2017": 36785000.0,
+       "2016": 36091000.0
+      },
+      "averagesharesoutstandingbasic": {
+       "2017": 123565586000.0,
+       "2016": 123565586000.0
+      },
+      "averagesharesoutstandingdiluted": {
+       "2017": 123565586000.0,
+       "2016": 123565586000.0
+      },
+      "amortisationanddepreciationmaadjusted": {
+       "2017": 57044000.0,
+       "2016": 39042000.0
+      },
+      "ebitadjusted": {
+       "2017": 355569000.0,
+       "2016": 268322000.0
+      },
+      "amortisationanddepreciationmarelated": {
+       "2017": 40870000.0,
+       "2016": 33133000.0
+      }
+     }
+    }
+   }
+  }
+ }
+}

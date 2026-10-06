@@ -70,6 +70,24 @@ class DocumentRegistry:
             session.refresh(deal)
             return deal
 
+    def ensure_deal(self, deal_id: str, client_id: str) -> Deal:
+        """The deal row for a client-chosen ``deal_id``, created on first upload.
+
+        Documents reference ``deals.ulid``; without this a first upload to a
+        new deal violated the foreign key on Postgres (SQLite never enforced
+        it). A deal owned by another client is refused.
+        """
+        with self._sessionmaker() as session:
+            deal = session.scalar(select(Deal).where(Deal.ulid == deal_id))
+            if deal is None:
+                deal = Deal(ulid=deal_id, client_id=client_id, status="pending")
+                session.add(deal)
+                session.commit()
+                session.refresh(deal)
+            elif deal.client_id != client_id:
+                raise PermissionError(f"deal {deal_id} belongs to another client")
+            return deal
+
     def get_deal(self, deal_id: str) -> Deal | None:
         with self._sessionmaker() as session:
             return session.scalar(select(Deal).where(Deal.ulid == deal_id))
@@ -158,6 +176,8 @@ class DocumentRegistry:
         if deal_id is None:
             deal = self.create_deal(client_id)
             deal_id = deal.ulid
+        else:
+            self.ensure_deal(deal_id, client_id)
         with self._sessionmaker() as session:
             existing = session.scalar(
                 select(Document).where(Document.deal_id == deal_id, Document.sha256 == sha)

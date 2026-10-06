@@ -489,7 +489,9 @@ teams, integrations and white-label are built but deferred, see `deferred/`.)
 
 - **Unit** — `make test` (~700+ tests, hermetic; in-memory backends).
 - **Hermetic E2E** — `uv run pytest tests/e2e` (synthetic Wirecard regression, in-process).
-- **Real filings** — `make demo-real` (network + Docling; the M9 gate).
+- **Real filings** — `make demo-real` (network + Docling; the M9 gate) and
+  `tests/extraction/test_real_statement_pages.py` (20 real statement pages,
+  BE/NL/DE/FR/EN, ≥98% of cells exact; currently 100%).
 - **Infra-gated** — `REQUIRES_INFRA=1 uv run pytest tests/infra tests/e2e` against
   live containers (compose/arq + the live Wirecard variant).
 - **Portal** — `cd portal && npm run test` (Vitest) + `npm run build`.

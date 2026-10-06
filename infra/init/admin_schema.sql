@@ -104,28 +104,8 @@ INSERT INTO organizations (id, name, license_tier, deal_credits_remaining)
 VALUES ('01HK153X000000000000000009', 'Fany', 'starter', 99)
 ON CONFLICT (id) DO NOTHING;
 
--- deals table (owned by ingestion, created here because teams_schema + others FK to it).
-CREATE TABLE IF NOT EXISTS deals (
-    id               CHAR(26) PRIMARY KEY,
-    name             VARCHAR(500) NOT NULL,
-    organization_id  CHAR(26) REFERENCES organizations(id),
-    status           VARCHAR(50) NOT NULL DEFAULT 'active',
-    created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
--- documents table (owned by ingestion, created here because integrations_schema FKs to it).
-CREATE TABLE IF NOT EXISTS documents (
-    id               CHAR(26) PRIMARY KEY,
-    deal_id          CHAR(26) REFERENCES deals(id) ON DELETE CASCADE,
-    filename         VARCHAR(500) NOT NULL,
-    mime_type        VARCHAR(100),
-    size_bytes       BIGINT,
-    storage_key      VARCHAR(1000),
-    status           VARCHAR(50) NOT NULL DEFAULT 'pending',
-    created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+-- deals / documents are owned by ingestion: 01-ingestion_schema.sql creates
+-- them from the ingestion ORM (a stub here once gave them a different shape).
 
 -- Seed the four documented feature flags (AGENTS_14 §2.2). Stable ULIDs so the
 -- admin service + tests can reference them by name without a live DB.

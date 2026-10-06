@@ -72,7 +72,7 @@ CREATE TABLE IF NOT EXISTS data_room_documents (
     mime_type         VARCHAR(100),
     last_modified_at  TIMESTAMPTZ,
     synced_at         TIMESTAMPTZ NOT NULL,
-    fany_document_id  CHAR(26) REFERENCES documents(id),
+    fany_document_id  VARCHAR(26) REFERENCES documents(ulid),
     UNIQUE (connection_id, external_id)
 );
 

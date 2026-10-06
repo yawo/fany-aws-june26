@@ -378,3 +378,29 @@ uv run python -c "from fany_graph.extraction.statement import parse_line_item_pa
 # C5: discarded judgments
 grep -rn "= self.judge" services/agents/src   # no output
 ```
+
+---
+
+## Implementation status (October 2026)
+
+| Finding | Done | Evidence |
+| :-- | :-- | :-- |
+| C1 Reported EBITDA | Per-period EBITDA (explicit line, else EBIT + \|D&A\| from the same statement, CF D&A fallback), primary-statement selection, `period` on LineItem (schema 1.2.0) | `fany_config/financials.py`; `tests/agents/test_bridge_invariant.py`; synthetic FY2018 = 660m; real Wirecard 2017/2018 revenue + EBITDA match the published figures (`docs/demo/wirecard_real_result.md`) |
+| C2 Bridge | adjusted = reported + Σ in-scope deltas (primary P&L lines above EBITDA, headline period); output walks exactly those | `test_bridge_invariant.py`, `test_wirecard_synthetic.py::test_bridge_closes` |
+| C3 Parser | Header→period columns, Note columns (header + statistics), locale numbers, brackets/dashes/trailing minus, scale from caption/header/page line, side-by-side balance sheets, sign columns, document-level period fallback; Docling export keeps headers + captions | `tests/extraction/test_real_statement_pages.py`: 20 real pages (BE/NL/DE/FR/EN), 943/943 cells exact, 430/448 rows found |
+| C4 Rule reachability | Taxonomy + 555 EN/DE/FR/NL/BE mappings; 75 rules rewritten; `load_pack` refuses dead rules; full vocabulary in the LLM prompt; fuzzy guards | `tests/rules/test_rule_reachability.py` (restructuring + impairment add-backs fire on a FR P&L) |
+| C5 LLM verdicts | Every specialist call goes through `assess`: materiality ±1 band, confidence, rationale + hash in the report | `tests/agents/test_llm_verdicts.py` |
+| C6 Real Wirecard | `make demo-real` on the public PDFs (OCR where needed); synthetic gate renamed | 4/4 headline figures, 1/4 PRD flags, silent three explained |
+| H1 Monitoring | Engine-run snapshots (BFF reads the run); manual = unverified, unbilled | `tests/dashboard/test_monitoring_on_engine.py` |
+| H2 Consolidation | One app process (`infra/app_main.py`), one image, compose = 6 containers; teams/integrations/branding in `deferred/`, SAML behind `FANY_ENABLE_SAML` | `tests/infra/test_consolidated_app.py`; live `docker compose up` healthy, `make smoke` green |
+| H3 Rejection reason | `extraction_error` vs `judgment_disagreement` end to end; extraction errors never stage or train | `tests/rules/test_rejection_reason.py`, migration 006 |
+| H4 Valuation | Withheld from the deal signal unless `FANY_SIGNAL_VALUATION=1` | `tests/output/test_one_page.py` |
+| M1–M5 | Fail-closed deal scopes; explicit SAML skip flag; confidence bands; sign convention; docs moved, claims fixed | `tests/dashboard/test_scope_fail_closed.py`, `tests/auth/test_sso_robustness.py` |
+
+Also fixed along the way, surfaced by the real filings and the live stack:
+specialist copies double-counting rule add-backs; one-off add-back of an
+entire opex line; working-capital ratios reading cash-flow lines; the
+ingestion `deals`/`documents` tables being shadowed by an admin stub
+(migration 007); first upload to a new deal violating the FK; worker env
+leaking a host `REDIS_URL`; Docling OCR config that silently fell back to
+pypdf.

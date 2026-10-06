@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import logging
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -177,11 +178,11 @@ _CF_ANCHORS: tuple[str, ...] = (
 
 #: Scale markers -> multiplier (checked largest first).
 _SCALES: list[tuple[re.Pattern[str], float]] = [
-    (re.compile(r"\b(?:bn|billions?|mrd\.?|milliards?)\b", re.I), 1e9),
+    (re.compile(r"\b(?:bn|billions?|mrd\.?|milliards?|miljard)\b", re.I), 1e9),
     (
         re.compile(
             r"(?:\b(?:eur|usd|gbp|chf)\s*m\b|[€$£]\s*m\b|\bm\s*[€$£]|\bm(?:eur|usd)\b|"
-            r"\bmillions?\b|\bmio\.?(?!\w)|\bmn\b|\bmln\b|\bin\s+m\b|\d\s*m\b)",
+            r"\bmillions?\b|\bmiljoen\b|\bmio\.?(?!\w)|\bmn\b|\bmln\b|\bin\s+m\b|\d\s*m\b)",
             re.I,
         ),
         1e6,
@@ -190,7 +191,7 @@ _SCALES: list[tuple[re.Pattern[str], float]] = [
         re.compile(
             r"(?:\bteur\b|\bt€|\bk€|\bkeur\b|\b(?:eur|€)\s*k\b|\btsd\.?(?!\w)|\bthousands?\b|"
             r"\bmilliers\b|[€$£]\s*'?000\b|\b(?:eur|usd|gbp)\s*'?000\b|\b000s\b|"
-            r"x\s*1[.,]000\b|\bduizenden\b)",
+            r"x\s*1[.,]000\b|\bduizend(?:en)?\b|\btausend\b)",
             re.I,
         ),
         1e3,
@@ -258,9 +259,15 @@ def parse_amount(raw: Any) -> float | None:
     if not re.fullmatch(r"\d[\d.,' ]*", text):
         return None
     if re.search(r"[ ']", text):
-        if not re.fullmatch(r"\d{1,3}(?:[ ']\d{3})+(?:[.,]\d+)?", text):
-            return None
-        text = re.sub(r"[ ']", "", text)
+        if re.fullmatch(r"\d{1,3}(?:[ ']\d{3})+(?:[.,]\d+)?", text):
+            text = re.sub(r"[ ']", "", text)
+        else:
+            # A glyph gap inside one number ("33.46 2" for 33.462) is
+            # accepted only if the rejoined digits form a grouped number.
+            joined = text.replace(" ", "")
+            if not re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", joined):
+                return None
+            text = joined
     if "." in text and "," in text:
         decimal = "," if text.rfind(",") > text.rfind(".") else "."
         thousands = "." if decimal == "," else ","
@@ -454,7 +461,7 @@ def _note_columns(rows: list[list[str]]) -> set[int]:
 
 
 def _row_values(
-    cells: list[str], start: int, skip: set[int], table_scale: float
+    cells: list[str], start: int, skip: set[int], table_scale: float, *, guess_notes: bool = True
 ) -> list[tuple[int, float]]:
     """``[(column, value_in_units)]`` for the numeric cells of a row."""
     values: list[tuple[int, float]] = []
@@ -464,12 +471,43 @@ def _row_values(
         amount = parse_amount(cells[j])
         if amount is not None:
             values.append((j, amount * (scale_of(cells[j]) or table_scale)))
-    # A leading small integer before much larger figures is a note reference.
-    if len(values) >= 2 and _NOTE_REF_RE.match(cells[values[0][0]].strip()):
+    # Without a header to place the columns, a leading small integer before
+    # much larger figures is a note reference.
+    if guess_notes and len(values) >= 2 and _NOTE_REF_RE.match(cells[values[0][0]].strip()):
         first, nxt = abs(values[0][1]), abs(values[1][1])
         if len(values) >= 3 or (first and nxt >= 1000 * first):
             values = values[1:]
     return values
+
+
+_LETTERS_RE = re.compile(r"[^\W\d_]{2}")
+
+
+def _split_side_by_side(grid: list[list[str]]) -> list[list[list[str]]]:
+    """Split a two-block table (assets | liabilities printed side by side).
+
+    The header then repeats its periods; the second block starts at the text
+    column just before the repeated periods.
+    """
+    header_idx, col_periods, _ = _find_header(grid)
+    if header_idx < 0 or len(col_periods) < 2:
+        return [grid]
+    cols = sorted(col_periods)
+    first = col_periods[cols[0]]
+    repeat = next((j for j in cols[1:] if col_periods[j] == first), None)
+    if repeat is None:
+        return [grid]
+    data = grid[header_idx + 1 :]
+
+    def text_cells(j: int) -> int:
+        return sum(1 for r in data if len(r) > j and _LETTERS_RE.search(r[j]))
+
+    last_block1 = max(j for j in cols if j < repeat)
+    candidates = range(last_block1 + 1, repeat)
+    split = max(candidates, key=text_cells, default=None)
+    if split is None or text_cells(split) == 0:
+        return [grid]
+    return [[r[:split] for r in grid], [r[split:] for r in grid]]
 
 
 def parse_table(
@@ -478,14 +516,36 @@ def parse_table(
     caption: str | None = None,
     doc_kind: str = "other",
     fiscal_year: str | None = None,
+    default_scale: float | None = None,
 ) -> ParsedTable:
     """Parse one statement table into rows with per-period values in units."""
     grid = [[str(c).strip() if c is not None else "" for c in row] for row in rows if row]
+    blocks = [
+        _parse_grid(block, caption, doc_kind, fiscal_year, default_scale)
+        for block in _split_side_by_side(grid)
+    ]
+    head = blocks[0]
+    return ParsedTable(
+        rows=[row for block in blocks for row in block.rows],
+        statement_kind=head.statement_kind,
+        scale=head.scale,
+        currency=head.currency,
+        period=head.period,
+    )
+
+
+def _parse_grid(
+    grid: list[list[str]],
+    caption: str | None,
+    doc_kind: str,
+    fiscal_year: str | None,
+    default_scale: float | None,
+) -> ParsedTable:
     header_idx, col_periods, note_cols = _find_header(grid)
     header_text = " ".join(" ".join(r) for r in grid[: header_idx + 1]) if header_idx >= 0 else ""
     first_cells = " ".join(r[0] for r in grid[:3] if r)
     context = " ".join(filter(None, [caption, header_text, first_cells]))
-    scale = scale_of(context) or 1.0
+    scale = scale_of(context) or default_scale or 1.0
     currency = currency_of(context)
     data_rows = grid[header_idx + 1 :]
     note_cols |= _note_columns(data_rows)
@@ -500,13 +560,15 @@ def parse_table(
     period: str | None
     comparatives: dict[str, float]
     for cells in data_rows:
-        label_idx = next((i for i, c in enumerate(cells) if c), None)
+        # The label is the first cell with words: some cash-flow statements
+        # print a sign column ("+", "-(+)") before it.
+        label_idx = next((i for i, c in enumerate(cells) if _LETTERS_RE.search(c)), None)
         if label_idx is None or parse_amount(cells[label_idx]) is not None:
             continue
         label = _clean_label(cells[label_idx])
         if not label or period_of(label) == label:
             continue
-        values = _row_values(cells, label_idx + 1, note_cols, scale)
+        values = _row_values(cells, label_idx + 1, note_cols, scale, guess_notes=not col_periods)
         if not values:
             continue
         if primary_col is not None:
@@ -547,6 +609,53 @@ def parse_line_item_pairs(rows: list[list[str]]) -> list[tuple[str, float | None
     return [(r.label, r.value) for r in parse_table(rows).rows]
 
 
+def parse_document_tables(payload: dict[str, Any]) -> list[tuple[int, ParsedTable]]:
+    """Parse every table of one document, using what the document says around them.
+
+    * A table without a caption takes its page's title ("Consolidated cash
+      flow statement" is often a text line above the table, and OCR'd pages
+      have no captions at all).
+    * A table without a scale marker takes its page's scale line
+      ("x € miljoen", "(in duizenden euro)" printed above the table).
+    * A table whose header lost its years ("31 december") takes the
+      document's period: the fiscal year in the payload, else the period most
+      of the document's other tables report.
+    """
+    titles: dict[int, str] = {}
+    scales: dict[int, float] = {}
+    for block in payload.get("text_blocks") or []:
+        text = str(block.get("text") or "").strip()
+        page_no = int(block.get("page") or 0)
+        if len(text) < 90 and page_no not in titles and _caption_kind(text):
+            titles[page_no] = text
+        if len(text) < 40 and page_no not in scales and (factor := scale_of(text)):
+            scales[page_no] = factor
+    raw_extra = payload.get("extra")
+    extra: dict[str, Any] = raw_extra if isinstance(raw_extra, dict) else {}
+    fiscal_year = str(extra["fiscal_year"]) if extra.get("fiscal_year") else None
+    doc_kind = str(payload.get("kind") or "other")
+
+    def parse(table: dict[str, Any], year: str | None) -> ParsedTable:
+        page = int(table.get("page") or 1)
+        return parse_table(
+            table.get("rows") or [],
+            caption=table.get("caption") or titles.get(page),
+            doc_kind=doc_kind,
+            fiscal_year=year,
+            default_scale=scales.get(page),
+        )
+
+    tables = [t for t in payload.get("tables") or [] if isinstance(t, dict)]
+    parsed = [parse(t, fiscal_year) for t in tables]
+    periods = Counter(p.period for p in parsed if p.period and p.rows)
+    doc_period = fiscal_year or (periods.most_common(1)[0][0] if periods else None)
+    if doc_period:
+        parsed = [
+            p if p.period else parse(t, doc_period) for t, p in zip(tables, parsed, strict=True)
+        ]
+    return [(int(t.get("page") or 1), p) for t, p in zip(tables, parsed, strict=True)]
+
+
 def parse_statement(
     payload: dict[str, Any],
     *,
@@ -556,28 +665,8 @@ def parse_statement(
     ifrs: IFRSNormaliser,
 ) -> list[ExtractedLineItem]:
     """Parse statement tables into IFRS-normalised, period-stamped line items."""
-    tables = payload.get("tables") or []
-    # OCR'd pages often come without table captions; the page's own title
-    # ("Consolidated cash flow statement") is then among its text blocks.
-    titles: dict[int, str] = {}
-    for block in payload.get("text_blocks") or []:
-        text = str(block.get("text") or "").strip()
-        page_no = int(block.get("page") or 0)
-        if page_no not in titles and len(text) < 90 and _caption_kind(text):
-            titles[page_no] = text
-    raw_extra = payload.get("extra")
-    extra: dict[str, Any] = raw_extra if isinstance(raw_extra, dict) else {}
-    fiscal_year = str(extra["fiscal_year"]) if extra.get("fiscal_year") else None
-    doc_kind = str(payload.get("kind") or "other")
     items: list[ExtractedLineItem] = []
-    for table in tables:
-        parsed = parse_table(
-            table.get("rows") or [],
-            caption=table.get("caption") or titles.get(int(table.get("page") or 1)),
-            doc_kind=doc_kind,
-            fiscal_year=fiscal_year,
-        )
-        page = int(table.get("page") or 1)
+    for page, parsed in parse_document_tables(payload):
         for row in parsed.rows:
             result = ifrs.normalise(row.label, jurisdiction, parsed.statement_kind)
             canonical = result.canonical_ifrs

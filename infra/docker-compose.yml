@@ -170,12 +170,15 @@ services:
       INGESTION_WORKER_CONCURRENCY: ${INGESTION_WORKER_CONCURRENCY:-2}
       LLM_COST_TRACKING_ENABLED: ${LLM_COST_TRACKING_ENABLED:-true}
       LLM_CRITICAL_FLAG_OPENAI_API_KEY: ${LLM_CRITICAL_FLAG_OPENAI_API_KEY:-dummy-critical-flag-key}
+      LLM_CRITICAL_FLAG_OPENAI_BASE_URL: ${LLM_CRITICAL_FLAG_OPENAI_BASE_URL:-}
       LLM_CRITICAL_FLAG_OPENAI_MODEL: ${LLM_CRITICAL_FLAG_OPENAI_MODEL:-glm-4-plus}
       LLM_EMBEDDINGS_OPENAI_API_KEY: ${LLM_EMBEDDINGS_OPENAI_API_KEY:-}
       LLM_EMBEDDINGS_OPENAI_MODEL: ${LLM_EMBEDDINGS_OPENAI_MODEL:-embed-v3}
       LLM_FAST_EXTRACT_OPENAI_API_KEY: ${LLM_FAST_EXTRACT_OPENAI_API_KEY:-dummy-fast-extract-key}
+      LLM_FAST_EXTRACT_OPENAI_BASE_URL: ${LLM_FAST_EXTRACT_OPENAI_BASE_URL:-}
       LLM_FAST_EXTRACT_OPENAI_MODEL: ${LLM_FAST_EXTRACT_OPENAI_MODEL:-deepseek-chat}
       LLM_JUDGMENT_OPENAI_API_KEY: ${LLM_JUDGMENT_OPENAI_API_KEY:-dummy-judgment-key}
+      LLM_JUDGMENT_OPENAI_BASE_URL: ${LLM_JUDGMENT_OPENAI_BASE_URL:-}
       LLM_JUDGMENT_OPENAI_MODEL: ${LLM_JUDGMENT_OPENAI_MODEL:-deepseek-chat}
       MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:-fany-mfa-dev-key-32-bytes-xxxxxxxx}
       MINIO_ENDPOINT: minio:9000
@@ -199,6 +202,7 @@ services:
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-whsec_fany_dev}
       TRAINING_EXPORT_ENABLED: ${TRAINING_EXPORT_ENABLED:-false}
       USE_COHERE_EMBED: ${USE_COHERE_EMBED:-0}
+      ASYNC_EXTRACTION: '1'
     ports:
     - ${PORTAL_PORT:-8089}:8089
     depends_on:
@@ -225,17 +229,91 @@ services:
       start_period: 60s
     restart: unless-stopped
   worker:
-    build:
-      context: ..
-      dockerfile: infra/Dockerfile.arq
     container_name: fany-arq-scheduler
     restart: unless-stopped
     depends_on:
+      postgres:
+        condition: service_healthy
       redis:
         condition: service_healthy
+      minio:
+        condition: service_healthy
+      falkordb:
+        condition: service_healthy
     environment:
-      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      ADMIN_DATABASE_URL: postgresql://${POSTGRES_USER:-fany}:${POSTGRES_PASSWORD:-fany_dev_password}@postgres:5432/${POSTGRES_DB:-fany}
+      AGENTS_DATABASE_URL: ${AGENTS_DATABASE_URL:-postgresql://${POSTGRES_USER:-fany}:${POSTGRES_PASSWORD:-fany_dev_password}@postgres:5432/${POSTGRES_DB:-fany}}
       ARQ_SCHEDULER_ENABLED: ${ARQ_SCHEDULER_ENABLED:-true}
+      AUTH_ACCESS_TOKEN_EXPIRE_MINUTES: ${AUTH_ACCESS_TOKEN_EXPIRE_MINUTES:-15}
+      AUTH_DATABASE_URL: postgresql://${POSTGRES_USER:-fany}:${POSTGRES_PASSWORD:-fany_dev_password}@postgres:5432/${POSTGRES_DB:-fany}
+      AUTH_JWT_ALGORITHM: ${AUTH_JWT_ALGORITHM:-HS256}
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:-fany-auth-dev-secret-key-min-32-chars-xx}
+      AUTH_REDIS_URL: redis://redis:6379/0
+      AUTH_REFRESH_TOKEN_EXPIRE_DAYS: ${AUTH_REFRESH_TOKEN_EXPIRE_DAYS:-7}
+      BILLING_DATABASE_URL: postgresql://${POSTGRES_USER:-fany}:${POSTGRES_PASSWORD:-fany_dev_password}@postgres:5432/${POSTGRES_DB:-fany}
+      BILLING_ENCRYPTION_KEY: ${BILLING_ENCRYPTION_KEY:-fany-billing-dev-key-32-bytes-xxxxxxxx}
+      COHERE_API_KEY: ${COHERE_API_KEY:-}
+      COHERE_MODEL: ${COHERE_MODEL:-embed-v3}
+      DAMODARAN_REFRESH_CRON: ${DAMODARAN_REFRESH_CRON:-0 0 1 * *}
+      DAMODARAN_TIMEOUT: ${DAMODARAN_TIMEOUT:-30}
+      DAMODARAN_URL: ${DAMODARAN_URL:-}
+      DOCUMENT_ENCRYPTION_KEY: ${DOCUMENT_ENCRYPTION_KEY:-dev-do-not-use-in-prod-32bytes-base64==}
+      FALKORDB_URL: redis://falkordb:6379/0
+      FANY_AGENTS_CHECKPOINT_DIR: /data/checkpoints
+      FANY_AUDIT_EXPORT_KEY: ${FANY_AUDIT_EXPORT_KEY:-fany-audit-export-dev-key}
+      FANY_CHECKPOINT_DIR: ${FANY_CHECKPOINT_DIR:-/data/checkpoints}
+      FANY_DAMODARAN_DATA_ROOT: /app/data/datasets/damodaran
+      FANY_DOCUMENTS_BUCKET: ${FANY_DOCUMENTS_BUCKET:-fany-documents}
+      FANY_EMBED_DIM: ${FANY_EMBED_DIM:-384}
+      FANY_ENV: ${FANY_ENV:-dev}
+      FANY_IFRS_DATA_ROOT: ${FANY_IFRS_DATA_ROOT:-/app/data/ifrs}
+      FANY_LICENSE_DEALS_INCLUDED: ${FANY_LICENSE_DEALS_INCLUDED:-10}
+      FANY_LICENSE_TIER: ${FANY_LICENSE_TIER:-professional}
+      FANY_LOG_LEVEL: ${FANY_LOG_LEVEL:-INFO}
+      FANY_MATERIALITY_THRESHOLD: ${FANY_MATERIALITY_THRESHOLD:-0.05}
+      FANY_PORTAL_AUTH_KEY: ${FANY_PORTAL_AUTH_KEY:-fany-portal-dev-auth-key}
+      FANY_PORTAL_DIST: ${FANY_PORTAL_DIST:-}
+      FANY_RULES_DATA_ROOT: /app/data/rules
+      FANY_VECTOR_STORE_DSN: postgresql://${POSTGRES_USER:-fany}:${POSTGRES_PASSWORD:-fany_dev_password}@postgres:5432/${POSTGRES_DB:-fany}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8089/auth/google/callback}
+      INGESTION_WORKER_CONCURRENCY: ${INGESTION_WORKER_CONCURRENCY:-2}
+      LLM_COST_TRACKING_ENABLED: ${LLM_COST_TRACKING_ENABLED:-true}
+      LLM_CRITICAL_FLAG_OPENAI_API_KEY: ${LLM_CRITICAL_FLAG_OPENAI_API_KEY:-dummy-critical-flag-key}
+      LLM_CRITICAL_FLAG_OPENAI_BASE_URL: ${LLM_CRITICAL_FLAG_OPENAI_BASE_URL:-}
+      LLM_CRITICAL_FLAG_OPENAI_MODEL: ${LLM_CRITICAL_FLAG_OPENAI_MODEL:-glm-4-plus}
+      LLM_EMBEDDINGS_OPENAI_API_KEY: ${LLM_EMBEDDINGS_OPENAI_API_KEY:-}
+      LLM_EMBEDDINGS_OPENAI_MODEL: ${LLM_EMBEDDINGS_OPENAI_MODEL:-embed-v3}
+      LLM_FAST_EXTRACT_OPENAI_API_KEY: ${LLM_FAST_EXTRACT_OPENAI_API_KEY:-dummy-fast-extract-key}
+      LLM_FAST_EXTRACT_OPENAI_BASE_URL: ${LLM_FAST_EXTRACT_OPENAI_BASE_URL:-}
+      LLM_FAST_EXTRACT_OPENAI_MODEL: ${LLM_FAST_EXTRACT_OPENAI_MODEL:-deepseek-chat}
+      LLM_JUDGMENT_OPENAI_API_KEY: ${LLM_JUDGMENT_OPENAI_API_KEY:-dummy-judgment-key}
+      LLM_JUDGMENT_OPENAI_BASE_URL: ${LLM_JUDGMENT_OPENAI_BASE_URL:-}
+      LLM_JUDGMENT_OPENAI_MODEL: ${LLM_JUDGMENT_OPENAI_MODEL:-deepseek-chat}
+      MFA_ENCRYPTION_KEY: ${MFA_ENCRYPTION_KEY:-fany-mfa-dev-key-32-bytes-xxxxxxxx}
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-fany_dev_password}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-fany}
+      NOTIFICATIONS_DATABASE_URL: postgresql://${POSTGRES_USER:-fany}:${POSTGRES_PASSWORD:-fany_dev_password}@postgres:5432/${POSTGRES_DB:-fany}
+      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-http://localhost:8089/auth/sso/callback}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: fany-worker
+      PORTAL_PORT: '8089'
+      POSTGRES_DSN: postgresql://${POSTGRES_USER:-fany}:${POSTGRES_PASSWORD:-fany_dev_password}@postgres:5432/${POSTGRES_DB:-fany}
+      PRESIDIO_ENABLED: ${PRESIDIO_ENABLED:-false}
+      PRESIDIO_ENDPOINT: ${PRESIDIO_ENDPOINT:-http://presidio:5000}
+      REDIS_URL: redis://redis:6379/0
+      REQUIRES_AGENTS_08: ${REQUIRES_AGENTS_08:-0}
+      SAML_SP_ENTITY_ID: ${SAML_SP_ENTITY_ID:-https://fany.example/sp}
+      SETTINGS_DATABASE_URL: postgresql://${POSTGRES_USER:-fany}:${POSTGRES_PASSWORD:-fany_dev_password}@postgres:5432/${POSTGRES_DB:-fany}
+      SSO_ENCRYPTION_KEY: ${SSO_ENCRYPTION_KEY:-fany-sso-dev-key-32-bytes-xxxxxxxx}
+      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-whsec_fany_dev}
+      TRAINING_EXPORT_ENABLED: ${TRAINING_EXPORT_ENABLED:-false}
+      USE_COHERE_EMBED: ${USE_COHERE_EMBED:-0}
+      ASYNC_EXTRACTION: '1'
     healthcheck:
       test:
       - CMD-SHELL
@@ -250,6 +328,11 @@ services:
       options:
         max-size: 10m
         max-file: '5'
+    image: fany/app:latest
+    working_dir: /app/infra
+    command:
+    - /app/.venv/bin/arq
+    - arq_worker.WorkerSettings
   presidio:
     image: mcr.microsoft.com/presidio-analyzer:latest
     container_name: fany-presidio

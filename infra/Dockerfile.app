@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1.7-labs
 # The Fany app (REVIEW_OPUS_OCT H2): every deployed service in one process.
 # infra/app_main.py serves each service on a loopback port (one event loop per
 # service) and the portal BFF on :8089, the only published port.
@@ -15,7 +16,13 @@ COPY --from=ghcr.io/astral-sh/uv:0.5.11 /uv /usr/local/bin/uv
 
 WORKDIR /app
 
+# Third-party dependencies first, from the lockfile and the members'
+# pyproject files only: this (large: Docling, torch) layer stays cached when
+# only source code changes.
 COPY pyproject.toml uv.lock* README.md ./
+COPY --parents packages/*/pyproject.toml services/*/pyproject.toml deferred/*/pyproject.toml ./
+RUN uv sync --frozen --no-dev --all-extras --all-packages --no-install-workspace
+
 COPY packages ./packages
 COPY services ./services
 COPY deferred ./deferred
@@ -25,10 +32,6 @@ COPY data/datasets/damodaran/fixtures ./data/datasets/damodaran/fixtures
 COPY infra/ ./infra/
 
 RUN uv sync --frozen --no-dev --all-extras --all-packages
-
-# The FalkorDB client needs redis>=7.1, incompatible with the workspace's arq
-# pin, so it is installed only in this image (imported lazily by the graph).
-RUN uv pip install --system "falkordb>=1.5,<2"
 
 # LangGraph checkpoints for resumable linker + agent runs.
 RUN mkdir -p /data/checkpoints

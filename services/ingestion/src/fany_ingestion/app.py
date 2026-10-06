@@ -178,6 +178,13 @@ def create_app(registry: DocumentRegistry | None = None) -> FastAPI:
     base = build_health_app("ingestion", ready_fn=_dependency_ready)
     app = base
     app.state.registry = registry
+
+    @app.exception_handler(PermissionError)
+    async def _forbidden(request: Any, exc: PermissionError) -> Any:
+        from fastapi.responses import JSONResponse
+
+        return JSONResponse(status_code=403, content={"detail": str(exc)})
+
     # FULL_REVIEW_1 D3: mount /metrics/llm so IFRS-normaliser + extractor
     # fallback LLM spend is observable.
     try:
