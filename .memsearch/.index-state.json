@@ -1,18 +1,13 @@
 {
   "collection": "ms_fany_b41fb0a6",
-  "failed_files": [],
-  "indexed_chunks": 0,
-  "indexed_files": 8,
-  "last_completed_at": "2026-10-06T19:19:56.049857Z",
-  "last_started_at": "2026-10-06T19:19:51.748292Z",
-  "last_success_at": "2026-10-06T19:19:56.049857Z",
+  "last_started_at": "2026-11-30T19:49:58.514727Z",
+  "last_success_at": "2026-11-30T19:48:53.748365Z",
   "milvus_uri": "~/.memsearch/milvus.db",
   "operation": "index",
   "paths": [
     "/home/yawo/code/fany/.memsearch/memory"
   ],
   "schema_version": 1,
-  "status": "ok",
-  "total_files": 8,
-  "updated_at": "2026-10-06T19:19:56.049857Z"
+  "status": "running",
+  "updated_at": "2026-11-30T19:49:58.514727Z"
 }

@@ -1,0 +1,272 @@
+# Due Diligence Skills Integration Verification Checklist
+
+Use this checklist with [DD_SKILL_PLAN.md](DD_SKILL_PLAN.md). Check only items verified against code or executed tests. For every unchecked item, record `not implemented`, `blocked`, or `not verified` and include the reason. Do not mark a workstream complete because it exists in the skill catalog or documentation; verify its behavior end to end.
+
+## Verification record
+
+- Commit / branch:
+- Reviewer:
+- Date:
+- Milestones in scope:
+- Test environment (local / CI / infra):
+- Known skips or failures:
+
+## 1. Baseline and compatibility
+
+- [ ] Existing `screening` and `full` run behavior is unchanged.
+- [ ] Existing `mode` still controls billing/execution policy; diligence workflow selection uses a separate field.
+- [ ] A legacy run request without `diligence` succeeds and returns the legacy response contract.
+- [ ] A legacy persisted `agent_runs.payload` without diligence fields rehydrates successfully.
+- [ ] Existing run version snapshots, diffs, progress events, and billing product attribution still work.
+- [ ] Existing output generation succeeds for runs with no diligence result.
+- [ ] Existing tests for uploads, specialist routing, `AdjustedFinancials`, reports, and model endpoints pass.
+
+Record commands/results:
+
+```text
+<command> — <pass/fail/skip and summary>
+```
+
+## 2. Skill source and catalog
+
+- [ ] Exactly one canonical `financial-due-diligence` source exists, or the legacy duplicate has a documented distinct purpose and name.
+- [ ] All five skills have stable IDs, versions, owners, prerequisites, inputs, outputs, and confidentiality policy.
+- [ ] Catalog records which skills are reference-only, implemented, blocked, or enabled.
+- [ ] Runtime does not glob arbitrary markdown files and execute them as prompts.
+- [ ] A skill version change is visible in the persisted diligence result.
+
+## 3. Shared contracts
+
+- [ ] Diligence request/result, stage, source, finding and open-item contracts validate and serialize to JSON.
+- [ ] Invalid workstream IDs and invalid enum values return a client validation error.
+- [ ] Monetary amounts require explicit currency; periods and entity/perimeter can be represented.
+- [ ] Document source refs require document identity and page and/or workbook sheet/cell location where available.
+- [ ] External evidence records require title/URL and published/retrieved dates where applicable.
+- [ ] Assumptions are explicitly labeled and cannot masquerade as document evidence.
+- [ ] CDD source grades (`S1`–`S4`) remain distinct from FDD support grades (`A`–`D`).
+- [ ] Accepted/reviewed finding validation enforces required rationale and provenance.
+- [ ] Shared contracts do not import service-layer packages.
+- [ ] Old payloads lacking new optional fields remain readable.
+
+Evidence:
+
+- Contract module:
+- Contract tests:
+- Example serialized request/result:
+
+## 4. Request routing, lifecycle, persistence
+
+- [ ] Omitted `diligence` means no new workstream execution and preserves legacy behavior.
+- [ ] `financial_dd` selects only the documented initial workstreams.
+- [ ] Optional CDD/LBO/SPA workstreams report `skipped` or `blocked` with a reason until implemented.
+- [ ] Missing prerequisites create open items and do not invent facts or silently mark a stage complete.
+- [ ] Stage statuses use the documented lifecycle and record timestamps/reasons/counts.
+- [ ] Diligence context is snapshotted at run creation; later user settings changes do not alter prior runs.
+- [ ] Retries/resumes produce stable stage and finding IDs without duplicating results.
+- [ ] Diligence result survives `RunState.to_dict()` serialization and Postgres rehydration.
+- [ ] Persistence has one documented source of truth; no unsynchronized duplicate JSON/table state exists.
+- [ ] Partial diligence failure does not corrupt or incorrectly change existing agent-run status.
+- [ ] Stage progress is visible through the existing progress mechanism or a documented compatible extension.
+
+Tests to inspect/run (adjust paths if code moved): `tests/agents/test_api.py`, `tests/agents/test_postgres_run_store.py`, `tests/agents/test_resumability.py`, `tests/agents/test_living_deal.py`, portal BFF run tests.
+
+## 5. Financial DD finding register
+
+- [ ] Existing adjustments map to findings while retaining original adjustment ULID, rule/agent IDs, source refs, confidence, period and amount.
+- [ ] Existing flags map to findings without inventing a financial impact or price destination.
+- [ ] Missing category/recurrence remains `unclassified`/unknown; free-text rationale is not parsed to manufacture structured facts.
+- [ ] Findings have stable IDs across replay and resume.
+- [ ] `AdjustedFinancials` output is unchanged by the finding mapping.
+- [ ] Finding amounts and price impacts use deterministic calculations only.
+- [ ] Deal multiple/EV/materiality absent → impact is `not_assessed` and an open item is emitted.
+- [ ] Source support, conclusion confidence, and reviewer status remain separate fields.
+- [ ] Unsupported or conflicting evidence is surfaced as unsupported/open rather than treated as negative proof.
+- [ ] FDD synthesis does not make an investment recommendation from confidence score alone.
+
+Tests to inspect/run: focused diligence finding tests, `tests/agents/test_bridge_invariant.py`, `tests/agents/test_contract.py`, `tests/agents/test_provenance.py`.
+
+## 6. Review API, authorization, audit
+
+- [ ] All new read and write routes verify the principal's access to the deal.
+- [ ] Cross-deal and cross-tenant access is rejected using repository-consistent 403/404 behavior.
+- [ ] Review PATCH can change only allowed review fields in the initial slice.
+- [ ] Generated amount, source refs, and model calculation cannot be silently edited through review endpoints.
+- [ ] Every review decision records actor, run, finding, previous status, new status and timestamp.
+- [ ] Audit events do not copy confidential raw document excerpts unnecessarily.
+- [ ] Duplicate review submissions are idempotent or produce a clear conflict response.
+- [ ] Review state is still present after service restart.
+- [ ] Audit trace resolves to the supporting uploaded source or external evidence record.
+
+Tests to inspect/run: new portal authorization tests, audit event tests, existing `tests/audit/` and `tests/portal/` suites.
+
+## 7. Data-room readiness and reconciliation
+
+- [ ] Checklist `received` remains distinct from `extracted`, `review_required`, and `reconciled`.
+- [ ] Original uploads remain encrypted, immutable, and content-hash idempotent.
+- [ ] Inventory can represent entity/perimeter, period, currency/units, language, information status, version and supersession when known.
+- [ ] Unknown metadata remains unknown and prompts review; it is not guessed.
+- [ ] Classification corrections and lifecycle changes are actor-attributed and audited.
+- [ ] Readiness identifies missing document groups/periods and produces actionable open items.
+- [ ] Each normalized value traces to original file and sheet/cell or page/table.
+- [ ] Account mappings record rule, confidence, reviewer, and source account label/code.
+- [ ] Low-confidence and high-value unmapped records appear in the review queue.
+- [ ] Tie-outs are deterministic and record inputs, tolerance, difference, pass/fail and exception.
+- [ ] Failed checks never alter source or normalized values silently.
+- [ ] Reliability verdict is computed from documented inputs and gates downstream claims.
+- [ ] Low reliability makes downstream conclusion/model conditional and identifies missing evidence.
+- [ ] Only file formats and layouts with tested adapters are claimed as supported.
+
+Minimum fixture set:
+
+- [ ] Balanced trial balance.
+- [ ] Unbalanced debit/credit totals.
+- [ ] Balance-sheet equation mismatch.
+- [ ] Missing period / partial year.
+- [ ] Duplicate or superseded workbook.
+- [ ] Ambiguous sign/scale needing review.
+- [ ] Tie-out difference that falls inside and outside configured tolerance.
+
+## 8. Report integration
+
+- [ ] Legacy output contracts remain valid when diligence data is absent.
+- [ ] Diligence section displays workflow/reliability status, reviewed findings, open items and citations.
+- [ ] Proposed findings are visually/status-labeled and are not represented as accepted conclusions.
+- [ ] Every displayed numeric diligence claim has a resolvable source citation or an explicit assumption label.
+- [ ] Report metadata records workflow/skill version, rules version and as-of date.
+- [ ] Existing request-list, coverage, flags and bridge content is reused without contradictory duplicates.
+- [ ] Template version is updated according to existing versioning rules.
+- [ ] PDF and Excel values agree with the canonical financial/model results.
+
+Tests to inspect/run: `tests/output/` report contract, citation, bridge, and one-page tests; output service API tests.
+
+## 9. LBO integration
+
+- [ ] Existing LBO engine is reused; no second model calculator exists in agents or diligence service.
+- [ ] Each model input records value, case, evidence/source ref, grade, assumption flag and override history.
+- [ ] Diligence EBITDA, net debt, NWC and capex inputs are sourced from reviewed schedules where available.
+- [ ] Missing inputs remain missing or explicitly assumed; seller figures are not silently used as lender inputs.
+- [ ] Cases distinguish sponsor, diligence, lender and downside assumptions where implemented.
+- [ ] User return hurdle and conventions are required inputs, not invented defaults.
+- [ ] Integrity checks include sources=uses, minimum cash/revolver behavior, nonnegative debt and basis consistency as supported by the model.
+- [ ] Sensitivities are generated by the model engine and reproducible.
+- [ ] Report and Excel exports agree and trace material assumptions to findings or documented assumptions.
+- [ ] Current DCF/LBO API compatibility tests pass.
+
+Tests to inspect/run: `tests/models/`, `tests/output/`, Excel export tests and model API tests.
+
+## 10. Commercial DD
+
+- [ ] CDD is optional and cannot block a financial-only run unless explicitly configured as required.
+- [ ] No configured external research provider yields `blocked`/`not_assessed` plus open items, not invented research.
+- [ ] External claims store source grade, title, URL, geography, definition, publication and retrieval dates.
+- [ ] Target code name is used for external queries; target identity and data-room contents are not sent externally.
+- [ ] Customer evidence uses anonymized IDs and records segment/sample selection and evidence date.
+- [ ] No customer call/survey evidence is generated unless user supplied it or the workflow actually performed and logged it.
+- [ ] Market size is separate from target revenue and bottom-up assumptions are inspectable.
+- [ ] Revenue plan drivers receive supported/partial/unsupported/not-assessed status with evidence.
+- [ ] Only reviewed commercial cases flow into FDD/LBO; otherwise dependency is explicit.
+
+## 11. SPA financial mechanics
+
+- [ ] SPA workstream requires deal side, jurisdiction, mechanism and client priorities.
+- [ ] Missing SPA document is reported as term-sheet-level guidance, not document review.
+- [ ] Each issue links to reviewed FDD findings and source evidence.
+- [ ] Net debt and NWC classifications are mutually exclusive; double-count checks run.
+- [ ] Quantified findings route to price/definitions; known uncertain risks to indemnity; unknown risks to warranty/open item, per explicit status.
+- [ ] Output is labeled as negotiation support for counsel, not legal advice.
+- [ ] Jurisdictional market practice is not asserted without dated support/counsel confirmation.
+
+## 12. Security, privacy, and operations
+
+- [ ] Deal/tenant access checks cover every new endpoint and persisted record.
+- [ ] Raw financial files remain encrypted and are never included in logs/prompts beyond approved paths.
+- [ ] External research path blocks confidential document contents and target-identifying queries.
+- [ ] Audit log captures state changes without unnecessary personal or confidential content.
+- [ ] Feature flags/configuration have safe defaults and documented rollback.
+- [ ] Usage/billing continues to derive from existing screening/full mode; diligence stream selection does not change price unintentionally.
+- [ ] Metrics expose stage duration, blocked/partial rates, evidence coverage and overrides without logging source excerpts.
+- [ ] Migration/init scripts work for both fresh installs and existing installations; rollback path is documented.
+- [ ] Operational docs cover supported formats, provider setup, secrets, migration and disable/rollback procedure.
+
+## 13. Evaluation and regression
+
+- [ ] `make demo-real` or the supported Wirecard regression path still produces its documented results.
+- [ ] Synthetic fixtures are labeled synthetic and are not cited as proof of real extraction accuracy.
+- [ ] Add cases for missing documents, conflicting statements, multi-entity data, seasonality, commercial plan gaps and SPA price mechanics.
+- [ ] Evaluate factual statements against source refs; no unsupported headline claims.
+- [ ] Evaluate each workstream for correctly blocked/not-assessed outcomes as well as successful outputs.
+- [ ] Verify deterministic calculations produce identical results for the same inputs and version.
+- [ ] Verify run replay/version diff explains changed findings and distinguishes document-set changes from reviewer edits.
+
+### Finding quality rubric
+
+Score each sampled finding from 0 to 2 in each dimension: `0 = fail`, `1 = partial`, `2 = pass`. Evaluate a representative sample across each implemented workstream, including at least one positive finding, one conflicting/ambiguous case, and one missing-evidence case. Record the source evidence and reviewer rationale for each score.
+
+| Dimension | 0 — Fail | 1 — Partial | 2 — Pass |
+|---|---|---|---|
+| Factual accuracy | Claim conflicts with source or calculation | Mostly right but omits a relevant qualification | Claim matches source and deterministic calculations |
+| Citation support | No resolvable source or cited source does not support claim | Citation is relevant but incomplete (e.g. missing page/sheet or weak linkage) | Source resolves and directly supports the claim, with precise location where available |
+| Evidence grading | Grade missing or materially misapplied | Grade plausible but rationale incomplete | Grade follows the skill definition and evidence is distinguished from judgment |
+| Missing/conflicting data handling | Invents a value or suppresses conflict | Notes uncertainty but fails to state consequence/open item | Marks not assessed or disputed, explains impact, and requests specific evidence |
+| Conclusion follows evidence | Recommendation/status is unsupported or overconfident | Direction is plausible but not calibrated to evidence limits | Conclusion is proportionate to evidence, confidence, and unresolved exceptions |
+| Audit/reproducibility | Cannot reconstruct who/what produced the finding | Partial lineage or version information | Actor, run, skill/rules version, inputs, review changes, and sources are traceable |
+
+- [ ] Rubric sample includes every implemented workstream and all three evidence conditions above.
+- [ ] No finding scores 0 for factual accuracy, citation support, or missing/conflicting data handling at release.
+- [ ] Mean score is at least 10/12 per sampled workstream; any lower score has an owner and remediation before enabling that workstream by default.
+- [ ] Reviewers score independently on an initial overlap sample; disagreements are resolved and rubric wording updated before broad rollout.
+- [ ] Preserve anonymized evaluation fixtures and rubric results by workflow version so regressions can be compared.
+
+### End-to-end financial DD acceptance scenario
+
+Run this against an isolated test environment with a small synthetic fixture data room. Keep fixture files labeled synthetic; do not use production customer data.
+
+- [ ] Create a deal and upload a fixture containing at least one financial statement, one supporting schedule, and one deliberately missing expected document.
+- [ ] Confirm raw uploads are encrypted/stored once and the inventory marks documents received, with the missing item represented as an open request.
+- [ ] Start a `financial_dd` workflow and capture the returned run ID and context snapshot.
+- [ ] Confirm extraction provenance reaches the page or workbook location and the readiness/tie-out stage reports its actual result, including any seeded exception.
+- [ ] Confirm FDD findings derive from the resulting `AdjustedFinancials` and source evidence; the bridge remains unchanged by diligence synthesis.
+- [ ] Review one proposed finding through the deal-scoped review endpoint and verify the actor/status change appears in the audit trail.
+- [ ] Restart the owning service or construct a fresh store against the same test database; reload the run and confirm the finding, review decision, stages, and source refs persist.
+- [ ] Generate the report after restart and confirm the reviewed finding and citation render, the missing document remains disclosed, and no unsupported claim is presented as verified.
+- [ ] Attempt to access the same run/finding as a principal from another tenant and confirm access is denied.
+- [ ] Repeat the same run request or resume it and confirm no duplicate findings, adjustments, or review audit entries are created.
+
+Record fixture name, run ID, restart method, generated report artifact, expected vs actual tie-out, and test command/results:
+
+```text
+<fixture>:
+<run_id>:
+<restart method>:
+<report artifact>:
+<tie-out expected / actual>:
+<tests and result>:
+```
+
+## 14. Release decision
+
+- [ ] All acceptance criteria for the shipped milestones are complete.
+- [ ] Required unit, API, integration, persistence, authorization, and regression suites pass.
+- [ ] Infra-gated tests are either run or explicitly recorded as unverified with an owner and follow-up.
+- [ ] No high-severity security, provenance, arithmetic, or tenant-isolation issues remain open.
+- [ ] Skill catalog accurately distinguishes implemented, skipped, blocked and enabled capabilities.
+- [ ] User-facing reports do not overstate unsupported capabilities.
+- [ ] Release notes state supported source formats and limitations.
+
+**Decision:** `GO` / `NO-GO` / `GO WITH FOLLOW-UP`
+**Unresolved items and owner:**
+
+## 15. Codex Luna verification report template
+
+```text
+Plan milestones verified:
+Code paths inspected:
+Tests run:
+Tests passed / failed / skipped:
+Persistence and migration checks:
+Authorization and audit checks:
+Manual or fixture-based evidence:
+Known limitations:
+Unchecked checklist items:
+Release recommendation:
+```
