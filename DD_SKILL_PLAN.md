@@ -5,6 +5,7 @@
 **Goal:** Integrate the five playbooks in `research/skills/` into Fany's existing product flow, preserving current API behavior and keeping all financial arithmetic deterministic and traceable.
 
 **Status:** Implementation plan; no code changes are included in this document.
+**Baseline:** re-verified against the code at commit `a9116ff` (2026-12-25, see `report.md`); corrections applied inline in §2, §4.1, and Milestones 0, 2, 3, 4, 6, and 12.
 
 ## 1. Product and implementation decision
 
@@ -27,7 +28,7 @@ Keep `screening` and existing `full` run behavior unchanged. Introduce a separat
 
 1. `services/portal/src/fany_portal/api/app.py` exposes deal-scoped upload, run, progress, evidence, audit, model, and report endpoints. It resolves user analysis defaults and merges them into the `/bff/agents/run` body. `services/portal/src/fany_portal/clients.py` forwards requests to internal services.
 2. `services/ingestion/src/fany_ingestion/registry.py` creates/validates deals, encrypts raw uploads, deduplicates by SHA-256 per deal, records classification, and updates the document checklist. `services/ingestion/src/fany_ingestion/models.py` currently classifies a small set of document kinds. Checklist `received` means a file arrived; it does not mean extraction or financial tie-out passed.
-3. Extraction emits financial entities in `services/graph/src/fany_graph/extraction/models.py`, including `LineItem`, `Footnote`, `Disclosure`, `ManagementStatement`, and `ExternalSignal`. Financial line items carry document/page provenance. Graph storage, IFRS normalization, and cross-document linking live in `services/graph`.
+3. Extraction emits financial entities in `services/graph/src/fany_graph/extraction/models.py`, including `ExtractedLineItem`, `ExtractedFootnote`, `ExtractedDisclosure`, `ExtractedManagementStatement`, and `ExtractedExternalSignal`, each carrying a `Provenance` record (`source_document_ulid`, `page`, optional `bbox`). Graph storage, IFRS normalization, and cross-document linking live in `services/graph`.
 4. `services/agents/src/fany_agents/api/app.py` validates `RunRequest`, handles screening policy, invokes `AgentsRunner`, records versions and run outputs, and serves `/agents/run`. The portal's `/bff/agents/run` is currently synchronous from the caller's perspective.
 5. `services/agents/src/fany_agents/harness/runner.py` loads a deal graph slice and rule outputs, rejects a run with no extracted financial line items, then invokes `RouterGraph`. The router plans and dispatches revenue, expense, working-capital, balance-sheet and management specialists, aggregates confidence, and finalizes `AdjustedFinancials`.
 6. `packages/fany-config/src/fany_config/adjusted_financials.py` is the canonical accounting result. Its adjustments and flags have ULIDs, rule/agent provenance, source refs, confidence and recurrence metadata. It must remain the sole source of adjusted EBITDA; diligence narrative must not mutate it.
@@ -36,12 +37,12 @@ Keep `screening` and existing `full` run behavior unchanged. Introduce a separat
 
 ### Existing persistence and workflow details that affect implementation
 
-- Agent runs are represented by `RunState` in `services/agents/src/fany_agents/harness/state.py`. The Postgres backend stores `RunState.to_dict()` in `agent_runs.payload`; only fields included by `to_dict()` survive restart. New diligence data must not be added only to an in-memory attribute.
+- Agent runs are represented by `RunState` in `services/agents/src/fany_agents/harness/state.py`. The Postgres backend stores `RunState.to_dict()` in `agent_runs.payload` (`infra/init/agents_schema.sql`); only fields included by `to_dict()` survive restart — currently `run_id`, `deal_id`, `status`, `started_at`, `finished_at`, `dispatched`, `failed_agents`, `results_count`, `adjusted_financials`, `confidence`, `transitions`. `graph_slice`, `rule_adjustments`, `rule_flags`, `plan`, and `results` are not persisted. New diligence data (request snapshot and result) must be added to `to_dict()` explicitly and must not live only in an in-memory attribute.
 - Run progress has its own stage tracker/progress sink and already emits upstream stages and specialist events. Add diligence stages there or through the diligence response contract; do not invent a second incompatible progress system.
 - Run version snapshots and diffs exist (`services/agents/src/fany_agents/versions.py`, `packages/fany-config/src/fany_config/analysis_version.py` and `analysis_diff.py`). Any new result affecting comparison must decide whether it belongs in version snapshots/diffs.
 - Audit trail and trace resolution are in `services/audit`; every new reviewed finding, status change, override and generated report must be attributable to an actor/run and preserve source refs.
 - Settings defaults are fetched by the BFF, but a historical run must snapshot the effective context. Later settings changes must not rewrite earlier analysis.
-- Integrations has data-room connector models under `deferred/integrations`; this is connector management/import, not the normalized financial dataset and reconciliation engine. Avoid duplicating connector behavior.
+- Data-room connector models live in the repo-root package `deferred/integrations/src/fany_integrations` (own schema: `infra/init/integrations_schema.sql`); there is no `services/integrations` runtime service. This is connector management/import, not the normalized financial dataset and reconciliation engine. Avoid duplicating connector behavior.
 - The output service already has request-list, screening, meeting-pack and report generators. Reuse those where contracts fit; do not add a new report service.
 - `research/initial/duediligence/SKILL.md` duplicates the `financial-due-diligence` skill name. Before runtime prompt/catalog wiring, compare it and select one canonical source.
 
@@ -76,6 +77,8 @@ Extend the existing run request additively with optional `diligence` fields; kee
       "currency": "EUR",
       "accounting_framework": "IFRS",
       "periods": ["FY2023", "FY2024", "LTM2025-09"],
+      "deal_multiple": null,
+      "enterprise_value": null,
       "materiality": {"amount": null, "percent_ebitda": 0.025},
       "investment_thesis": null
     }
@@ -85,7 +88,9 @@ Extend the existing run request additively with optional `diligence` fields; kee
 
 Initial accepted `workflow` values: `financial_dd`, `full_dd`; supported workstreams: `data_room`, `financial_dd`, `commercial_dd`, `lbo_review`, `spa_review`. Omitted `diligence` means legacy behavior. Unsupported workstream IDs return a validation error. Do not initially accept arbitrary custom prompt IDs.
 
-Context should be a typed Pydantic model. Use enums for perspective, workflow and statuses. Validate currency/period formats only as strictly as existing project conventions permit; avoid implementing broad money-format parsing inside this task.
+These five request IDs are the canonical workstream catalog IDs (Milestone 3 must register exactly these, not a second ID set). Each maps to one skill source: `data_room` → `research/skills/data-room-ingestion` (skill `data-room-ingestion`), `financial_dd` → `financial-due-diligence`, `commercial_dd` → `commercial-due-diligence`, `lbo_review` → `lbo-modeling`, `spa_review` → `spa-financial-mechanics`.
+
+Context should be a typed Pydantic model. Use enums for perspective, workflow and statuses. `deal_multiple` and `enterprise_value` are the valuation inputs consumed by the deterministic impact/materiality math (Milestone 4.4); when null, amount impacts stay `not_assessed`. Validate currency/period formats only as strictly as existing project conventions permit; avoid implementing broad money-format parsing inside this task.
 
 ### 4.2 Result contract
 
@@ -125,7 +130,7 @@ Each task should be one small commit that leaves the app working. Keep the liste
 
 **Deliverable:** one chosen FDD playbook source and a checked-in integration inventory.
 
-1. Compare `research/skills/financial-due-diligence/SKILL.md` with `research/initial/duediligence/SKILL.md`; preserve history, but mark one canonical source and remove/rename duplicate skill metadata so a loader cannot resolve two same-named skills. Do not delete useful content without merging it.
+1. Confirm exactly one canonical `financial-due-diligence` source exists. The historical duplicate `research/initial/duediligence/SKILL.md` was already removed in commit `a9116ff`; only the five `research/skills/*/SKILL.md` files remain, with unique `name:` frontmatter. Keep this as a verification plus loader-guard step (reject resolving two same-named skills) rather than a dedup task.
 2. Add `research/skills/README.md` describing each skill's ID, version, owner scope, prerequisites, inputs/outputs, runtime status (`reference_only` initially), and confidentiality/external-research boundaries.
 3. Record the current endpoint and service flow in that README or this plan: BFF upload/run → ingestion/graph/rules → agent router → AdjustedFinancials → models/output/audit.
 
@@ -148,7 +153,7 @@ Each task should be one small commit that leaves the app working. Keep the liste
 
 1. Add optional typed `diligence` request to `RunRequest`; reject unsupported workstream IDs. Preserve current request default and billing `mode` behavior.
 2. Snapshot validated request context and selected workstreams into `RunState` before execution.
-3. Add optional result field to `RunState`, `to_dict()`, hydration and update methods. Preserve reads of old payloads where the field is absent.
+3. Add the optional diligence request snapshot and result to `RunState`, `to_dict()` (which currently persists only the eleven fields listed in §2), hydration and update methods. Preserve reads of old payloads where the fields are absent.
 4. Extend `RunResponse` additively. Ensure GET run endpoints return the same optional field after completion/restart.
 5. Pass the diligence request through BFF merged settings while preventing settings defaults from overwriting explicit run context. Keep all deal ACL checks.
 
@@ -158,8 +163,8 @@ Each task should be one small commit that leaves the app working. Keep the liste
 
 **Files:** `services/agents/src/fany_agents/diligence/{__init__.py,catalog.py,planner.py,runner.py}` plus tests under `tests/agents/diligence/`.
 
-1. Register the five stable IDs and versions: `data_room_ingestion`, `financial_due_diligence`, `commercial_due_diligence`, `lbo_modeling`, `spa_financial_mechanics`. Store source path, scope, prerequisites, output schema, external-data policy and rollout status in code.
-2. Initial execution support: `data_room_ingestion` readiness assessment and `financial_due_diligence` synthesis only. Mark CDD/LBO/SPA `skipped` with reason `not_enabled_in_phase`, not complete or silently omitted.
+1. Register the five stable workstream IDs from §4.1 (`data_room`, `financial_dd`, `commercial_dd`, `lbo_review`, `spa_review`) with versions, and record each entry's skill source slug (`data-room-ingestion`, `financial-due-diligence`, `commercial-due-diligence`, `lbo-modeling`, `spa-financial-mechanics`), source path, scope, prerequisites, output schema, external-data policy and rollout status in code.
+2. Initial execution support: `data_room` readiness assessment and `financial_dd` synthesis only. Mark CDD/LBO/SPA `skipped` with reason `not_enabled_in_phase`, not complete or silently omitted.
 3. Planner rules: no `diligence` request means no new work; `financial_dd` selects data room + FDD; `full_dd` selects those plus requested optional streams; prerequisites unavailable means `blocked` and an `OpenItem`.
 4. Execute the planner after existing graph/rule inputs resolve and before final response synthesis. Do not change specialist routing or adjustment deduplication.
 5. Emit stage transitions through the existing progress mechanism. Ensure failures yield a partial/failed diligence result without changing the existing agent run status semantics unless the financial computation itself fails.
@@ -171,10 +176,10 @@ Each task should be one small commit that leaves the app working. Keep the liste
 
 **Files:** `services/agents/src/fany_agents/diligence/financial_dd.py`, `runner.py`, shared contract module; tests under `tests/agents/diligence/` and existing bridge tests.
 
-1. Convert existing `AdjustedFinancials.adjustments` and `.flags` into proposed findings, preserving adjustment/flag ULIDs, source refs, agent/rule IDs, confidence, period and amount.
-2. Map known adjustment categories only when supported by structured fields/rule metadata. Do not infer recurrence/category from rationale text. Unknown category becomes `unclassified`.
+1. Convert existing `AdjustedFinancials.adjustments` and `.flags` into proposed findings, preserving adjustment/flag ULIDs, source refs, agent/rule IDs, confidence, period and amount. `AdjustmentLine` today carries `ulid`, `deal_id`, `line_item_ulid`, `delta_amount`, `rationale`, `confidence`, `ifrs_ref`, `rule_id`, `rule_version`, `agent_name`, `source_refs` (plain strings), `impact_estimate`, and `one_off`; `FlagLine` carries `ulid`, `deal_id`, `target_ulid`, `category`, `materiality`, `confidence`, `recommended_verification`, plus the same provenance fields.
+2. Map known adjustment categories only when supported by structured fields or rule metadata — `AdjustmentLine` has no category field today (only `one_off` and `rule_id`/`rule_version`), so category defaults to `unclassified` unless rule metadata supplies one. Do not infer recurrence/category from rationale text.
 3. Map flags to `monitor`/`not_assessed` destinations unless a structured rule explicitly specifies a price destination. Do not invent price impacts.
-4. Add deterministic materiality calculation only when required inputs (deal multiple/EV/materiality threshold) are supplied. Otherwise leave amount impact `not_assessed` with a concrete open item.
+4. Add deterministic materiality calculation only when required inputs are supplied (`context.deal_multiple`, `context.enterprise_value`, `context.materiality`). Otherwise leave amount impact `not_assessed` with a concrete open item.
 5. Produce initial conclusion status from evidence coverage, extraction/reconciliation state and current confidence, without introducing new investment recommendation heuristics.
 6. Keep finding IDs stable across a resumed run: use source adjustment/flag ULID or a documented deterministic key. Never generate duplicate finding IDs on retry.
 
@@ -197,7 +202,7 @@ Each task should be one small commit that leaves the app working. Keep the liste
 **Files:** `services/ingestion/src/fany_ingestion/models.py`, `registry.py`, `app.py`; existing ingestion migrations/schema; portal workspace/checklist; tests `tests/ingestion/` and portal coverage tests.
 
 1. Extend inventory metadata additively: entity/perimeter, reporting period, currency, units, language, information status, version/superseded-by, reviewer-corrected document kind. Keep nulls valid for unknown metadata.
-2. Add lifecycle states separate from checklist: `uploaded`, `classified`, `extracted`, `review_required`, `reconciled`, `failed`. Do not overload existing checklist enum; checklist describes expected-vs-received only.
+2. Add lifecycle states separate from checklist: `uploaded`, `classified`, `extracted`, `review_required`, `reconciled`, `failed`. Extend the existing `documents.status` column (currently a free string defaulting to `received`, with `extracted_at` and `classification_confidence` alongside); do not overload the `documents_checklist.status` enum (`missing`, `requested`, `received`, `not_applicable`), which describes expected-vs-received only.
 3. Implement a readiness assessor that reads existing document rows/checklist and reports coverage by required document group, unknown classifications and missing periods. Use configurable templates keyed by engagement type; no account balances are inferred here.
 4. Generate `OpenItem` request entries for missing/uncertain files and expose them through existing request-list endpoint where possible.
 5. Preserve raw document bytes, encryption and content-hash idempotency. Metadata edits and lifecycle transitions are auditable.
@@ -268,7 +273,7 @@ Each task should be one small commit that leaves the app working. Keep the liste
 
 ### Milestone 12 — Rollout and skill runtime versioning
 
-1. Keep all optional workstreams behind existing feature-flag/config conventions until evaluation passes.
+1. Keep all optional workstreams behind the existing `fany_config.settings.Settings` env-driven configuration (pydantic-settings, validated at boot) until evaluation passes.
 2. Package prompt templates only after each workstream has stable input/output contracts. Store prompt version and source skill version in every result.
 3. Add organization-level enablement and usage/billing decisions separately; do not make `workstream` affect existing screening/full billable product until intentionally specified.
 4. Add operational metrics for stage duration, blocked/partial rates, evidence coverage, and review overrides without recording source excerpts.

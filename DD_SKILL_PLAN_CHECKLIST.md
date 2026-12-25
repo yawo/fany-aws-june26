@@ -29,7 +29,7 @@ Record commands/results:
 
 ## 2. Skill source and catalog
 
-- [ ] Exactly one canonical `financial-due-diligence` source exists, or the legacy duplicate has a documented distinct purpose and name.
+- [ ] Exactly one canonical `financial-due-diligence` source exists, or the legacy duplicate has a documented distinct purpose and name. (Baseline: the duplicate `research/initial/duediligence/SKILL.md` was already removed in commit `a9116ff`; this check is a regression guard.)
 - [ ] All five skills have stable IDs, versions, owners, prerequisites, inputs, outputs, and confidentiality policy.
 - [ ] Catalog records which skills are reference-only, implemented, blocked, or enabled.
 - [ ] Runtime does not glob arbitrary markdown files and execute them as prompts.
@@ -101,7 +101,7 @@ Tests to inspect/run: new portal authorization tests, audit event tests, existin
 
 ## 7. Data-room readiness and reconciliation
 
-- [ ] Checklist `received` remains distinct from `extracted`, `review_required`, and `reconciled`.
+- [ ] Checklist `received` remains distinct from `extracted`, `review_required`, and `reconciled`. (Lifecycle states extend `documents.status`; `documents_checklist.status` stays `missing`/`requested`/`received`/`not_applicable`.)
 - [ ] Original uploads remain encrypted, immutable, and content-hash idempotent.
 - [ ] Inventory can represent entity/perimeter, period, currency/units, language, information status, version and supersession when known.
 - [ ] Unknown metadata remains unknown and prompts review; it is not guessed.
