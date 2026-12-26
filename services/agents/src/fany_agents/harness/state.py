@@ -39,6 +39,11 @@ class RunState:
     failed_agents: list[str] = field(default_factory=list)
     adjusted_financials: dict[str, Any] | None = None
     confidence: float | None = None
+    # DD M2: immutable diligence request snapshot + generated result.
+    # Persisted via to_dict() (single source of truth: agent_runs.payload);
+    # absent/None on legacy runs so their payload shape is unchanged.
+    diligence_request: dict[str, Any] | None = None
+    diligence_result: dict[str, Any] | None = None
     transitions: list[dict[str, Any]] = field(default_factory=list)
 
     def record_transition(self, event: str, **extra: Any) -> dict[str, Any]:
@@ -47,7 +52,7 @@ class RunState:
         return transition
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "run_id": self.run_id,
             "deal_id": self.deal_id,
             "status": self.status,
@@ -60,6 +65,11 @@ class RunState:
             "confidence": self.confidence,
             "transitions": list(self.transitions),
         }
+        if self.diligence_request is not None:
+            payload["diligence_request"] = self.diligence_request
+        if self.diligence_result is not None:
+            payload["diligence_result"] = self.diligence_result
+        return payload
 
 
 class RunStore:
@@ -213,6 +223,8 @@ def _run_state_from_payload(payload: dict[str, Any]) -> RunState:
         finished_at=payload.get("finished_at"),
         adjusted_financials=payload.get("adjusted_financials"),
         confidence=payload.get("confidence"),
+        diligence_request=payload.get("diligence_request"),
+        diligence_result=payload.get("diligence_result"),
     )
     for t in payload.get("transitions", []):
         state.transitions.append(dict(t))

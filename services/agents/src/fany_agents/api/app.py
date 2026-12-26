@@ -21,6 +21,7 @@ from fany_config import (
     AdjustedFinancials,
     AnalysisVersion,
     DealMode,
+    DiligenceRequest,
     ScreeningPolicy,
     diff_analyses,
     document_set_hash,
@@ -102,6 +103,13 @@ class RunRequest(BaseModel):
             "blast radius is too wide or a type is unknown)."
         ),
     )
+    diligence: DiligenceRequest | None = Field(
+        default=None,
+        description=(
+            "Optional due-diligence workflow (DD plan §4.1). Separate from "
+            "billing mode; omitted = legacy behaviour."
+        ),
+    )
     detect_changed_documents: bool = Field(
         default=False,
         description=(
@@ -123,6 +131,7 @@ class RunResponse(BaseModel):
     finished_at: str | None
     mode: str = "full"
     deal_credit_fraction: float = 1.0
+    diligence: dict[str, Any] | None = None
 
 
 class RunDetailResponse(BaseModel):
@@ -137,6 +146,8 @@ class RunDetailResponse(BaseModel):
     adjusted_financials: dict[str, Any] | None
     confidence: float | None
     transitions: list[dict[str, Any]]
+    diligence_request: dict[str, Any] | None = None
+    diligence_result: dict[str, Any] | None = None
 
 
 def _default_benchmark_sink() -> Any | None:
@@ -361,6 +372,7 @@ def create_app(
             # LLM tier (a tier re-route must never change what a run bills as).
             product="screening" if policy.is_screening else "full",
             progress_sink=_progress_sink,
+            diligence=body.diligence,
         )
 
     def _progress_sink(run_id: str, stage: str, **detail: Any) -> None:
@@ -437,7 +449,7 @@ def create_app(
             document_type_hashes=document_type_hashes(fp_slice.get("nodes", [])),
         )
 
-    @app.post("/agents/run", response_model=RunResponse, status_code=201)
+    @app.post("/agents/run", response_model=RunResponse, status_code=201, response_model_exclude_none=True)
     async def start_run(
         body: RunRequest,
         deal_id: Annotated[str, "Deal ULID to run the pipeline for"],
@@ -456,9 +468,10 @@ def create_app(
             finished_at=state.finished_at,
             mode=body.mode,
             deal_credit_fraction=policy.deal_credit_fraction,
+            diligence=getattr(state, "diligence_result", None),
         )
 
-    @app.post("/deals/{deal_id}/upgrade", response_model=RunResponse, status_code=201)
+    @app.post("/deals/{deal_id}/upgrade", response_model=RunResponse, status_code=201, response_model_exclude_none=True)
     async def upgrade_to_full(deal_id: str, body: RunRequest | None = None) -> RunResponse:
         """AGENTS_24: promote a screening deal to a full FDD run.
 
@@ -504,9 +517,10 @@ def create_app(
             finished_at=state.finished_at,
             mode="full",
             deal_credit_fraction=ScreeningPolicy.upgrade_credit_fraction(),
+            diligence=getattr(state, "diligence_result", None),
         )
 
-    @app.get("/agents/runs/{run_id}", response_model=RunDetailResponse)
+    @app.get("/agents/runs/{run_id}", response_model=RunDetailResponse, response_model_exclude_none=True)
     async def get_run(run_id: str) -> RunDetailResponse:
         state = _runner().get_run(run_id)
         if state is None:

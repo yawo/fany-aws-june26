@@ -729,6 +729,10 @@ def create_app(
         except Exception as exc:
             log.warning("settings fan-out failed for analysis_defaults: %s", exc)
         merged = {**defaults, **(body or {})}
+        # DD M2: an explicit per-run diligence object is the run's snapshot;
+        # settings defaults must never overwrite or partially merge into it.
+        if body and "diligence" in body:
+            merged["diligence"] = body["diligence"]
         return _agents().start_run(deal_id, body=merged or None)
 
     @app.get("/bff/agents/runs/{run_id}")
