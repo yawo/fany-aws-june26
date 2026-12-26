@@ -357,6 +357,8 @@ class DiligenceSection(BaseModel):
     findings: list[DiligenceFindingRow] = Field(default_factory=list)
     open_items: list[DiligenceOpenItemRow] = Field(default_factory=list)
     finding_counts: dict[str, int] = Field(default_factory=dict)
+    # M9+: one honest summary line per optional workstream assessment.
+    workstream_summaries: list[str] = Field(default_factory=list)
 
 
 class OutputContext(BaseModel):

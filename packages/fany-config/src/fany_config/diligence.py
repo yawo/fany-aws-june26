@@ -149,6 +149,9 @@ class DiligenceRequest(BaseModel):
     workflow: DiligenceWorkflow = DiligenceWorkflow.FINANCIAL_DD
     workstreams: list[WorkstreamId] = Field(default_factory=list)
     context: DiligenceContext = Field(default_factory=DiligenceContext)
+    # M9: optional LBO review inputs; omitted = inputs assessed from the
+    # run's adjusted financials + accepted findings only, gaps reported.
+    model_inputs: ModelInputs | None = None
 
     @field_validator("workstreams")
     @classmethod
@@ -263,6 +266,123 @@ class DiligenceFinding(BaseModel):
         return self
 
 
+class ModelCase(StrEnum):
+    """Named LBO assumption cases (M9). Sponsor/lender figures stay labelled."""
+
+    SPONSOR = "sponsor"
+    DILIGENCE = "diligence"
+    LENDER = "lender"
+    DOWNSIDE = "downside"
+
+
+class InputOverride(BaseModel):
+    """One recorded override of a model input value (M9 provenance)."""
+
+    actor: str
+    reason: str
+    previous_value: float | None = None
+    new_value: float
+    at: datetime = Field(default_factory=_now)
+
+
+class ModelInputProvenance(BaseModel):
+    """Provenance envelope for one model input (plan M9.1).
+
+    A value is either sourced (finding/document refs), an explicit labelled
+    assumption, or a system-derived figure. It can never silently be a
+    seller number relabelled as a diligence/lender input.
+    """
+
+    name: str
+    value: float | None = None
+    currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
+    period: str | None = None
+    case: ModelCase = ModelCase.DILIGENCE
+    source_kind: SourceKind = SourceKind.SYSTEM
+    finding_id: str | None = None
+    source_refs: list[DiligenceSourceRef] = Field(default_factory=list)
+    support_grade: FddSupportGrade | None = None
+    assumption_label: str | None = None
+    override_history: list[InputOverride] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _check_provenance(self) -> ModelInputProvenance:
+        if self.source_kind is SourceKind.ASSUMPTION and not self.assumption_label:
+            raise ValueError("assumption model input requires an explicit assumption_label")
+        if self.finding_id and not self.source_refs:
+            raise ValueError("finding-sourced model input requires source refs")
+        if self.value is not None and self.name in _MONETARY_MODEL_INPUTS and not self.currency:
+            raise ValueError(f"monetary model input {self.name!r} requires an explicit currency")
+        return self
+
+
+_MONETARY_MODEL_INPUTS = frozenset(
+    {"adjusted_ebitda", "net_debt", "nwc", "capex", "enterprise_value", "minimum_cash", "cash"}
+)
+
+
+class ModelInputs(BaseModel):
+    """User-supplied LBO review inputs (additive request object, M9).
+
+    Every field is optional: missing stays missing and is reported, never
+    defaulted to seller figures. ``inputs`` carries reviewed schedules
+    (net debt / NWC / capex / EBITDA) with provenance envelopes.
+    """
+
+    case: ModelCase = ModelCase.DILIGENCE
+    currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
+    target_irr_hurdle: float | None = Field(default=None, ge=-1, le=5)
+    entry_multiple: float | None = Field(default=None, gt=0)
+    debt_pct: float | None = Field(default=None, ge=0, le=1)
+    debt_rate: float | None = Field(default=None, ge=0, le=1)
+    growth: float | None = Field(default=None, ge=-1, le=5)
+    hold_years: int | None = Field(default=None, ge=1, le=15)
+    fees: float | None = Field(default=None, ge=0)
+    minimum_cash: float | None = Field(default=None, ge=0)
+    sources: dict[str, float] = Field(default_factory=dict)
+    uses: dict[str, float] = Field(default_factory=dict)
+    inputs: list[ModelInputProvenance] = Field(default_factory=list)
+
+
+class IntegrityCheckResult(BaseModel):
+    check_id: str
+    status: str  # pass | fail | not_assessed
+    detail: str = ""
+    expected: float | None = None
+    actual: float | None = None
+
+
+class SensitivityPoint(BaseModel):
+    driver: str
+    driver_value: float
+    irr: float | None = None
+    moic: float | None = None
+
+
+class ModelAssessment(BaseModel):
+    """LBO review verdict (M9): gating + provenance, not a second calculator.
+
+    IRR/MOIC fields are populated only by the models service running the
+    existing LBO engine; the agents workstream reports input readiness and
+    the reliability gate, with ``irr``/``moic`` left ``None``.
+    """
+
+    status: str = "not_assessed"  # complete | partial | blocked | not_assessed
+    case: ModelCase = ModelCase.DILIGENCE
+    reliability_gate: str = "not_assessed"  # high | partial | low | not_assessed
+    conditional: bool = False
+    conditional_reasons: list[str] = Field(default_factory=list)
+    inputs: list[ModelInputProvenance] = Field(default_factory=list)
+    missing_inputs: list[str] = Field(default_factory=list)
+    integrity_checks: list[IntegrityCheckResult] = Field(default_factory=list)
+    sensitivities: list[SensitivityPoint] = Field(default_factory=list)
+    target_irr_hurdle: float | None = None
+    hurdle_met: bool | None = None
+    irr: float | None = None
+    moic: float | None = None
+    engine: str | None = None
+
+
 class OpenItem(BaseModel):
     """Missing document/data/decision that blocks or weakens a workstream."""
 
@@ -317,10 +437,15 @@ class DiligenceResult(BaseModel):
     # (legacy runs and runs without workbook reconciliation).
     reconciliation_assessment: ReconciliationAssessment | None = None
     commercial_case: dict[str, Any] | None = None
-    model_assessment: dict[str, Any] | None = None
+    # M9: typed LBO gating/provenance verdict; None when lbo_review absent.
+    model_assessment: ModelAssessment | None = None
     spa_issues: list[dict[str, Any]] | None = None
     generated_at: datetime = Field(default_factory=_now)
 
+
+# DiligenceRequest references ModelInputs (defined below it for source-ref
+# ordering); resolve the forward reference now that all contracts exist.
+DiligenceRequest.model_rebuild()
 
 __all__ = [
     "DILIGENCE_SCHEMA_VERSION",
@@ -337,7 +462,14 @@ __all__ = [
     "DiligenceWorkflow",
     "FddSupportGrade",
     "FindingStatus",
+    "InputOverride",
+    "IntegrityCheckResult",
     "MaterialityContext",
+    "ModelAssessment",
+    "ModelCase",
+    "ModelInputProvenance",
+    "ModelInputs",
+    "SensitivityPoint",
     "OpenItem",
     "OpenItemStatus",
     "PriceDestination",

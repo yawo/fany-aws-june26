@@ -863,6 +863,8 @@ class PackRenderer:
         tbl = Table(meta, colWidths=[width * 0.3, width * 0.7])
         tbl.setStyle(self._kv_style())
         blocks.append(tbl)
+        for summary in getattr(section, "workstream_summaries", []):
+            blocks.append(Paragraph(self._escape(summary), s["body"]))
         blocks.append(Spacer(1, 6))
         blocks.append(Paragraph(L["dd_findings"], s["h2"] if "h2" in s else s["body"]))
         rows: list[list[Any]] = [[L["dd_status"], L["category"], L["dd_amount"], L["dd_citations"]]]
