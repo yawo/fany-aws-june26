@@ -63,7 +63,7 @@ CATALOG: dict[WorkstreamId, WorkstreamSpec] = {
         prerequisites=("plan_drivers", "external_evidence"),
         output_schema="commercial_case",
         external_data_policy="code_name_only",
-        rollout_status="not_enabled_in_phase",
+        rollout_status="enabled",
     ),
     WorkstreamId.LBO_REVIEW: WorkstreamSpec(
         workstream=WorkstreamId.LBO_REVIEW,

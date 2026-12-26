@@ -86,10 +86,13 @@ def test_execute_complete_and_skipped_optional() -> None:
     by_ws = {s.workstream: s for s in result.stages}
     assert by_ws[WorkstreamId.DATA_ROOM].status is StageStatus.COMPLETE
     assert by_ws[WorkstreamId.FINANCIAL_DD].status is StageStatus.COMPLETE
-    for ws in (WorkstreamId.COMMERCIAL_DD, WorkstreamId.SPA_REVIEW):
-        assert by_ws[ws].status is StageStatus.SKIPPED
-        assert by_ws[ws].reason == "not_enabled_in_phase"
-        assert by_ws[ws].skill_version == "0.1.0"
+    assert by_ws[WorkstreamId.SPA_REVIEW].status is StageStatus.SKIPPED
+    assert by_ws[WorkstreamId.SPA_REVIEW].reason == "not_enabled_in_phase"
+    assert by_ws[WorkstreamId.SPA_REVIEW].skill_version == "0.1.0"
+    # M10: commercial_dd enabled; no evidence/provider -> blocked + requests.
+    assert by_ws[WorkstreamId.COMMERCIAL_DD].status is StageStatus.BLOCKED
+    assert result.commercial_case is not None
+    assert result.commercial_case.status == "blocked"
     # M9: lbo_review is enabled; without reviewed schedules/hurdle and with
     # reconciliation not assessed it reports partial, never skipped/silent.
     assert by_ws[WorkstreamId.LBO_REVIEW].status is StageStatus.PARTIAL

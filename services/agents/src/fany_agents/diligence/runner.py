@@ -206,6 +206,7 @@ def execute_diligence(
     open_items: list[OpenItem] = []
     findings: list[Any] = []
     model_assessment: Any = None
+    commercial_case: Any = None
     conclusion = ConclusionStatus.NOT_ASSESSED
     workstream_results: list[WorkstreamResult] = []
     assessment = _data_room_assessment(graph_slice or {})
@@ -309,6 +310,24 @@ def execute_diligence(
                     evidence_count=sum(len(f.source_refs) for f in findings),
                     result_count=len(findings),
                 )
+        elif ws is WorkstreamId.COMMERCIAL_DD:
+            from fany_agents.diligence.commercial_dd import build_commercial_case
+
+            commercial_case, stage_status, reason, cdd_open = build_commercial_case(
+                inputs=request.commercial_inputs,
+                run_id=run_id,
+            )
+            open_items.extend(cdd_open)
+            stage = _stage(
+                item,
+                stage_status,
+                started_at=started,
+                finished_at=_now(),
+                reason=reason,
+                evidence_count=len(commercial_case.market_claims)
+                + len(commercial_case.customer_evidence),
+                result_count=len(commercial_case.drivers),
+            )
         elif ws is WorkstreamId.LBO_REVIEW:
             from fany_config.adjusted_financials import AdjustedFinancials
 
@@ -359,6 +378,17 @@ def execute_diligence(
         if recon.reliability is Reliability.LOW and conclusion is ConclusionStatus.SUPPORTED:
             conclusion = ConclusionStatus.PARTIAL
 
+    if (
+        model_assessment is not None
+        and commercial_case is not None
+        and not commercial_case.flows_to_fdd_lbo
+    ):
+        # M10.5: only reviewed commercial cases flow into FDD/LBO.
+        model_assessment.conditional = True
+        model_assessment.conditional_reasons.append(
+            "commercial case not reviewed; excluded from LBO inputs"
+        )
+
     return DiligenceResult(
         workflow=request.workflow,
         selected_workstreams=[p.workstream for p in planned],
@@ -370,6 +400,7 @@ def execute_diligence(
         conclusion_status=conclusion,
         ingestion_assessment=assessment,
         reconciliation_assessment=recon,
+        commercial_case=commercial_case,
         model_assessment=model_assessment,
     )
 
