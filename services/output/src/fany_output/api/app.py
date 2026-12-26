@@ -43,6 +43,7 @@ from fany_output.pack_service import (
     HttpAuditExportLoader,
     HttpBenchmarkLoader,
     HttpCoverageLoader,
+    HttpDiligenceLoader,
     HttpEvidenceLoader,
     HttpModelResultsLoader,
     NullPackStore,
@@ -99,6 +100,7 @@ def _build_service() -> OutputPackService:
         audit_loader=HttpAuditExportLoader(),
         benchmark_loader=benchmark_loader,
         evidence_loader=HttpEvidenceLoader(),
+        diligence_loader=HttpDiligenceLoader(),
     )
 
 

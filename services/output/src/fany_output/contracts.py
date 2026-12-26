@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 #: Versioned output template (AGENTS_09: "Templates versioned; the version
 #: appears in output metadata (audit posture)"). Bumped on a structural change
 #: to the PDF layout; additive content tweaks bump the minor.
-TEMPLATE_VERSION: str = "1.0.0"
+TEMPLATE_VERSION: str = "1.1.0"  # 1.1: additive DD M8 diligence section
 
 
 class Signal(StrEnum):
@@ -297,6 +297,68 @@ class AuditRef(BaseModel):
     event_count: int = 0
 
 
+class DiligenceFindingRow(BaseModel):
+    """One finding as rendered in the DD report section (M8).
+
+    Only ``accepted`` findings are eligible conclusions; every other status
+    is rendered with its label and never represented as accepted. A numeric
+    amount is carried only with a resolvable citation or an explicit
+    assumption label — otherwise ``amount`` is withheld and
+    ``amount_label`` says why (plan §3.4).
+    """
+
+    finding_id: str
+    title: str
+    category: str
+    status: str
+    eligible_as_conclusion: bool = False
+    amount: float | None = None
+    currency: str | None = None
+    amount_label: str | None = None
+    price_destination: str = "not_assessed"
+    price_impact_amount: float | None = None
+    reviewer: str | None = None
+    citations: list[str] = Field(default_factory=list)
+
+
+class DiligenceOpenItemRow(BaseModel):
+    title: str
+    why_it_matters: str = ""
+    status: str = "open"
+    blocking_workstreams: list[str] = Field(default_factory=list)
+
+
+class DiligenceStageRow(BaseModel):
+    workstream: str
+    status: str
+    reason: str | None = None
+    skill_id: str | None = None
+    skill_version: str | None = None
+
+
+class DiligenceSection(BaseModel):
+    """DD report section (M8): workflow/reliability status, reviewed
+    findings, open items and citations, consumed from a persisted
+    ``DiligenceResult``. Absent (``None`` on the context) for legacy runs.
+    """
+
+    available: bool = True
+    unavailable_reason: str | None = None
+    workflow: str = "financial_dd"
+    workflow_version: str | None = None
+    schema_version: str | None = None
+    as_of: str | None = None
+    conclusion_status: str = "not_assessed"
+    reliability: str | None = None  # None = reconciliation not assessed
+    conditional: bool = False
+    conditional_reasons: list[str] = Field(default_factory=list)
+    readiness: str | None = None
+    stages: list[DiligenceStageRow] = Field(default_factory=list)
+    findings: list[DiligenceFindingRow] = Field(default_factory=list)
+    open_items: list[DiligenceOpenItemRow] = Field(default_factory=list)
+    finding_counts: dict[str, int] = Field(default_factory=dict)
+
+
 class OutputContext(BaseModel):
     """Everything the renderer needs to produce both PDFs for one deal.
 
@@ -320,6 +382,8 @@ class OutputContext(BaseModel):
     coverage: CoverageMap
     audit_ref: AuditRef
     excel_url: str | None = None
+    # DD M8: optional diligence section; None = legacy run, report unchanged.
+    diligence: DiligenceSection | None = None
 
 
 class OutputBundle(BaseModel):
@@ -380,6 +444,10 @@ __all__ = [
     "Citation",
     "CoverageMap",
     "DealSignal",
+    "DiligenceFindingRow",
+    "DiligenceOpenItemRow",
+    "DiligenceSection",
+    "DiligenceStageRow",
     "EBITDABridge",
     "ModelScenarioRow",
     "ModelSection",

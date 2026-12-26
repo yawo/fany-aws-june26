@@ -521,6 +521,12 @@ class PackRenderer:
         story.append(self._coverage_block(ctx.coverage, doc.width))
         story.append(Spacer(1, 10))
 
+        # 7. Due diligence (DD M8; absent for legacy runs — pack unchanged).
+        if ctx.diligence is not None:
+            story.append(Paragraph(L["sec_diligence"], s["h1"]))
+            story.extend(self._diligence_block(ctx.diligence, doc.width))
+            story.append(Spacer(1, 10))
+
         # Brand footer (AGENTS_19 §2.9: "Brand applies to analysis pack PDF").
         if brand.report_footer_text:
             story.append(Spacer(1, 6))
@@ -820,6 +826,76 @@ class PackRenderer:
         tbl = Table(rows, colWidths=[width * 0.3, width * 0.7])
         tbl.setStyle(self._kv_style())
         return tbl
+
+    def _diligence_block(self, section: Any, width: float) -> list[Any]:
+        """DD M8: status/reliability, labelled findings, open items.
+
+        Proposed findings render with their status and are never presented
+        as conclusions; amounts were already citation-gated by the builder.
+        """
+        s = self._styles
+        L = self._lab
+        blocks: list[Any] = []
+        if not section.available:
+            blocks.append(
+                Paragraph(
+                    f"{L['dd_unavailable']}: {self._escape(section.unavailable_reason or '')}",
+                    s["body"],
+                )
+            )
+            return blocks
+        meta = [
+            [L["dd_workflow"], f"{section.workflow} · {section.workflow_version or '—'}"],
+            [L["dd_conclusion"], section.conclusion_status],
+            [L["dd_reliability"], section.reliability or L["dd_not_assessed"]],
+            [L["dd_readiness"], section.readiness or L["dd_not_assessed"]],
+            [L["generated"], section.as_of or "—"],
+        ]
+        if section.conditional:
+            meta.append([L["dd_conditional"], "; ".join(section.conditional_reasons) or "—"])
+        for stage in section.stages:
+            detail = stage.status
+            if stage.reason:
+                detail += f" — {stage.reason}"
+            if stage.skill_id:
+                detail += f" ({stage.skill_id} {stage.skill_version or ''})".rstrip()
+            meta.append([stage.workstream, detail])
+        tbl = Table(meta, colWidths=[width * 0.3, width * 0.7])
+        tbl.setStyle(self._kv_style())
+        blocks.append(tbl)
+        blocks.append(Spacer(1, 6))
+        blocks.append(Paragraph(L["dd_findings"], s["h2"] if "h2" in s else s["body"]))
+        rows: list[list[Any]] = [[L["dd_status"], L["category"], L["dd_amount"], L["dd_citations"]]]
+        for finding in section.findings:
+            amount = (
+                f"{finding.amount:,.0f} {finding.currency or ''}".strip()
+                if finding.amount is not None
+                else (finding.amount_label or "—")
+            )
+            rows.append(
+                [
+                    Paragraph(self._escape(f"{finding.status}: {finding.title}"), s["small"]),
+                    finding.category,
+                    amount,
+                    Paragraph(self._escape("; ".join(finding.citations) or "—"), s["small"]),
+                ]
+            )
+        ftbl = Table(rows, colWidths=[width * 0.42, width * 0.16, width * 0.17, width * 0.25])
+        ftbl.setStyle(self._table_style())
+        blocks.append(ftbl)
+        blocks.append(Spacer(1, 6))
+        blocks.append(Paragraph(L["dd_open_items"], s["h2"] if "h2" in s else s["body"]))
+        if section.open_items:
+            for item in section.open_items:
+                blocks.append(
+                    Paragraph(
+                        self._escape(f"[{item.status}] {item.title} — {item.why_it_matters}"),
+                        s["body"],
+                    )
+                )
+        else:
+            blocks.append(Paragraph(L["dd_no_open_items"], s["body"]))
+        return blocks
 
     # --------------------------------------------------------------- footnotes
     def _footnotes_block(self) -> Any:

@@ -76,6 +76,9 @@ class AnalysisVersion(BaseModel):
     # ``changed_document_types`` automatically (P2 #14).
     document_type_hashes: dict[str, str] = Field(default_factory=dict)
     adjusted_financials: dict[str, Any] | None = None
+    # DD M8: diligence result snapshot (incl. reviewed finding state) so
+    # version diffs can show review decisions; None for legacy runs.
+    diligence_result: dict[str, Any] | None = None
 
     def summary(self) -> dict[str, Any]:
         """Version metadata without the full snapshot payload (list view)."""

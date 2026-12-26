@@ -131,6 +131,17 @@ class EvidenceLoader(Protocol):
     def load(self, entity_id: str) -> list[SourceRef]: ...
 
 
+@runtime_checkable
+class DiligenceLoader(Protocol):
+    """Latest persisted diligence result for a deal/run (DD M8).
+
+    Returns the ``DiligenceResult`` dict, or ``None`` for a legacy run with
+    no diligence object (report then renders unchanged).
+    """
+
+    def load(self, deal_id: str, run_id: str | None = None) -> dict[str, Any] | None: ...
+
+
 class HttpAdjustedFinancialsLoader:
     """Fetch the latest completed AdjustedFinancials for a deal from AGENTS_05."""
 
@@ -287,6 +298,40 @@ class HttpBenchmarkLoader:
         return result if isinstance(result, dict) else None
 
 
+class HttpDiligenceLoader:
+    """Fetch the persisted diligence result from the agents service (M8).
+
+    Reads the deal's runs and returns the ``diligence_result`` of the run
+    matching ``run_id`` when given, else the latest run that has one.
+    Legacy deals (no diligence run) return ``None``.
+    """
+
+    def __init__(self, base_url: str | None = None, *, timeout: float = 10.0) -> None:
+        self._base_url = base_url or os.environ.get("AGENTS_BASE_URL", "http://agents:8085")
+        self._timeout = timeout
+
+    def load(self, deal_id: str, run_id: str | None = None) -> dict[str, Any] | None:
+        data = _http_get_json(
+            f"{self._base_url}/agents/runs?deal_id={deal_id}", timeout=self._timeout
+        )
+        runs = data.get("runs") if isinstance(data, dict) else None
+        if not isinstance(runs, list):
+            return None
+        # The list endpoint returns every run; scope to this deal here and
+        # walk newest-first so "latest diligence run" is deterministic.
+        for run in reversed(runs):
+            if not isinstance(run, dict) or run.get("deal_id") != deal_id:
+                continue
+            if run_id is not None and run.get("run_id") != run_id:
+                continue
+            result = run.get("diligence_result")
+            if isinstance(result, dict):
+                return result
+            if run_id is not None:
+                return None  # the requested run is legacy; do not substitute
+        return None
+
+
 def _http_get_json(url: str, *, timeout: float) -> dict[str, Any]:
     try:
         with urllib.request.urlopen(url, timeout=timeout) as resp:
@@ -332,6 +377,7 @@ class OutputPackService:
         materiality_threshold: float = DEFAULT_MATERIALITY_THRESHOLD,
         benchmark_loader: Any | None = None,
         evidence_loader: EvidenceLoader | None = None,
+        diligence_loader: DiligenceLoader | None = None,
         show_valuation: bool | None = None,
     ) -> None:
         self._af = af_loader
@@ -346,6 +392,7 @@ class OutputPackService:
         # None. When set, each adjustment row gets a benchmark chip vs the corpus.
         self._benchmark_loader = benchmark_loader
         self._evidence = evidence_loader
+        self._diligence = diligence_loader
 
     def build_context(
         self,
@@ -387,7 +434,35 @@ class OutputPackService:
             coverage=coverage,
             audit_ref=audit_ref,
             excel_url=self._excel_url(dcf, lbo),
+            diligence=self._build_diligence_section(deal_id, run_id),
         )
+
+    def _build_diligence_section(self, deal_id: str, run_id: str) -> Any | None:
+        """DD M8 section; ``None`` keeps legacy reports byte-identical.
+
+        No loader configured or no diligence result for the run -> ``None``.
+        A configured loader that fails -> explicit unavailable section, so
+        the report never silently masquerades as a legacy report.
+        """
+        if self._diligence is None:
+            return None
+        from fany_output.diligence_section import (
+            build_diligence_section,
+            unavailable_section,
+        )
+
+        try:
+            result = self._diligence.load(deal_id, run_id)
+        except Exception as exc:
+            log.warning("diligence section unavailable for %s: %s", deal_id, exc)
+            return unavailable_section(str(exc))
+        if result is None:
+            return None
+        try:
+            return build_diligence_section(result)
+        except Exception as exc:
+            log.warning("diligence result invalid for %s: %s", deal_id, exc)
+            return unavailable_section(f"invalid diligence result: {exc}")
 
     # --------------------------------------------------------- bridge
     def _build_bridge(self, af: AdjustedFinancials) -> EBITDABridge:

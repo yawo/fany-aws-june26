@@ -55,6 +55,7 @@ class VersionStore:
         sector: str | None = None,
         size_band: str | None = None,
         document_type_hashes: dict[str, str] | None = None,
+        diligence_result: dict[str, Any] | None = None,
     ) -> AnalysisVersion:
         with self._lock:
             existing = self._by_deal.setdefault(deal_id, [])
@@ -73,6 +74,7 @@ class VersionStore:
                 size_band=size_band,
                 document_type_hashes=document_type_hashes or {},
                 adjusted_financials=adjusted_financials,
+                diligence_result=diligence_result,
             )
             existing.append(snapshot)
             return snapshot
@@ -197,6 +199,7 @@ class PostgresVersionStore(VersionStore):
         sector: str | None = None,
         size_band: str | None = None,
         document_type_hashes: dict[str, str] | None = None,
+        diligence_result: dict[str, Any] | None = None,
     ) -> AnalysisVersion:  # pragma: no cover - integration only
         import json
 
@@ -223,6 +226,7 @@ class PostgresVersionStore(VersionStore):
             size_band=size_band,
             document_type_hashes=document_type_hashes or {},
             adjusted_financials=adjusted_financials,
+            diligence_result=diligence_result,
         )
         with conn.cursor() as cur:
             cur.execute(
