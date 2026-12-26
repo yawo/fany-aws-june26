@@ -14,15 +14,25 @@ from typing import Any
 
 from fany_config.diligence import (
     ConclusionStatus,
+    DiligenceFinding,
     DiligenceRequest,
     DiligenceResult,
+    DiligenceSourceRef,
     DiligenceStage,
+    FindingStatus,
     OpenItem,
+    PriceDestination,
+    SourceKind,
     StageStatus,
     WorkstreamId,
     WorkstreamResult,
 )
 from fany_config.ids import deterministic_id  # re-exported for compat (M6)
+from fany_config.reconciliation import (
+    CheckStatus,
+    ReconciliationAssessment,
+    Reliability,
+)
 
 from fany_agents.diligence.catalog import validate_catalog
 from fany_agents.diligence.planner import PlannedWorkstream, plan_workstreams
@@ -74,6 +84,104 @@ def _data_room_assessment(graph_slice: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _reconciliation_gate(
+    recon: ReconciliationAssessment, *, deal_id: str, run_id: str
+) -> tuple[list[DiligenceFinding], list[OpenItem]]:
+    """M7 gate artifacts: proposed findings for failed tie-outs with a
+    quantified difference, deterministic open items for every failure,
+    missing period and the review queue. Records are never modified."""
+    findings: list[DiligenceFinding] = []
+    open_items: list[OpenItem] = []
+    records_by_id = {r.id: r for r in recon.records}
+    for check in recon.checks:
+        if check.status is not CheckStatus.FAIL:
+            continue
+        finding_id = deterministic_id(run_id, "finding", "reconciliation", check.check_id)
+        if check.difference is not None and check.currency:
+            refs: list[DiligenceSourceRef] = []
+            for record_id in check.input_record_ids[:20]:
+                record = records_by_id.get(record_id)
+                if record is None:
+                    continue
+                if record.document_id:
+                    refs.append(
+                        DiligenceSourceRef(
+                            id=deterministic_id(finding_id, "ref", record_id),
+                            kind=SourceKind.DOCUMENT,
+                            label=f"normalized_record:{record_id}",
+                            document_id=record.document_id,
+                            sheet=record.sheet,
+                            cell_range=record.cell_range,
+                            extraction_method="fany_diligence_workbook",
+                        )
+                    )
+                else:
+                    refs.append(
+                        DiligenceSourceRef(
+                            id=deterministic_id(finding_id, "ref", record_id),
+                            kind=SourceKind.SYSTEM,
+                            label=f"{record.sheet}!{record.cell_range}",
+                            sheet=record.sheet,
+                            cell_range=record.cell_range,
+                            extraction_method="fany_diligence_workbook",
+                        )
+                    )
+            findings.append(
+                DiligenceFinding(
+                    id=finding_id,
+                    deal_id=deal_id,
+                    run_id=run_id,
+                    workstream=WorkstreamId.DATA_ROOM,
+                    category="reconciliation",
+                    title=f"Tie-out failed: {check.check_id}",
+                    description=check.exception or "deterministic tie-out difference",
+                    period=check.period,
+                    amount=float(check.difference),
+                    currency=check.currency,
+                    confidence=1.0,
+                    status=FindingStatus.PROPOSED,
+                    price_destination=PriceDestination.NOT_ASSESSED,
+                    rationale=(
+                        f"left={check.left} right={check.right} "
+                        f"difference={check.difference} tolerance={check.tolerance_abs}"
+                    ),
+                    source_refs=refs,
+                    rule_id=check.kind,
+                    rule_version=recon.version,
+                )
+            )
+        open_items.append(
+            OpenItem(
+                id=deterministic_id(run_id, "open", "reconciliation", check.check_id),
+                title=f"Resolve failed tie-out {check.check_id}",
+                why_it_matters=check.exception or "unexplained tie-out difference",
+                blocking_workstreams=[WorkstreamId.DATA_ROOM, WorkstreamId.FINANCIAL_DD],
+                related_finding_ids=[finding_id]
+                if findings and findings[-1].id == finding_id
+                else [],
+            )
+        )
+    if recon.review_queue:
+        open_items.append(
+            OpenItem(
+                id=deterministic_id(run_id, "open", "reconciliation", "review_queue"),
+                title=f"Review {len(recon.review_queue)} unmapped/low-confidence account(s)",
+                why_it_matters="Unmapped records are excluded from category tie-outs",
+                blocking_workstreams=[WorkstreamId.DATA_ROOM],
+            )
+        )
+    if recon.reliability is Reliability.LOW:
+        open_items.append(
+            OpenItem(
+                id=deterministic_id(run_id, "open", "reconciliation", "low_reliability"),
+                title="Reconciliation reliability is low; downstream results are conditional",
+                why_it_matters="; ".join(recon.conditional_reasons) or "low reliability",
+                blocking_workstreams=[WorkstreamId.DATA_ROOM, WorkstreamId.FINANCIAL_DD],
+            )
+        )
+    return findings, open_items
+
+
 def execute_diligence(
     *,
     request_snapshot: dict[str, Any],
@@ -82,7 +190,15 @@ def execute_diligence(
     adjusted_financials: dict[str, Any] | None,
     graph_slice: dict[str, Any],
     progress_sink: Any | None = None,
+    reconciliation: ReconciliationAssessment | dict[str, Any] | None = None,
 ) -> DiligenceResult:
+    # M7: absent reconciliation = not assessed (assessment stays None and
+    # legacy behaviour is unchanged); it is never treated as high.
+    recon = (
+        ReconciliationAssessment.model_validate(reconciliation)
+        if isinstance(reconciliation, dict)
+        else reconciliation
+    )
     validate_catalog()
     request = DiligenceRequest.model_validate(request_snapshot)
     planned = plan_workstreams(request)
@@ -92,6 +208,21 @@ def execute_diligence(
     conclusion = ConclusionStatus.NOT_ASSESSED
     workstream_results: list[WorkstreamResult] = []
     assessment = _data_room_assessment(graph_slice or {})
+    if recon is not None:
+        assessment = {
+            **assessment,
+            "reconciliation_reliability": recon.reliability.value,
+            "reconciliation_version": recon.version,
+            "reconciliation_coverage": recon.coverage,
+            "reconciliation_conditional": recon.conditional,
+            "readiness": (
+                "blocked"
+                if recon.record_count == 0
+                else "ready"
+                if recon.reliability is Reliability.HIGH
+                else "partial"
+            ),
+        }
 
     for item in planned:
         ws = item.workstream
@@ -192,6 +323,13 @@ def execute_diligence(
             )
         )
 
+    if recon is not None:
+        gate_findings, gate_open = _reconciliation_gate(recon, deal_id=deal_id, run_id=run_id)
+        findings.extend(gate_findings)
+        open_items.extend(gate_open)
+        if recon.reliability is Reliability.LOW and conclusion is ConclusionStatus.SUPPORTED:
+            conclusion = ConclusionStatus.PARTIAL
+
     return DiligenceResult(
         workflow=request.workflow,
         selected_workstreams=[p.workstream for p in planned],
@@ -202,6 +340,7 @@ def execute_diligence(
         workstream_results=workstream_results,
         conclusion_status=conclusion,
         ingestion_assessment=assessment,
+        reconciliation_assessment=recon,
     )
 
 

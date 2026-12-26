@@ -109,24 +109,30 @@ Tests to inspect/run: new portal authorization tests, audit event tests, existin
 - [x] Unknown metadata remains unknown and prompts review; it is not guessed.
 - [x] Classification corrections and lifecycle changes are actor-attributed and audited.
 - [x] Readiness identifies missing document groups/periods and produces actionable open items.
-- [ ] Each normalized value traces to original file and sheet/cell or page/table.
-- [ ] Account mappings record rule, confidence, reviewer, and source account label/code.
-- [ ] Low-confidence and high-value unmapped records appear in the review queue.
-- [ ] Tie-outs are deterministic and record inputs, tolerance, difference, pass/fail and exception.
-- [ ] Failed checks never alter source or normalized values silently.
-- [ ] Reliability verdict is computed from documented inputs and gates downstream claims.
-- [ ] Low reliability makes downstream conclusion/model conditional and identifies missing evidence.
-- [ ] Only file formats and layouts with tested adapters are claimed as supported.
+- [x] Each normalized value traces to original file and sheet/cell or page/table.
+- [x] Account mappings record rule, confidence, reviewer, and source account label/code.
+- [x] Low-confidence and high-value unmapped records appear in the review queue.
+- [x] Tie-outs are deterministic and record inputs, tolerance, difference, pass/fail and exception.
+- [x] Failed checks never alter source or normalized values silently.
+- [x] Reliability verdict is computed from documented inputs and gates downstream claims.
+- [x] Low reliability makes downstream conclusion/model conditional and identifies missing evidence.
+- [x] Only file formats and layouts with tested adapters are claimed as supported.
 
 Minimum fixture set:
 
-- [ ] Balanced trial balance.
-- [ ] Unbalanced debit/credit totals.
-- [ ] Balance-sheet equation mismatch.
-- [ ] Missing period / partial year.
-- [ ] Duplicate or superseded workbook.
-- [ ] Ambiguous sign/scale needing review.
-- [ ] Tie-out difference that falls inside and outside configured tolerance.
+- [x] Balanced trial balance.
+- [x] Unbalanced debit/credit totals.
+- [x] Balance-sheet equation mismatch.
+- [x] Missing period / partial year.
+- [x] Duplicate or superseded workbook.
+- [x] Ambiguous sign/scale needing review.
+- [x] Tie-out difference that falls inside and outside configured tolerance.
+
+Supported formats (M7, explicit claim): `.xlsx` only, in the one declared
+shape parsed by `fany_diligence.workbook` — trial-balance and/or monthly
+P&L/BS sheets with declared currency and scale. `.xls`/`.xlsm` and other
+layouts are rejected as exceptions for review. Ageing, debt-schedule and
+cash tie-outs are deferred until their source schemas exist.
 
 ## 8. Report integration
 
