@@ -184,6 +184,23 @@ class AgentsClient:
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())
 
+    def get_diligence(self, deal_id: str, run_id: str) -> dict[str, Any]:
+        """DD M5: deal+run-scoped diligence result from the agents service."""
+        resp = self._client.get(f"/deals/{deal_id}/runs/{run_id}/diligence")
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
+    def patch_finding_review(
+        self, deal_id: str, run_id: str, finding_id: str, *, body: dict[str, Any]
+    ) -> dict[str, Any]:
+        """DD M5: apply one finding review decision (reviewer set by BFF)."""
+        resp = self._client.patch(
+            f"/deals/{deal_id}/runs/{run_id}/diligence/findings/{finding_id}",
+            json=body,
+        )
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
     def deal_mode(self, deal_id: str) -> str:
         """AGENTS_24: the deal's current mode ('screening' | 'full')."""
         resp = self._client.get(f"/deals/{deal_id}/mode")
@@ -324,6 +341,12 @@ class AuditClient:
 
     def set_flag_status(self, deal_id: str, flag_id: str, body: dict[str, Any]) -> dict[str, Any]:
         resp = self._client.put(f"/deals/{deal_id}/flags/{flag_id}/status", json=body)
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
+    def append_event(self, event: dict[str, Any]) -> dict[str, Any]:
+        """Append one canonical AuditEvent (DD M5 review decisions)."""
+        resp = self._client.post("/audit/events", json={"event": event})
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())
 

@@ -113,3 +113,65 @@ def test_get_run_store_uses_postgres_when_dsn_set() -> None:
         assert isinstance(store, PostgresRunStore)
     finally:
         state_mod._default_store = orig
+
+
+@pytest.mark.skipif(
+    os.environ.get("REQUIRES_INFRA") != "1",
+    reason="set REQUIRES_INFRA=1 to run infra-gated tests",
+)
+def test_finding_review_survives_restart(store: PostgresRunStore) -> None:
+    """DD M5: review PATCH after restart persists (rehydrate-then-mutate)."""
+    from fany_config import (
+        DiligenceFinding,
+        DiligenceResult,
+        DiligenceSourceRef,
+        FindingStatus,
+        SourceKind,
+    )
+
+    deal_id = "01J0DEAL000000000000000001"
+    run_id = "01J0RUN0000000000000000BB"
+    finding = DiligenceFinding(
+        deal_id=deal_id,
+        run_id=run_id,
+        title="add-back",
+        rationale="generated",
+        source_refs=[
+            DiligenceSourceRef(
+                kind=SourceKind.DOCUMENT,
+                document_id="01J0DOC0000000000000000001",
+                page=1,
+            )
+        ],
+    )
+    store.create(run_id, deal_id)
+    store.update(
+        run_id,
+        status="completed",
+        diligence_result=DiligenceResult(findings=[finding]).model_dump(mode="json"),
+    )
+
+    from fany_config import get_settings
+
+    restarted = PostgresRunStore(dsn=get_settings().postgres_dsn)
+    outcome = restarted.apply_diligence_review(
+        deal_id=deal_id,
+        run_id=run_id,
+        finding_id=str(finding.id),
+        status=FindingStatus.ACCEPTED,
+        reviewer="user-1",
+        reviewer_note="verified",
+        note_provided=True,
+    )
+    assert outcome is not None
+    reviewed, previous, changed = outcome
+    assert changed is True and previous == "proposed"
+    assert reviewed["status"] == "accepted"
+
+    restarted2 = PostgresRunStore(dsn=get_settings().postgres_dsn)
+    state = restarted2.get(run_id)
+    assert state is not None and state.diligence_result is not None
+    persisted = state.diligence_result["findings"][0]
+    assert persisted["status"] == "accepted"
+    assert persisted["reviewer"] == "user-1"
+    assert persisted["reviewer_note"] == "verified"

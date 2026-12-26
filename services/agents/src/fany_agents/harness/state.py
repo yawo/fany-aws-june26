@@ -113,6 +113,45 @@ class RunStore:
     def finish(self, run_id: str, status: str) -> RunState | None:
         return self.update(run_id, status=status, finished_at=_now())
 
+    def apply_diligence_review(
+        self,
+        *,
+        deal_id: str,
+        run_id: str,
+        finding_id: str,
+        status: Any,
+        reviewer: str,
+        reviewer_note: str | None = None,
+        note_provided: bool = False,
+    ) -> tuple[dict[str, Any], str, bool] | None:
+        """Atomically apply a finding review (DD M5).
+
+        Returns ``(finding, previous_status, changed)`` or ``None`` when the
+        run does not exist / belongs to another deal. Raises
+        ``FindingNotFoundError``/``ValueError`` from the review logic.
+        The read-modify-write happens under the store lock so concurrent
+        reviewers cannot lose each other's decisions.
+        """
+        from fany_agents.diligence.review import apply_finding_review
+
+        with self._lock:
+            state = self._runs.get(run_id)
+            if state is None or state.deal_id != deal_id:
+                return None
+            payload, finding, previous, changed = apply_finding_review(
+                state.diligence_result,
+                deal_id=deal_id,
+                run_id=run_id,
+                finding_id=finding_id,
+                status=status,
+                reviewer=reviewer,
+                reviewer_note=reviewer_note,
+                note_provided=note_provided,
+            )
+            if changed:
+                state.diligence_result = payload
+            return finding, previous, changed
+
 
 class PostgresRunStore(RunStore):
     """Production run store backed by postgres (FULL_REVIEW_1 G1).
@@ -192,7 +231,12 @@ class PostgresRunStore(RunStore):
         if row is None:
             return None
         payload = json.loads(row[0]) if isinstance(row[0], str) else row[0]
-        return _run_state_from_payload(payload)
+        state = _run_state_from_payload(payload)
+        # DD M5: cache the rehydrated envelope so update()/review after a
+        # restart mutate (and persist) the real run instead of no-oping.
+        with self._lock:
+            self._runs[run_id] = state
+        return state
 
     def all_runs(self) -> list[RunState]:  # pragma: no cover - integration only
         import json
@@ -208,9 +252,72 @@ class PostgresRunStore(RunStore):
 
     def update(self, run_id: str, **fields: Any) -> RunState | None:  # pragma: no cover
         state = super().update(run_id, **fields)
+        if state is None:
+            # Restart path: load + cache from postgres, then apply.
+            if self.get(run_id) is not None:
+                state = super().update(run_id, **fields)
         if state is not None:
             self._persist(state)
         return state
+
+    def apply_diligence_review(  # pragma: no cover - integration only
+        self,
+        *,
+        deal_id: str,
+        run_id: str,
+        finding_id: str,
+        status: Any,
+        reviewer: str,
+        reviewer_note: str | None = None,
+        note_provided: bool = False,
+    ) -> tuple[dict[str, Any], str, bool] | None:
+        """Postgres read-modify-write under SELECT ... FOR UPDATE (DD M5).
+
+        The row lock serialises concurrent reviewers across replicas; the
+        in-memory cache is refreshed from the committed payload.
+        """
+        import json
+
+        from fany_agents.diligence.review import apply_finding_review
+
+        conn = self._connect()
+        with conn.cursor() as cur:
+            cur.execute("BEGIN")
+            try:
+                cur.execute(
+                    "SELECT payload FROM agent_runs "
+                    "WHERE run_id = %s AND deal_id = %s FOR UPDATE",
+                    (run_id, deal_id),
+                )
+                row = cur.fetchone()
+                if row is None:
+                    cur.execute("ROLLBACK")
+                    return None
+                payload = json.loads(row[0]) if isinstance(row[0], str) else row[0]
+                state = _run_state_from_payload(payload)
+                new_payload, finding, previous, changed = apply_finding_review(
+                    state.diligence_result,
+                    deal_id=deal_id,
+                    run_id=run_id,
+                    finding_id=finding_id,
+                    status=status,
+                    reviewer=reviewer,
+                    reviewer_note=reviewer_note,
+                    note_provided=note_provided,
+                )
+                if changed:
+                    state.diligence_result = new_payload
+                    cur.execute(
+                        "UPDATE agent_runs SET payload = %s WHERE run_id = %s",
+                        (json.dumps(state.to_dict(), sort_keys=True, default=str), run_id),
+                    )
+                cur.execute("COMMIT")
+            except Exception:
+                cur.execute("ROLLBACK")
+                raise
+        with self._lock:
+            self._runs[run_id] = state
+        return finding, previous, changed
 
 
 def _run_state_from_payload(payload: dict[str, Any]) -> RunState:

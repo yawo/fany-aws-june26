@@ -24,7 +24,7 @@ from collections import deque
 from typing import Annotated, Any, Literal, cast
 
 import httpx
-from fany_config import DealMode, ScreeningPolicy
+from fany_config import AuditEvent, AuditEventType, DealMode, FindingStatus, ScreeningPolicy
 from fany_settings.models import (
     AnalysisDefaults,
     Appearance,
@@ -43,7 +43,7 @@ from fastapi import (
     UploadFile,
 )
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from starlette.middleware.base import RequestResponseEndpoint
 
 from fany_portal.auth import (
@@ -142,6 +142,21 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "Bearer"
     expires_in: int
+
+
+class FindingReviewRequest(BaseModel):
+    """DD M5 browser review body: status + note only.
+
+    Reviewer identity comes from the authenticated principal, never the
+    browser; generated facts cannot be edited through review
+    (extra="forbid" rejects amount/source_refs/reviewer/... with 422).
+    ``reviewer_note`` omitted keeps the note; explicit null clears it.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: FindingStatus
+    reviewer_note: str | None = None
 
 
 class FeedbackRequest(BaseModel):
@@ -758,6 +773,71 @@ def create_app(
         preliminary flags. Deal-scoped like every other deal surface."""
         _deal_scoped(principal, deal_id)
         return _agents().run_progress(deal_id, run_id)
+
+    @app.get("/bff/deals/{deal_id}/runs/{run_id}/diligence")
+    async def get_diligence(
+        principal: Annotated[Principal, Depends(_principal)],
+        deal_id: str,
+        run_id: str,
+    ) -> dict[str, Any]:
+        """DD M5: deal-scoped diligence result + finding register."""
+        _deal_scoped(principal, deal_id)
+        return _agents().get_diligence(deal_id, run_id)
+
+    @app.patch("/bff/deals/{deal_id}/runs/{run_id}/diligence/findings/{finding_id}")
+    async def review_finding(
+        principal: Annotated[Principal, Depends(_principal)],
+        deal_id: str,
+        run_id: str,
+        finding_id: str,
+        body: FindingReviewRequest,
+    ) -> dict[str, Any]:
+        """DD M5: record one finding review decision + audit event.
+
+        Agents owns the persisted mutation; this BFF authorizes the deal,
+        stamps the reviewer from the principal and appends the audit event
+        (actor, run, finding, previous/new status, timestamp; no document
+        excerpts). Duplicate submissions are idempotent upstream
+        (``changed=false``) and append no second audit event. If the audit
+        append itself fails the error surfaces; the mutation stands and a
+        retry will not re-append (documented M5 gap, flag-lifecycle
+        precedent) — the reviewed state remains in the run payload.
+        """
+        _deal_scoped(principal, deal_id)
+        payload: dict[str, Any] = {
+            "status": body.status.value,
+            "reviewer": principal.user_id,
+        }
+        if "reviewer_note" in body.model_fields_set:
+            payload["reviewer_note"] = body.reviewer_note
+        result = _agents().patch_finding_review(deal_id, run_id, finding_id, body=payload)
+        if result.get("changed"):
+            finding = result.get("finding") or {}
+            source_refs = [
+                str(ref.get("document_id"))
+                for ref in finding.get("source_refs", [])
+                if isinstance(ref, dict) and ref.get("document_id")
+            ]
+            source_refs += [str(u) for u in finding.get("related_adjustment_ulids", [])]
+            source_refs += [str(u) for u in finding.get("related_flag_ulids", [])]
+            event = AuditEvent(
+                ts=str(finding.get("reviewed_at") or ""),
+                event=AuditEventType.DILIGENCE_FINDING_REVIEWED,
+                actor=principal.user_id,
+                deal_id=deal_id,
+                input_ref=finding_id,
+                output_ref=finding_id,
+                source_refs=source_refs,
+                extra={
+                    "run_id": run_id,
+                    "finding_id": finding_id,
+                    "previous_status": result.get("previous_status"),
+                    "new_status": finding.get("status"),
+                    "reviewer_note": finding.get("reviewer_note"),
+                },
+            )
+            _audit().append_event(event.model_dump(mode="json"))
+        return result
 
     @app.get("/bff/agents/runs")
     async def list_runs(principal: Annotated[Principal, Depends(_principal)]) -> dict[str, Any]:
