@@ -270,6 +270,14 @@ class AgentsRunner:
         try:
             from fany_agents.diligence.runner import execute_diligence
 
+            # DD M12 rollout flags from operator Settings; fail closed to
+            # the base pair if settings are unavailable.
+            try:
+                from fany_config import get_settings
+
+                enabled = get_settings().diligence_enabled_workstreams()
+            except Exception:
+                enabled = frozenset({"data_room", "financial_dd"})
             result = execute_diligence(
                 request_snapshot=request_snapshot,
                 deal_id=state.deal_id,
@@ -278,6 +286,7 @@ class AgentsRunner:
                 graph_slice=graph_slice,
                 progress_sink=progress_sink,
                 reconciliation=self._load_reconciliation(state, request_snapshot),
+                enabled_workstreams=enabled,
             )
             return result.model_dump(mode="json")
         except Exception as exc:

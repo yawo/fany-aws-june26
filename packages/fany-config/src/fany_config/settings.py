@@ -85,6 +85,16 @@ class Settings(BaseSettings):
     otel_exporter_otlp_endpoint: str | None = None
     otel_service_name: str = "fany"
 
+    # ---- Due-diligence rollout (DD M12) ---------------------------------
+    # Optional workstreams stay behind env-driven flags with safe defaults:
+    # only data_room + financial_dd enabled until evaluation passes.
+    # Env: FANY_DILIGENCE_ENABLED_WORKSTREAMS="data_room,financial_dd,lbo_review"
+    fany_diligence_enabled_workstreams: str = "data_room,financial_dd"
+    # External research is off until a provider is configured and audited;
+    # queries may carry the target code name only (plan §3 rule 7).
+    fany_diligence_external_research_enabled: bool = False
+    fany_diligence_external_research_provider: str = ""
+
     # ---- Feature flags (used by tests) ----------------------------------
     requires_infra: bool = False
     requires_load_test: bool = False
@@ -113,6 +123,20 @@ class Settings(BaseSettings):
         if not self.document_encryption_key:
             raise ValueError("DOCUMENT_ENCRYPTION_KEY must be set")
         return self
+
+    def diligence_enabled_workstreams(self) -> frozenset[str]:
+        """Enabled DD workstreams from env config (DD M12, fail-closed).
+
+        Unknown IDs are dropped rather than enabling anything unexpected;
+        an empty/invalid value falls back to the safe base pair.
+        """
+        known = {"data_room", "financial_dd", "commercial_dd", "lbo_review", "spa_review"}
+        parsed = {
+            part.strip()
+            for part in self.fany_diligence_enabled_workstreams.split(",")
+            if part.strip() in known
+        }
+        return frozenset(parsed or {"data_room", "financial_dd"})
 
     def llm_category(self, category: str) -> LLMCategorySettings:
         """Return the per-category LLM config, raising for unknown categories."""

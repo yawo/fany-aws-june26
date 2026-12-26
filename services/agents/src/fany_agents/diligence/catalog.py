@@ -13,6 +13,11 @@ from fany_config.diligence import WorkstreamId
 
 SKILL_VERSION = "0.1.0"
 
+# M12: no prompt templates are packaged yet — every workstream is
+# deterministic code. The version is still recorded in every result so a
+# future prompt-packaged workstream is distinguishable in audit/replay.
+PROMPT_TEMPLATE_VERSION = "none-deterministic-1.0"
+
 
 @dataclass(frozen=True)
 class WorkstreamSpec:
@@ -103,4 +108,11 @@ def validate_catalog() -> None:
         raise ValueError("catalog must register exactly the five canonical workstreams")
 
 
-__all__ = ["CATALOG", "SKILL_VERSION", "WorkstreamSpec", "get_spec", "validate_catalog"]
+__all__ = [
+    "CATALOG",
+    "PROMPT_TEMPLATE_VERSION",
+    "SKILL_VERSION",
+    "WorkstreamSpec",
+    "get_spec",
+    "validate_catalog",
+]

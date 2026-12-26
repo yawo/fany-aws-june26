@@ -34,7 +34,7 @@ from fany_config.reconciliation import (
     Reliability,
 )
 
-from fany_agents.diligence.catalog import validate_catalog
+from fany_agents.diligence.catalog import PROMPT_TEMPLATE_VERSION, validate_catalog
 from fany_agents.diligence.planner import PlannedWorkstream, plan_workstreams
 
 
@@ -191,7 +191,12 @@ def execute_diligence(
     graph_slice: dict[str, Any],
     progress_sink: Any | None = None,
     reconciliation: ReconciliationAssessment | dict[str, Any] | None = None,
+    enabled_workstreams: frozenset[str] | set[str] | None = None,
 ) -> DiligenceResult:
+    # M12 rollout flags: when the operator config supplies an enabled set,
+    # workstreams outside it report skipped/feature_flag_disabled — never
+    # silently omitted, never executed. None = catalog capability (tests /
+    # explicit internal calls); production harness passes Settings flags.
     # M7: absent reconciliation = not assessed (assessment stays None and
     # legacy behaviour is unchanged); it is never treated as high.
     recon = (
@@ -237,6 +242,14 @@ def execute_diligence(
                 started_at=started,
                 finished_at=_now(),
                 reason="not_enabled_in_phase",
+            )
+        elif enabled_workstreams is not None and ws.value not in enabled_workstreams:
+            stage = _stage(
+                item,
+                StageStatus.SKIPPED,
+                started_at=started,
+                finished_at=_now(),
+                reason="feature_flag_disabled",
             )
         elif ws is WorkstreamId.DATA_ROOM:
             if assessment["readiness"] == "blocked":
@@ -387,6 +400,7 @@ def execute_diligence(
                 status=stage.status,
                 prerequisites=list(item.spec.prerequisites),
                 outputs={"stage_id": stage.stage_id},
+                prompt_template_version=PROMPT_TEMPLATE_VERSION,
             )
         )
 
