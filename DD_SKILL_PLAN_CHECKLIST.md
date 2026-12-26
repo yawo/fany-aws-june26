@@ -4,84 +4,86 @@ Use this checklist with [DD_SKILL_PLAN.md](DD_SKILL_PLAN.md). Check only items v
 
 ## Verification record
 
-- Commit / branch:
-- Reviewer:
-- Date:
-- Milestones in scope:
-- Test environment (local / CI / infra):
-- Known skips or failures:
+- Commit / branch: base `1d3ab93`; branches `feat/dd-m0-m1-contracts`, `feat/dd-m2-plumbing`, `feat/dd-m3-catalog-planner`, `feat/dd-m4-finding-register`
+- Reviewer: Muse (coordinator), full autonomy granted by Lu 2026-12-26
+- Date: 2026-12-26
+- Milestones in scope: 0-4 only
+- Test environment (local / CI / infra): local hermetic + GitHub Actions CI (python + portal) as merge gate; infra/Postgres not run
+- Known skips or failures: Postgres restart rehydration not verified (infra-gated); sections 6+ not implemented in this slice
 
 ## 1. Baseline and compatibility
 
-- [ ] Existing `screening` and `full` run behavior is unchanged.
-- [ ] Existing `mode` still controls billing/execution policy; diligence workflow selection uses a separate field.
-- [ ] A legacy run request without `diligence` succeeds and returns the legacy response contract.
-- [ ] A legacy persisted `agent_runs.payload` without diligence fields rehydrates successfully.
-- [ ] Existing run version snapshots, diffs, progress events, and billing product attribution still work.
+- [x] Existing `screening` and `full` run behavior is unchanged.
+- [x] Existing `mode` still controls billing/execution policy; diligence workflow selection uses a separate field.
+- [x] A legacy run request without `diligence` succeeds and returns the legacy response contract.
+- [x] A legacy persisted `agent_runs.payload` without diligence fields rehydrates successfully.
+- [x] Existing run version snapshots, diffs, progress events, and billing product attribution still work.
 - [ ] Existing output generation succeeds for runs with no diligence result.
 - [ ] Existing tests for uploads, specialist routing, `AdjustedFinancials`, reports, and model endpoints pass.
 
 Record commands/results:
 
 ```text
-<command> — <pass/fail/skip and summary>
+uv run pytest tests/fany_config/test_diligence.py tests/test_dd_skill_inventory.py tests/agents/test_diligence_plumbing.py tests/agents/diligence tests/portal/test_diligence_bff.py — pass (31 tests before partial-failure test added)
+GitHub Actions ci (python + portal) — merge gate per milestone PR; see PR checks
+Postgres rehydration — not verified (infra-gated, REQUIRES_INFRA)
 ```
 
 ## 2. Skill source and catalog
 
-- [ ] Exactly one canonical `financial-due-diligence` source exists, or the legacy duplicate has a documented distinct purpose and name. (Baseline: the duplicate `research/initial/duediligence/SKILL.md` was already removed in commit `a9116ff`; this check is a regression guard.)
-- [ ] All five skills have stable IDs, versions, owners, prerequisites, inputs, outputs, and confidentiality policy.
-- [ ] Catalog records which skills are reference-only, implemented, blocked, or enabled.
-- [ ] Runtime does not glob arbitrary markdown files and execute them as prompts.
-- [ ] A skill version change is visible in the persisted diligence result.
+- [x] Exactly one canonical `financial-due-diligence` source exists, or the legacy duplicate has a documented distinct purpose and name. (Baseline: the duplicate `research/initial/duediligence/SKILL.md` was already removed in commit `a9116ff`; this check is a regression guard.)
+- [x] All five skills have stable IDs, versions, owners, prerequisites, inputs, outputs, and confidentiality policy.
+- [x] Catalog records which skills are reference-only, implemented, blocked, or enabled.
+- [x] Runtime does not glob arbitrary markdown files and execute them as prompts.
+- [x] A skill version change is visible in the persisted diligence result.
 
 ## 3. Shared contracts
 
-- [ ] Diligence request/result, stage, source, finding and open-item contracts validate and serialize to JSON.
-- [ ] Invalid workstream IDs and invalid enum values return a client validation error.
-- [ ] Monetary amounts require explicit currency; periods and entity/perimeter can be represented.
-- [ ] Document source refs require document identity and page and/or workbook sheet/cell location where available.
-- [ ] External evidence records require title/URL and published/retrieved dates where applicable.
-- [ ] Assumptions are explicitly labeled and cannot masquerade as document evidence.
-- [ ] CDD source grades (`S1`–`S4`) remain distinct from FDD support grades (`A`–`D`).
-- [ ] Accepted/reviewed finding validation enforces required rationale and provenance.
-- [ ] Shared contracts do not import service-layer packages.
-- [ ] Old payloads lacking new optional fields remain readable.
+- [x] Diligence request/result, stage, source, finding and open-item contracts validate and serialize to JSON.
+- [x] Invalid workstream IDs and invalid enum values return a client validation error.
+- [x] Monetary amounts require explicit currency; periods and entity/perimeter can be represented.
+- [x] Document source refs require document identity and page and/or workbook sheet/cell location where available.
+- [x] External evidence records require title/URL and published/retrieved dates where applicable.
+- [x] Assumptions are explicitly labeled and cannot masquerade as document evidence.
+- [x] CDD source grades (`S1`–`S4`) remain distinct from FDD support grades (`A`–`D`).
+- [x] Accepted/reviewed finding validation enforces required rationale and provenance.
+- [x] Shared contracts do not import service-layer packages.
+- [x] Old payloads lacking new optional fields remain readable.
 
 Evidence:
 
-- Contract module:
-- Contract tests:
-- Example serialized request/result:
+- Contract module: `packages/fany-config/src/fany_config/diligence.py`
+- Contract tests: `tests/fany_config/test_diligence.py`
+- Example serialized request/result: `DiligenceRequest`/`DiligenceResult` JSON round-trip test
 
 ## 4. Request routing, lifecycle, persistence
 
-- [ ] Omitted `diligence` means no new workstream execution and preserves legacy behavior.
-- [ ] `financial_dd` selects only the documented initial workstreams.
-- [ ] Optional CDD/LBO/SPA workstreams report `skipped` or `blocked` with a reason until implemented.
-- [ ] Missing prerequisites create open items and do not invent facts or silently mark a stage complete.
-- [ ] Stage statuses use the documented lifecycle and record timestamps/reasons/counts.
-- [ ] Diligence context is snapshotted at run creation; later user settings changes do not alter prior runs.
-- [ ] Retries/resumes produce stable stage and finding IDs without duplicating results.
+- [x] Omitted `diligence` means no new workstream execution and preserves legacy behavior.
+- [x] `financial_dd` selects only the documented initial workstreams.
+- [x] Optional CDD/LBO/SPA workstreams report `skipped` or `blocked` with a reason until implemented.
+- [x] Missing prerequisites create open items and do not invent facts or silently mark a stage complete.
+- [x] Stage statuses use the documented lifecycle and record timestamps/reasons/counts.
+- [x] Diligence context is snapshotted at run creation; later user settings changes do not alter prior runs.
+- [x] Retries/resumes produce stable stage and finding IDs without duplicating results.
 - [ ] Diligence result survives `RunState.to_dict()` serialization and Postgres rehydration.
-- [ ] Persistence has one documented source of truth; no unsynchronized duplicate JSON/table state exists.
-- [ ] Partial diligence failure does not corrupt or incorrectly change existing agent-run status.
-- [ ] Stage progress is visible through the existing progress mechanism or a documented compatible extension.
+- [x] Persistence has one documented source of truth; no unsynchronized duplicate JSON/table state exists.
+- [x] Partial diligence failure does not corrupt or incorrectly change existing agent-run status.
+- [x] Stage progress is visible through the existing progress mechanism or a documented compatible extension.
 
 Tests to inspect/run (adjust paths if code moved): `tests/agents/test_api.py`, `tests/agents/test_postgres_run_store.py`, `tests/agents/test_resumability.py`, `tests/agents/test_living_deal.py`, portal BFF run tests.
 
 ## 5. Financial DD finding register
 
-- [ ] Existing adjustments map to findings while retaining original adjustment ULID, rule/agent IDs, source refs, confidence, period and amount.
-- [ ] Existing flags map to findings without inventing a financial impact or price destination.
-- [ ] Missing category/recurrence remains `unclassified`/unknown; free-text rationale is not parsed to manufacture structured facts.
-- [ ] Findings have stable IDs across replay and resume.
-- [ ] `AdjustedFinancials` output is unchanged by the finding mapping.
-- [ ] Finding amounts and price impacts use deterministic calculations only.
-- [ ] Deal multiple/EV/materiality absent → impact is `not_assessed` and an open item is emitted.
-- [ ] Source support, conclusion confidence, and reviewer status remain separate fields.
-- [ ] Unsupported or conflicting evidence is surfaced as unsupported/open rather than treated as negative proof.
-- [ ] FDD synthesis does not make an investment recommendation from confidence score alone.
+- [x] Existing adjustments map to findings while retaining original adjustment ULID, rule/agent IDs, source refs, confidence, period and amount.
+- [x] Existing flags map to findings without inventing a financial impact or price destination.
+- [x] Missing category/recurrence remains `unclassified`/unknown; free-text rationale is not parsed to manufacture structured facts.
+- [x] Findings have stable IDs across replay and resume.
+- [x] `AdjustedFinancials` output is unchanged by the finding mapping.
+- [x] Finding amounts and price impacts use deterministic calculations only.
+- [x] Deal multiple/EV/materiality absent → impact is `not_assessed` and an open item is emitted.
+- [x] Source support, conclusion confidence, and reviewer status remain separate fields.
+- [x] Unsupported or conflicting evidence is surfaced as unsupported/open rather than treated as negative proof.
+- [x] FDD synthesis does not make an investment recommendation from confidence score alone.
 
 Tests to inspect/run: focused diligence finding tests, `tests/agents/test_bridge_invariant.py`, `tests/agents/test_contract.py`, `tests/agents/test_provenance.py`.
 

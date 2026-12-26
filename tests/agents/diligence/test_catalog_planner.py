@@ -21,7 +21,15 @@ GRAPH = {
     ],
     "edges": [],
 }
-ADJUSTED = {"adjustments": [{"ulid": "x"}], "flags": []}
+ADJUSTED = {
+    "deal_id": DEAL,
+    "run_id": RUN,
+    "reported": {"deal_id": DEAL, "period": "FY2024", "ebitda": 100.0},
+    "adjustments": [],
+    "adjusted": {"deal_id": DEAL, "period": "FY2024", "ebitda": 100.0},
+    "flags": [],
+    "confidence": 0.9,
+}
 
 
 def _req(**kw: object) -> DiligenceRequest:
