@@ -29,20 +29,33 @@ def _compose_config() -> dict:
     """Render the merged base + prod compose config as a dict."""
     import yaml
 
-    result = subprocess.run(
-        [
-            "docker",
-            "compose",
-            "-f",
-            str(BASE),
-            "-f",
-            str(PROD),
-            "config",
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    # The prod override declares `env_file: .env` (fail-fast in production);
+    # compose refuses to even render the config when that file is absent, as
+    # in CI. Provide an empty placeholder for the render only, and remove it
+    # afterwards if we created it — never touch a real local .env.
+    env_file = PROD.parent / ".env"
+    created = False
+    if not env_file.exists():
+        env_file.write_text("")
+        created = True
+    try:
+        result = subprocess.run(
+            [
+                "docker",
+                "compose",
+                "-f",
+                str(BASE),
+                "-f",
+                str(PROD),
+                "config",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    finally:
+        if created:
+            env_file.unlink(missing_ok=True)
     return yaml.safe_load(result.stdout)
 
 
