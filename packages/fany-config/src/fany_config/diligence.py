@@ -152,6 +152,9 @@ class DiligenceRequest(BaseModel):
     # M9: optional LBO review inputs; omitted = inputs assessed from the
     # run's adjusted financials + accepted findings only, gaps reported.
     model_inputs: ModelInputs | None = None
+    # M10: optional commercial DD inputs; omitted = blocked/not assessed
+    # with a request list, never invented research.
+    commercial_inputs: CommercialInputs | None = None
 
     @field_validator("workstreams")
     @classmethod
@@ -383,6 +386,160 @@ class ModelAssessment(BaseModel):
     engine: str | None = None
 
 
+class DriverStatus(StrEnum):
+    SUPPORTED = "supported"
+    PARTIAL = "partial"
+    UNSUPPORTED = "unsupported"
+    NOT_ASSESSED = "not_assessed"
+
+
+class PlanDriver(BaseModel):
+    """One management plan driver with back-test + evidence (plan M10.1)."""
+
+    id: ULID = Field(default_factory=new_id)
+    name: str
+    metric: str | None = None
+    management_assumption: float | None = None
+    historical_actual: float | None = None
+    unit: str | None = None
+    period: str | None = None
+    forecast_case: str = "management"
+    evidence_refs: list[DiligenceSourceRef] = Field(default_factory=list)
+    reviewed: bool = False
+
+
+class DriverAssessment(BaseModel):
+    driver: PlanDriver
+    status: DriverStatus = DriverStatus.NOT_ASSESSED
+    backtest_variance_pct: float | None = None
+    rationale: str = ""
+
+
+class MarketClaim(BaseModel):
+    """External market claim with S1-S4 grade and full dating (plan M10.2)."""
+
+    id: ULID = Field(default_factory=new_id)
+    claim: str
+    value: float | None = None
+    value_low: float | None = None
+    value_high: float | None = None
+    currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
+    unit: str | None = None
+    geography: str
+    definition: str
+    grade: CddSourceGrade
+    source_title: str
+    source_url: str
+    publisher: str | None = None
+    published_on: date
+    retrieved_on: date
+
+    @model_validator(mode="after")
+    def _check_dates_and_range(self) -> MarketClaim:
+        if self.retrieved_on < self.published_on:
+            raise ValueError("retrieved_on must not precede published_on")
+        if (
+            self.value_low is not None
+            and self.value_high is not None
+            and self.value_low > self.value_high
+        ):
+            raise ValueError("value_low must not exceed value_high")
+        if any(v is not None for v in (self.value, self.value_low, self.value_high)) and not (
+            self.currency or self.unit
+        ):
+            raise ValueError("quantified market claim requires currency or unit")
+        return self
+
+
+class CustomerEvidence(BaseModel):
+    """Coded customer evidence, user-supplied or workflow-logged (M10.3).
+
+    Anonymized IDs only: no names, no emails, no raw call notes.
+    """
+
+    id: ULID = Field(default_factory=new_id)
+    anonymized_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{1,63}$")
+    segment: str
+    sample_method: str
+    evidence_date: date
+    kind: str = "reference_call"  # reference_call | survey | win_loss
+    coded_summary: str = ""
+    supplied_by: str = "user"  # user | workflow_logged
+    audit_ref: str | None = None
+
+    @model_validator(mode="after")
+    def _check_supply(self) -> CustomerEvidence:
+        if self.supplied_by not in ("user", "workflow_logged"):
+            raise ValueError("supplied_by must be 'user' or 'workflow_logged'")
+        if self.supplied_by == "workflow_logged" and not self.audit_ref:
+            raise ValueError("workflow-logged customer evidence requires an audit_ref")
+        return self
+
+
+class BottomUpSegment(BaseModel):
+    """One inspectable bottom-up market-size input set (plan M10.4)."""
+
+    name: str
+    accounts: float = Field(ge=0)
+    penetration: float = Field(ge=0, le=1)
+    annual_price: float = Field(ge=0)
+    currency: str = Field(pattern=r"^[A-Z]{3}$")
+    source_label: str
+
+
+class CommercialInputs(BaseModel):
+    """User-supplied commercial DD inputs (additive request object, M10).
+
+    ``code_name`` is the only target reference ever allowed into an external
+    query payload. ``research_performed`` may be true only with an audit
+    reference proving a configured provider actually ran.
+    """
+
+    code_name: str | None = Field(default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9 _-]{1,63}$")
+    target_revenue: float | None = Field(default=None, ge=0)
+    target_revenue_currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
+    target_revenue_period: str | None = None
+    plan_drivers: list[PlanDriver] = Field(default_factory=list)
+    market_claims: list[MarketClaim] = Field(default_factory=list)
+    customer_evidence: list[CustomerEvidence] = Field(default_factory=list)
+    bottom_up_segments: list[BottomUpSegment] = Field(default_factory=list)
+    research_performed: bool = False
+    research_audit_ref: str | None = None
+    reviewed: bool = False
+    reviewer: str | None = None
+
+    @model_validator(mode="after")
+    def _check_research_claim(self) -> CommercialInputs:
+        if self.research_performed and not self.research_audit_ref:
+            raise ValueError("research_performed requires a research_audit_ref")
+        if self.reviewed and not self.reviewer:
+            raise ValueError("reviewed commercial case requires a reviewer")
+        if self.target_revenue is not None and not self.target_revenue_currency:
+            raise ValueError("target_revenue requires an explicit currency")
+        return self
+
+
+class CommercialCase(BaseModel):
+    """Commercial DD verdict (M10). Market size stays separate from revenue."""
+
+    status: str = "not_assessed"  # complete | partial | blocked | not_assessed
+    code_name: str | None = None
+    drivers: list[DriverAssessment] = Field(default_factory=list)
+    market_claims: list[MarketClaim] = Field(default_factory=list)
+    stale_claim_ids: list[str] = Field(default_factory=list)
+    customer_evidence: list[CustomerEvidence] = Field(default_factory=list)
+    bottom_up_segments: list[BottomUpSegment] = Field(default_factory=list)
+    bottom_up_total: float | None = None
+    bottom_up_currency: str | None = None
+    target_revenue: float | None = None
+    target_revenue_currency: str | None = None
+    target_revenue_period: str | None = None
+    research_performed: bool = False
+    reviewed: bool = False
+    reviewer: str | None = None
+    flows_to_fdd_lbo: bool = False
+
+
 class OpenItem(BaseModel):
     """Missing document/data/decision that blocks or weakens a workstream."""
 
@@ -436,7 +593,8 @@ class DiligenceResult(BaseModel):
     # M7: typed deterministic reconciliation verdict; None = not assessed
     # (legacy runs and runs without workbook reconciliation).
     reconciliation_assessment: ReconciliationAssessment | None = None
-    commercial_case: dict[str, Any] | None = None
+    # M10: typed commercial case; None when commercial_dd absent.
+    commercial_case: CommercialCase | None = None
     # M9: typed LBO gating/provenance verdict; None when lbo_review absent.
     model_assessment: ModelAssessment | None = None
     spa_issues: list[dict[str, Any]] | None = None
@@ -452,6 +610,14 @@ __all__ = [
     "DILIGENCE_WORKFLOW_VERSION",
     "CddSourceGrade",
     "ConclusionStatus",
+    "PlanDriver",
+    "MarketClaim",
+    "DriverStatus",
+    "DriverAssessment",
+    "CustomerEvidence",
+    "CommercialInputs",
+    "CommercialCase",
+    "BottomUpSegment",
     "DiligenceContext",
     "DiligenceFinding",
     "DiligencePerspective",

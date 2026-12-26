@@ -92,6 +92,28 @@ def build_diligence_section(result: dict[str, Any]) -> DiligenceSection:
             if model.target_irr_hurdle is not None:
                 line += f" vs hurdle {model.target_irr_hurdle:.1%}: {'met' if model.hurdle_met else 'not met'}"
         summaries.append(line)
+    commercial = parsed.commercial_case
+    if commercial is not None:
+        line = f"commercial_dd: {commercial.status}"
+        if commercial.code_name:
+            line += f" (code name {commercial.code_name})"
+        supported = sum(1 for d in commercial.drivers if d.status.value == "supported")
+        line += f"; drivers supported {supported}/{len(commercial.drivers)}"
+        line += f"; market claims {len(commercial.market_claims)}"
+        if commercial.stale_claim_ids:
+            line += f" ({len(commercial.stale_claim_ids)} stale)"
+        line += f"; customer evidence {len(commercial.customer_evidence)}"
+        if commercial.bottom_up_total is not None:
+            line += (
+                f"; bottom-up market size {commercial.bottom_up_total:,.0f} "
+                f"{commercial.bottom_up_currency or ''} (separate from target revenue)"
+            )
+        line += (
+            "; reviewed, flows to FDD/LBO"
+            if commercial.flows_to_fdd_lbo
+            else "; not reviewed, excluded from FDD/LBO"
+        )
+        summaries.append(line)
     return DiligenceSection(
         workflow=parsed.workflow.value,
         workflow_version=parsed.workflow_version,

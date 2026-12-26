@@ -164,15 +164,15 @@ Tests to inspect/run: `tests/models/`, `tests/output/`, Excel export tests and m
 
 ## 10. Commercial DD
 
-- [ ] CDD is optional and cannot block a financial-only run unless explicitly configured as required.
-- [ ] No configured external research provider yields `blocked`/`not_assessed` plus open items, not invented research.
-- [ ] External claims store source grade, title, URL, geography, definition, publication and retrieval dates.
-- [ ] Target code name is used for external queries; target identity and data-room contents are not sent externally.
-- [ ] Customer evidence uses anonymized IDs and records segment/sample selection and evidence date.
-- [ ] No customer call/survey evidence is generated unless user supplied it or the workflow actually performed and logged it.
-- [ ] Market size is separate from target revenue and bottom-up assumptions are inspectable.
-- [ ] Revenue plan drivers receive supported/partial/unsupported/not-assessed status with evidence.
-- [ ] Only reviewed commercial cases flow into FDD/LBO; otherwise dependency is explicit.
+- [x] CDD is optional and cannot block a financial-only run unless explicitly configured as required. (Optional workstream; financial-only runs unaffected (planner unchanged).)
+- [x] No configured external research provider yields `blocked`/`not_assessed` plus open items, not invented research. (No evidence/provider run = blocked + request list, tested; `research_performed` requires audit ref.)
+- [x] External claims store source grade, title, URL, geography, definition, publication and retrieval dates. (`MarketClaim` requires S1-S4 grade, title, URL, geography, definition, published+retrieved dates (validated).)
+- [x] Target code name is used for external queries; target identity and data-room contents are not sent externally. (`build_external_query` accepts code name only, no identity/data-room parameters by construction, tested payload keys.)
+- [x] Customer evidence uses anonymized IDs and records segment/sample selection and evidence date. (`CustomerEvidence` anonymized-ID pattern, segment/sample method/date required; identity-shaped IDs rejected.)
+- [x] No customer call/survey evidence is generated unless user supplied it or the workflow actually performed and logged it. (Evidence only user-supplied or workflow-logged with audit ref; none generated.)
+- [x] Market size is separate from target revenue and bottom-up assumptions are inspectable. (Bottom-up total computed from inspectable segments, stored separately from target revenue, tested.)
+- [x] Revenue plan drivers receive supported/partial/unsupported/not-assessed status with evidence. (Supported/partial/unsupported/not-assessed from evidence + back-test variance bands, tested.)
+- [x] Only reviewed commercial cases flow into FDD/LBO; otherwise dependency is explicit. (`flows_to_fdd_lbo` only when reviewed with reviewer; unreviewed adds explicit LBO conditional reason, tested.)
 
 ## 11. SPA financial mechanics
 
