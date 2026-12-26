@@ -86,10 +86,15 @@ def test_execute_complete_and_skipped_optional() -> None:
     by_ws = {s.workstream: s for s in result.stages}
     assert by_ws[WorkstreamId.DATA_ROOM].status is StageStatus.COMPLETE
     assert by_ws[WorkstreamId.FINANCIAL_DD].status is StageStatus.COMPLETE
-    for ws in (WorkstreamId.COMMERCIAL_DD, WorkstreamId.LBO_REVIEW, WorkstreamId.SPA_REVIEW):
+    for ws in (WorkstreamId.COMMERCIAL_DD, WorkstreamId.SPA_REVIEW):
         assert by_ws[ws].status is StageStatus.SKIPPED
         assert by_ws[ws].reason == "not_enabled_in_phase"
         assert by_ws[ws].skill_version == "0.1.0"
+    # M9: lbo_review is enabled; without reviewed schedules/hurdle and with
+    # reconciliation not assessed it reports partial, never skipped/silent.
+    assert by_ws[WorkstreamId.LBO_REVIEW].status is StageStatus.PARTIAL
+    assert result.model_assessment is not None
+    assert "net_debt" in result.model_assessment.missing_inputs
     assert events and all(stage.startswith("diligence:") for _, stage in events)
     assert result.ingestion_assessment is not None
     assert result.ingestion_assessment["readiness"] == "ready"

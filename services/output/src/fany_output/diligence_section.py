@@ -75,6 +75,23 @@ def build_diligence_section(result: dict[str, Any]) -> DiligenceSection:
     findings.sort(key=lambda row: not row.eligible_as_conclusion)
     recon = parsed.reconciliation_assessment
     assessment = parsed.ingestion_assessment or {}
+    summaries: list[str] = []
+    model = parsed.model_assessment
+    if model is not None:
+        line = (
+            f"lbo_review: {model.status} ({model.case.value} case, "
+            f"reliability gate {model.reliability_gate})"
+        )
+        if model.missing_inputs:
+            line += f"; missing inputs: {', '.join(model.missing_inputs)}"
+        failed = [c.check_id for c in model.integrity_checks if c.status == "fail"]
+        if failed:
+            line += f"; integrity failures: {', '.join(failed)}"
+        if model.irr is not None:
+            line += f"; IRR {model.irr:.1%} (models engine)"
+            if model.target_irr_hurdle is not None:
+                line += f" vs hurdle {model.target_irr_hurdle:.1%}: {'met' if model.hurdle_met else 'not met'}"
+        summaries.append(line)
     return DiligenceSection(
         workflow=parsed.workflow.value,
         workflow_version=parsed.workflow_version,
@@ -106,6 +123,7 @@ def build_diligence_section(result: dict[str, Any]) -> DiligenceSection:
             for item in parsed.open_items
         ],
         finding_counts=counts,
+        workstream_summaries=summaries,
     )
 
 

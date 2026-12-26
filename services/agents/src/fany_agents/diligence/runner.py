@@ -205,6 +205,7 @@ def execute_diligence(
     stages: list[DiligenceStage] = []
     open_items: list[OpenItem] = []
     findings: list[Any] = []
+    model_assessment: Any = None
     conclusion = ConclusionStatus.NOT_ASSESSED
     workstream_results: list[WorkstreamResult] = []
     assessment = _data_room_assessment(graph_slice or {})
@@ -308,6 +309,34 @@ def execute_diligence(
                     evidence_count=sum(len(f.source_refs) for f in findings),
                     result_count=len(findings),
                 )
+        elif ws is WorkstreamId.LBO_REVIEW:
+            from fany_config.adjusted_financials import AdjustedFinancials
+
+            from fany_agents.diligence.lbo_review import build_model_assessment
+
+            adjusted_obj = (
+                AdjustedFinancials.model_validate(adjusted_financials)
+                if adjusted_financials
+                else None
+            )
+            model_assessment, stage_status, reason, lbo_open = build_model_assessment(
+                adjusted=adjusted_obj,
+                findings=findings,
+                context=request.context,
+                model_inputs=request.model_inputs,
+                reconciliation=recon,
+                run_id=run_id,
+            )
+            open_items.extend(lbo_open)
+            stage = _stage(
+                item,
+                stage_status,
+                started_at=started,
+                finished_at=_now(),
+                reason=reason,
+                evidence_count=sum(len(i.source_refs) for i in model_assessment.inputs),
+                result_count=len(model_assessment.inputs),
+            )
         else:  # pragma: no cover - catalog covers all IDs
             stage = _stage(item, StageStatus.SKIPPED, reason="not_enabled_in_phase")
         stages.append(stage)
@@ -341,6 +370,7 @@ def execute_diligence(
         conclusion_status=conclusion,
         ingestion_assessment=assessment,
         reconciliation_assessment=recon,
+        model_assessment=model_assessment,
     )
 
 

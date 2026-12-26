@@ -38,6 +38,10 @@ class ModelRunRequest(BaseModel):
     sector: str | None = "Technology"
     entry_multiple: float | None = None
     debt_pct: float | None = None
+    # DD M9: optional LBO review inputs (provenance/hurdle/case). Omitted =
+    # legacy LBO response unchanged.
+    model_review: dict[str, Any] | None = None
+    reliability_gate: str = "not_assessed"
 
 
 class ExcelRef(BaseModel):
@@ -209,6 +213,18 @@ def create_app(runner: ModelsRunner | None = None) -> FastAPI:
             )
         af = af or runner.load_adjusted_financials(deal_id)
         try:
+            if body.model_review is not None:
+                from fany_models.lbo_review import review_lbo
+
+                result, assessment = review_lbo(
+                    af,
+                    run_id=run_id,
+                    model_inputs=body.model_review,
+                    reliability_gate=body.reliability_gate,
+                    audit_bus=runner.audit_bus,
+                )
+                app.state.run_cache.put(run_id, result)
+                return {**result.to_dict(), "model_review": assessment.model_dump(mode="json")}
             result = lbo.run(af, run_id=run_id, audit_bus=runner.audit_bus)
         except ValueError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc

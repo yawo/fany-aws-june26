@@ -74,7 +74,7 @@ CATALOG: dict[WorkstreamId, WorkstreamSpec] = {
         prerequisites=("reviewed_adjusted_ebitda", "net_debt", "nwc"),
         output_schema="model_assessment",
         external_data_policy="no_external_research",
-        rollout_status="not_enabled_in_phase",
+        rollout_status="enabled",
     ),
     WorkstreamId.SPA_REVIEW: WorkstreamSpec(
         workstream=WorkstreamId.SPA_REVIEW,

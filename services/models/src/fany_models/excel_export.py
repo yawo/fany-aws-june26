@@ -56,7 +56,11 @@ def export_dcf(result: DCFResult, adjustments: list[AdjustmentLine] | None = Non
     return _to_bytes(wb)
 
 
-def export_lbo(result: LBOResult, adjustments: list[AdjustmentLine] | None = None) -> bytes:
+def export_lbo(
+    result: LBOResult,
+    adjustments: list[AdjustmentLine] | None = None,
+    provenance: list[Any] | None = None,
+) -> bytes:
     wb = Workbook()
     assumptions_index = _assumptions_sheet(wb, result.assumptions, snapshot=None, model="LBO")
     _lbo_sheet(wb, result)
@@ -66,7 +70,32 @@ def export_lbo(result: LBOResult, adjustments: list[AdjustmentLine] | None = Non
     ws.append(["(LBO run — see LBO sheet)"])
     _style_header(ws, 1)
     _adjustment_log_sheet(wb, adjustments)
+    if provenance:
+        _provenance_sheet(wb, provenance)
     return _to_bytes(wb)
+
+
+def _provenance_sheet(wb: Workbook, provenance: list[Any]) -> None:
+    """DD M9: model-input provenance envelopes, aligned with JSON output."""
+    ws = wb.create_sheet("Provenance")
+    ws.append(
+        ["input", "value", "currency", "period", "case", "source_kind", "finding_id", "label"]
+    )
+    _style_header(ws, 8)
+    for item in provenance:
+        data = item.model_dump(mode="json") if hasattr(item, "model_dump") else dict(item)
+        ws.append(
+            [
+                data.get("name"),
+                data.get("value"),
+                data.get("currency"),
+                data.get("period"),
+                data.get("case"),
+                data.get("source_kind"),
+                data.get("finding_id"),
+                data.get("assumption_label"),
+            ]
+        )
 
 
 def _assumption_value(result: LBOResult, key_leaf: str, default: float) -> float:
