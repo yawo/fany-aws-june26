@@ -103,6 +103,8 @@ def test_sync_extraction_timing_baseline(registry, monkeypatch: pytest.MonkeyPat
 
     assert resp.status_code == 201
     body = resp.json()
-    assert body["status"] == "extracted"
+    # DD M6: "Small test document" classifies as other/unknown, so even with
+    # an extraction payload it stays review_required, not extracted.
+    assert body["status"] == "review_required"
 
     assert elapsed < 2.0, f"sync upload took {elapsed:.2f}s (expected <2s for test fixture)"

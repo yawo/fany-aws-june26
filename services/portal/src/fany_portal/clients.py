@@ -80,6 +80,35 @@ class IngestionClient:
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())
 
+    def readiness(
+        self,
+        deal_id: str,
+        *,
+        template: str | None = None,
+        periods: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """DD M6: data-room readiness report for a deal."""
+        params: dict[str, Any] = {}
+        if template:
+            params["template"] = template
+        if periods:
+            params["periods"] = ",".join(periods)
+        resp = self._client.get(f"/documents/{deal_id}/readiness", params=params)
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
+    def patch_document_metadata(
+        self, document_ulid: str, fields: dict[str, Any], *, actor: str
+    ) -> dict[str, Any]:
+        """DD M6: reviewer metadata edit; actor forwarded for the audit trail."""
+        resp = self._client.patch(
+            f"/documents/{document_ulid}/metadata",
+            json=fields,
+            headers={"X-Actor-Id": actor},
+        )
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
     def deal_ids_for_client(self, client_id: str) -> list[str]:
         """Distinct deal ids for an org, derived from its document index.
 

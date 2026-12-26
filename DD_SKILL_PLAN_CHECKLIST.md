@@ -103,12 +103,12 @@ Tests to inspect/run: new portal authorization tests, audit event tests, existin
 
 ## 7. Data-room readiness and reconciliation
 
-- [ ] Checklist `received` remains distinct from `extracted`, `review_required`, and `reconciled`. (Lifecycle states extend `documents.status`; `documents_checklist.status` stays `missing`/`requested`/`received`/`not_applicable`.)
-- [ ] Original uploads remain encrypted, immutable, and content-hash idempotent.
-- [ ] Inventory can represent entity/perimeter, period, currency/units, language, information status, version and supersession when known.
-- [ ] Unknown metadata remains unknown and prompts review; it is not guessed.
-- [ ] Classification corrections and lifecycle changes are actor-attributed and audited.
-- [ ] Readiness identifies missing document groups/periods and produces actionable open items.
+- [x] Checklist `received` remains distinct from `extracted`, `review_required`, and `reconciled`. (Lifecycle states extend `documents.status`; `documents_checklist.status` stays `missing`/`requested`/`received`/`not_applicable`.)
+- [x] Original uploads remain encrypted, immutable, and content-hash idempotent.
+- [x] Inventory can represent entity/perimeter, period, currency/units, language, information status, version and supersession when known.
+- [x] Unknown metadata remains unknown and prompts review; it is not guessed.
+- [x] Classification corrections and lifecycle changes are actor-attributed and audited.
+- [x] Readiness identifies missing document groups/periods and produces actionable open items.
 - [ ] Each normalized value traces to original file and sheet/cell or page/table.
 - [ ] Account mappings record rule, confidence, reviewer, and source account label/code.
 - [ ] Low-confidence and high-value unmapped records appear in the review queue.

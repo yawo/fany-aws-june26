@@ -237,7 +237,7 @@ class HttpIngestionClient:
                 deal_id=d.get("deal_id"),
                 filename=d.get("filename", ""),
                 kind=d.get("kind", "other"),
-                status=d.get("status", "received"),
+                status=d.get("status", "uploaded"),
             )
             for d in docs
         ]

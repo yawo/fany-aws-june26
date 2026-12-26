@@ -41,6 +41,9 @@ class AuditEventType(StrEnum):
     DOCUMENT_INGESTED = "document.ingested"
     DOCUMENT_CLASSIFIED = "document.classified"
     DOCUMENT_ANONYMISED = "document.anonymised"
+    # DD M6 — inventory metadata edits + lifecycle transitions (actor-attributed).
+    DOCUMENT_METADATA_UPDATED = "document.metadata_updated"
+    DOCUMENT_LIFECYCLE_CHANGED = "document.lifecycle_changed"
 
     # AGENTS_03 — extraction + linking.
     ENTITY_EXTRACTED = "entity.extracted"
