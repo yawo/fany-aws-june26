@@ -96,3 +96,21 @@ services:
           memory: 512M
     networks:
       - fany.internal
+
+  # ---------------------------------------------------------------------------
+  # Profiled auxiliaries (PII / tracing / smoke): never publish host ports in
+  # production either. The base file binds them for local dev; without an
+  # explicit reset they survive the merge and break network isolation
+  # (caught by tests/infra/test_prod_network_isolation.py in CI).
+  # ---------------------------------------------------------------------------
+  presidio:
+    ports: !reset []
+
+  presidio-anonymizer:
+    ports: !reset []
+
+  jaeger:
+    ports: !reset []
+
+  smoke:
+    ports: !reset []

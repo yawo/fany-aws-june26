@@ -89,11 +89,11 @@ demo-real: ## M9 gate: run Fany on the real Wirecard 2017/2018 PDFs, write docs/
 	uv run python scripts/demo_real_wirecard.py
 
 e2e: ## Run end-to-end synthetic Wirecard regression suite
-	REQUIRES_INFRA=1 uv run pytest tests/e2e -v
+	REQUIRES_INFRA=1 FANY_LIVE_E2E=1 uv run pytest tests/e2e -v
 
 e2e-infra: ## Run the full infra-gated suite against live docker compose (release gate)
 	@echo "FULL_REVIEW_1 L1: production-readiness gate. Requires docker compose up + a real LLM endpoint + the Presidio container."
-	REQUIRES_INFRA=1 uv run pytest tests/infra tests/e2e tests/rules tests/ingestion tests/extraction tests/graph tests/audit tests/models tests/output tests/billing -v
+	REQUIRES_INFRA=1 FANY_LIVE_E2E=1 uv run pytest tests/infra tests/e2e tests/rules tests/ingestion tests/extraction tests/graph tests/audit tests/models tests/output tests/billing -v
 
 ci: ## Run the hermetic CI gate (lint + typecheck + unit + e2e + portal)
 	uv run ruff check packages services deferred scripts infra/app_main.py tests

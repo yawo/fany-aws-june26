@@ -11,10 +11,11 @@ from __future__ import annotations
 
 import time
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from fany_ingestion import create_app
+from fany_ingestion.extractor import ExtractionResult, TextBlock
 from fastapi.testclient import TestClient
 
 from tests.ingestion.conftest import make_text_pdf
@@ -47,11 +48,18 @@ def test_async_extraction_returns_fast_with_slow_extractor(
 
     content = make_text_pdf("Annual Report 2023 - Large document simulation")
 
-    with patch("fany_ingestion.app.extract") as mock_extract:
-        mock_extract.return_value = {
-            "text_blocks": [{"text": "mocked extraction", "page": 1}],
-            "tables": [],
-        }
+    # Simulate the queue accepting the job: without a live Redis the real
+    # enqueue retries for ~5s and falls back to inline extraction, which is
+    # the failure path, not the async path this test measures.
+    with (
+        patch("fany_ingestion.app.extract") as mock_extract,
+        patch("fany_ingestion.app._enqueue_extraction", new=AsyncMock()),
+    ):
+        mock_extract.return_value = ExtractionResult(
+            text_blocks=[TextBlock(text="mocked extraction", page=1)],
+            tables=[],
+            pages=1,
+        )
 
         app = create_app(registry=registry)
         client = TestClient(app)

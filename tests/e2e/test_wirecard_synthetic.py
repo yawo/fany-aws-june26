@@ -144,8 +144,8 @@ def test_one_command_make_e2e_is_the_release_gate() -> None:
 
 
 @pytest.mark.skipif(
-    os.environ.get("REQUIRES_INFRA") != "1",
-    reason="set REQUIRES_INFRA=1 to run the live-container variant",
+    os.environ.get("REQUIRES_INFRA") != "1" or os.environ.get("FANY_LIVE_E2E") != "1",
+    reason="set REQUIRES_INFRA=1 and FANY_LIVE_E2E=1 (make e2e) for the live variant",
 )
 def test_wirecard_pipeline_live_containers() -> None:  # pragma: no cover - infra-gated
     """Live variant: docker compose up + make e2e against real containers.
@@ -153,7 +153,12 @@ def test_wirecard_pipeline_live_containers() -> None:  # pragma: no cover - infr
     Documents the one-command proof (AGENTS_11 DoD: ``docker compose up`` then
     ``make e2e``). The hermetic variant above proves the pipeline; this proves
     the container wiring is sound when infra is available.
+
+    Gated on FANY_LIVE_E2E as well as REQUIRES_INFRA: CI sets REQUIRES_INFRA=1
+    for the hermetic Wirecard gate, and that must not un-skip a test that
+    needs a running compose stack. ``make e2e`` sets both.
     """
+    import json
     import subprocess
 
     ps = subprocess.run(
@@ -162,5 +167,11 @@ def test_wirecard_pipeline_live_containers() -> None:  # pragma: no cover - infr
         text=True,
         check=False,
     )
-    assert "agents" in ps.stdout, "agents container not running"
-    assert "output" in ps.stdout, "output container not running"
+    # One app process (REVIEW_OPUS_OCT H2): the old per-service containers
+    # (agents/output/...) no longer exist; `app` is the sole service container.
+    services = {
+        json.loads(line).get("Service")
+        for line in ps.stdout.splitlines()
+        if line.strip().startswith("{")
+    }
+    assert "app" in services, f"app container not running (found: {sorted(s for s in services if s)})"

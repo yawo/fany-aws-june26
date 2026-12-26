@@ -32,6 +32,13 @@ _DUMMY_ENV = {
     "LLM_COST_TRACKING_ENABLED": "true",
 }
 
+# Set dummy env at import time too: some subpackage conftests import service
+# apps (which instantiate Settings) during collection, before the autouse
+# fixture below runs. Without this, `pytest tests` fails collection with
+# Settings validation errors in a clean environment (e.g. GitHub Actions).
+for _key, _value in _DUMMY_ENV.items():
+    os.environ.setdefault(_key, _value)
+
 
 @pytest.fixture(autouse=True)
 def _dummy_env(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -56,3 +63,19 @@ def _dummy_env(monkeypatch: pytest.MonkeyPatch) -> None:
         set_tracker(None)
     except Exception:
         pass
+
+
+_FAILED_NODEIDS: list[str] = []
+
+
+def pytest_runtest_logreport(report: pytest.TestReport) -> None:
+    if report.when == "call" and report.failed:
+        _FAILED_NODEIDS.append(report.nodeid)
+
+
+def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
+    # Surface failed nodeids as GitHub Actions annotations so CI failures are
+    # diagnosable from the check-run annotations API without log access.
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        for nodeid in _FAILED_NODEIDS:
+            terminalreporter.write_line(f"::error title=Failed test::{nodeid}")
