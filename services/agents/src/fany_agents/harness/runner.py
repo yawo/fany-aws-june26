@@ -42,6 +42,7 @@ class AgentsRunner:
         checkpointer: Any | None = None,
         rules_runner: Any | None = None,
         graph_client: Any | None = None,
+        reconciliation_loader: Any | None = None,
     ) -> None:
         self.registry = registry or InMemorySpecialistRegistry()
         if run_store is not None:
@@ -63,6 +64,10 @@ class AgentsRunner:
         self.checkpointer = checkpointer
         self.rules_runner = rules_runner
         self.graph_client = graph_client
+        # M7 wiring: callable(deal_id) -> list of {document_id, filename,
+        # extraction} workbook payloads from ingestion. None = feed not
+        # configured (dev/hermetic): reconciliation stays not_assessed.
+        self.reconciliation_loader = reconciliation_loader
 
     # ----------------------------------------------------------- public
     def start_run(
@@ -272,6 +277,7 @@ class AgentsRunner:
                 adjusted_financials=state.adjusted_financials,
                 graph_slice=graph_slice,
                 progress_sink=progress_sink,
+                reconciliation=self._load_reconciliation(state, request_snapshot),
             )
             return result.model_dump(mode="json")
         except Exception as exc:
@@ -292,6 +298,37 @@ class AgentsRunner:
                     )
                 ],
             ).model_dump(mode="json")
+
+    def _load_reconciliation(self, state: RunState, request_snapshot: dict[str, Any]) -> Any | None:
+        """M7 production wiring: ingestion workbook records -> assessment.
+
+        Unconfigured loader (dev/hermetic) -> ``None`` = not assessed,
+        legacy behaviour unchanged. A configured loader that fails yields
+        a fail-closed low-reliability assessment (conditional downstream),
+        never a silent un-gated run. A deal with no workbook evidence is
+        also ``None``: absence of workbooks is not a failed tie-out.
+        """
+        if self.reconciliation_loader is None:
+            return None
+        from fany_agents.diligence.reconciliation_feed import (
+            build_reconciliation,
+            unavailable_assessment,
+        )
+
+        try:
+            documents = self.reconciliation_loader(state.deal_id)
+            context = request_snapshot.get("context") or {}
+            periods = context.get("periods") if isinstance(context, dict) else None
+            return build_reconciliation(
+                list(documents or []),
+                expected_periods=list(periods) if isinstance(periods, list) else None,
+            )
+        except Exception as exc:
+            log.exception(
+                "reconciliation feed failed for run %s; gating as low reliability",
+                state.run_id,
+            )
+            return unavailable_assessment(str(exc))
 
     def _run_llm_cost(self, run_id: str) -> float | None:
         """The run's attributed LLM spend in USD (None when tracking is off)."""
