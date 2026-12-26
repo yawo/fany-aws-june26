@@ -105,6 +105,8 @@ def execute_diligence(
     planned = plan_workstreams(request)
     stages: list[DiligenceStage] = []
     open_items: list[OpenItem] = []
+    findings: list[Any] = []
+    conclusion = ConclusionStatus.NOT_ASSESSED
     workstream_results: list[WorkstreamResult] = []
     assessment = _data_room_assessment(graph_slice or {})
 
@@ -173,14 +175,24 @@ def execute_diligence(
                     )
                 )
             else:
+                from fany_config.adjusted_financials import AdjustedFinancials
+
+                from fany_agents.diligence.financial_dd import build_finding_register
+
+                findings, finding_open, conclusion = build_finding_register(
+                    adjusted=AdjustedFinancials.model_validate(adjusted_financials),
+                    context=request.context,
+                    run_id=run_id,
+                    graph_slice=graph_slice,
+                )
+                open_items.extend(finding_open)
                 stage = _stage(
                     item,
                     StageStatus.COMPLETE,
                     started_at=started,
                     finished_at=_now(),
-                    evidence_count=len(adjusted_financials.get("adjustments", []))
-                    + len(adjusted_financials.get("flags", [])),
-                    result_count=0,
+                    evidence_count=sum(len(f.source_refs) for f in findings),
+                    result_count=len(findings),
                 )
         else:  # pragma: no cover - catalog covers all IDs
             stage = _stage(item, StageStatus.SKIPPED, reason="not_enabled_in_phase")
@@ -202,9 +214,10 @@ def execute_diligence(
         selected_workstreams=[p.workstream for p in planned],
         context_snapshot=request.context,
         stages=stages,
+        findings=findings,
         open_items=open_items,
         workstream_results=workstream_results,
-        conclusion_status=ConclusionStatus.NOT_ASSESSED,
+        conclusion_status=conclusion,
         ingestion_assessment=assessment,
     )
 
