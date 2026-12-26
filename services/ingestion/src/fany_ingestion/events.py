@@ -7,10 +7,20 @@ AGENTS_01.
 
 from __future__ import annotations
 
+import json
+import logging
 from datetime import UTC, datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import redis
+
+if TYPE_CHECKING:
+    from fany_config.audit_event import AuditEvent
+
+log = logging.getLogger("fany_ingestion.events")
+
+#: Shared audit stream AGENTS_08 consumes (see fany_config.audit_event).
+AUDIT_STREAM = "fany:audit"
 
 
 class EventPublisher:
@@ -38,6 +48,24 @@ class EventPublisher:
             {"document_ulid": document_ulid, "deal_id": deal_id, "kind": kind},
         )
 
+    def publish_audit(self, event: AuditEvent) -> str | None:
+        """Publish a canonical ``AuditEvent`` to ``fany:audit`` (DD M6).
+
+        Best-effort: the metadata/lifecycle change is already committed when
+        this runs, so a Redis outage must not fail the request — it logs a
+        warning instead. Payload shape matches the other producers:
+        ``{"event": <json envelope>}``.
+        """
+        try:
+            from typing import cast
+
+            xadd = cast("Any", self._redis.xadd)
+            result: Any = xadd(AUDIT_STREAM, {"event": json.dumps(event.model_dump(mode="json"))})
+            return str(result)
+        except Exception as exc:  # best-effort by design (see docstring)
+            log.warning("audit publish failed for %s: %s", event.event, exc)
+            return None
+
 
 class NullEventPublisher:
     """No-op publisher for tests that have no Redis."""
@@ -45,6 +73,7 @@ class NullEventPublisher:
     def __init__(self, stream: str = "fany.events") -> None:
         self._stream = stream
         self.published: list[dict[str, Any]] = []
+        self.audit_events: list[AuditEvent] = []
 
     def publish(self, event: str, payload: dict[str, Any]) -> str:
         record = {"event": event, "payload": payload}
@@ -56,3 +85,8 @@ class NullEventPublisher:
             "document.ingested",
             {"document_ulid": document_ulid, "deal_id": deal_id, "kind": kind},
         )
+
+    def publish_audit(self, event: AuditEvent) -> str:
+        """Capture the audit event for assertions instead of publishing."""
+        self.audit_events.append(event)
+        return f"null-audit-{len(self.audit_events)}"

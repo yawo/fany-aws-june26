@@ -40,9 +40,21 @@ CREATE TABLE IF NOT EXISTS documents (
 	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	extracted_at TIMESTAMP WITH TIME ZONE, 
 	classification_confidence FLOAT, 
+	entity_name VARCHAR(256), 
+	perimeter VARCHAR(128), 
+	reporting_period VARCHAR(32), 
+	currency VARCHAR(3), 
+	units VARCHAR(32), 
+	language VARCHAR(16), 
+	information_status VARCHAR(32), 
+	version_label VARCHAR(64), 
+	superseded_by_ulid VARCHAR(26), 
+	corrected_kind VARCHAR(32), 
+	classification_via VARCHAR(16), 
 	PRIMARY KEY (id), 
 	CONSTRAINT uq_documents_deal_sha256 UNIQUE (deal_id, sha256), 
-	FOREIGN KEY(deal_id) REFERENCES deals (ulid)
+	FOREIGN KEY(deal_id) REFERENCES deals (ulid), 
+	FOREIGN KEY(superseded_by_ulid) REFERENCES documents (ulid)
 );
 
 CREATE INDEX IF NOT EXISTS ix_documents_deal_id ON documents (deal_id);

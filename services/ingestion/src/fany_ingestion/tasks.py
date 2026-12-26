@@ -3,7 +3,7 @@
 The Docling extraction of a 50-page annual report takes seconds-to-minutes;
 running it inline in the HTTP request blocks the worker and violates the PRD
 "24-72h" SLA under concurrent load. These tasks move extraction to the arq
-queue so ``POST /documents`` returns 201 immediately with ``status=received``
+queue so ``POST /documents`` returns 201 immediately with ``status=uploaded``
 and the portal's existing ``/documents`` poll surfaces ``status=extracted``
 when the job completes.
 
@@ -50,9 +50,12 @@ async def extract_document(ctx: dict[str, Any], *, document_ulid: str, deal_id: 
     """arq task: extract a stored document + attach the result (FULL_REVIEW_1 B2).
 
     Loads the encrypted blob, runs Docling extraction, attaches the result to
-    the document row (status transitions received -> extracted), and publishes
-    the ``document.extracted`` event. Idempotent: if the document is already
-    extracted, the task is a no-op.
+    the document row (status transitions uploaded -> extracted, or
+    review_required for unknown classification), and publishes the
+    ``document.extracted`` event. Idempotent: a document that already has an
+    extraction payload (or sits in a post-extraction lifecycle state) is a
+    no-op. A failure moves the document to ``failed`` (DD M6) so the data
+    room shows it instead of leaving it uploaded forever.
     """
     try:
         from fany_ingestion.app import _build_registry
@@ -60,19 +63,34 @@ async def extract_document(ctx: dict[str, Any], *, document_ulid: str, deal_id: 
     except Exception as exc:  # pragma: no cover - import guard for the arq container
         log.warning("extract_document imports failed: %s", exc)
         return f"error:{exc}"
+    registry = None
     try:
         registry = _build_registry()
         doc = registry.get_document(document_ulid)
         if doc is None:
             return "missing"
-        if doc.status == "extracted":
+        if doc.extraction_key is not None or doc.lifecycle_status in {
+            "extracted",
+            "review_required",
+            "reconciled",
+        }:
             return "already-extracted"
         blob = registry.decrypted_blob(document_ulid)
         result = extract(blob, doc.filename)
         registry.attach_extraction(document_ulid, result)
         return "extracted"
-    except Exception as exc:  # pragma: no cover - a job must never crash arq
+    except Exception as exc:  # a job must never crash arq
         log.warning("extract_document failed for %s: %s", document_ulid, exc)
+        if registry is not None:
+            try:
+                registry.transition(
+                    document_ulid,
+                    "failed",
+                    actor="ingestion-worker",
+                    reason=str(exc)[:200],
+                )
+            except Exception as transition_exc:  # best-effort (e.g. already extracted)
+                log.warning("could not mark %s failed: %s", document_ulid, transition_exc)
         return f"error:{exc}"
 
 

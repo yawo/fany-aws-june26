@@ -8,6 +8,8 @@ Exposes the AGENTS_01 surface:
     POST /documents/{deal_id}/checklist  declare expected types
     PATCH /documents/{deal_id}/checklist/{type}  mark checklist status
     GET  /documents/{deal_id}/coverage   data-room coverage map
+    GET  /documents/{deal_id}/readiness  DD M6 readiness + open items
+    PATCH /documents/{id}/metadata       DD M6 inventory metadata (X-Actor-Id)
     GET  /data-room/providers            year-two placeholder (503)
     POST /data-room/connect              year-two placeholder (503)
     GET  /healthz  GET  /readyz          liveness + readiness
@@ -28,7 +30,7 @@ from fany_ingestion.classifier import classify
 from fany_ingestion.extractor import extract
 from fany_ingestion.models import DOCUMENT_KINDS
 from fany_ingestion.presidio import anonymise as presidio_anonymise
-from fany_ingestion.registry import DocumentRegistry
+from fany_ingestion.registry import DocumentRegistry, serialize_document
 from fany_ingestion.tasks import enqueue_extraction as _enqueue_extraction
 
 log = logging.getLogger("fany_ingestion.app")
@@ -243,16 +245,7 @@ def create_app(registry: DocumentRegistry | None = None) -> FastAPI:
             total = session.scalar(count_stmt) or 0
             rows = session.scalars(stmt.offset(offset).limit(limit)).all()
             return {
-                "documents": [
-                    {
-                        "ulid": d.ulid,
-                        "deal_id": d.deal_id,
-                        "filename": d.filename,
-                        "kind": d.kind,
-                        "status": d.status,
-                    }
-                    for d in rows
-                ],
+                "documents": [serialize_document(d) for d in rows],
                 "total": total,
                 "limit": limit,
                 "offset": offset,
@@ -305,7 +298,7 @@ def create_app(registry: DocumentRegistry | None = None) -> FastAPI:
 
         # FULL_REVIEW_1 B2: when ASYNC_EXTRACTION=1 (production), defer Docling
         # extraction to the arq queue so upload returns 201 immediately with
-        # status=received; the portal already polls /documents for status. The
+        # status=uploaded; the portal already polls /documents for status. The
         # hermetic default (ASYNC_EXTRACTION unset) keeps the synchronous path
         # so the existing tests + the M9 gate are unchanged.
         async_extraction = os.environ.get("ASYNC_EXTRACTION", "0") == "1"
@@ -344,7 +337,11 @@ def create_app(registry: DocumentRegistry | None = None) -> FastAPI:
             "document_ulid": doc.ulid,
             "deal_id": doc.deal_id,
             "kind": doc.kind,
-            "status": doc.status,
+            "effective_kind": doc.effective_kind,
+            "status": doc.lifecycle_status,
+            "lifecycle_status": doc.lifecycle_status,
+            "classification_confidence": doc.classification_confidence,
+            "classification_via": doc.classification_via,
             "created": created,
             "extraction_url": f"/documents/{doc.ulid}/extraction",
         }
@@ -358,16 +355,52 @@ def create_app(registry: DocumentRegistry | None = None) -> FastAPI:
         if doc is None:
             raise HTTPException(404, "document not found")
         return {
-            "ulid": doc.ulid,
-            "deal_id": doc.deal_id,
-            "filename": doc.filename,
-            "mime": doc.mime,
-            "kind": doc.kind,
+            **serialize_document(doc),
             "sha256": doc.sha256,
-            "status": doc.status,
-            "created_at": doc.created_at.isoformat(),
             "signed_url": reg.signed_url(document_ulid),
         }
+
+    @app.patch("/documents/{document_ulid}/metadata")
+    async def patch_document_metadata(
+        document_ulid: str,
+        body: dict[str, Any],
+        x_actor_id: Annotated[str | None, Header(alias="X-Actor-Id")] = None,
+    ) -> dict[str, Any]:
+        """DD M6: reviewer inventory-metadata edit (+ optional lifecycle).
+
+        The actor comes from ``X-Actor-Id`` (injected by the portal BFF from
+        the authenticated principal), never from the body; edits and
+        lifecycle changes are audited with that actor.
+        """
+        if not x_actor_id or not x_actor_id.strip():
+            raise HTTPException(400, "X-Actor-Id header is required")
+        reg = app.state.registry
+        if reg is None:
+            reg = app.state.registry = _build_registry()
+        try:
+            doc = reg.patch_metadata(document_ulid, body, actor=x_actor_id)
+        except KeyError:
+            raise HTTPException(404, "document not found") from None
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return serialize_document(doc)
+
+    @app.get("/documents/{deal_id}/readiness")
+    async def get_readiness(
+        deal_id: str, template: str = "financial_dd", periods: str | None = None
+    ) -> dict[str, Any]:
+        """DD M6: data-room readiness (coverage, unknowns, missing periods)."""
+        from fany_ingestion.readiness import parse_periods
+
+        reg = app.state.registry
+        if reg is None:
+            reg = app.state.registry = _build_registry()
+        try:
+            return dict(
+                reg.readiness(deal_id, template=template, periods=parse_periods(periods))
+            )
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
 
     @app.get("/documents/{document_ulid}/extraction")
     async def get_extraction(document_ulid: str) -> dict[str, Any]:
@@ -461,7 +494,16 @@ def create_app(registry: DocumentRegistry | None = None) -> FastAPI:
             reg = app.state.registry = _build_registry()
         coverage = reg.coverage(deal_id)
         items = build_request_list(coverage, language)
-        return {"deal_id": deal_id, "items": items, "text": request_list_text(items, language)}
+        # DD M6 (additive): the same gaps as deterministic OpenItems, plus
+        # unknown classifications, from the readiness assessor. ``items`` and
+        # ``text`` keep their legacy shape.
+        open_items = reg.readiness(deal_id)["open_items"]
+        return {
+            "deal_id": deal_id,
+            "items": items,
+            "text": request_list_text(items, language),
+            "open_items": open_items,
+        }
 
     @app.post("/documents/{deal_id}/coverage/request", status_code=201)
     async def request_coverage_item(deal_id: str, body: dict[str, Any]) -> dict[str, Any]:

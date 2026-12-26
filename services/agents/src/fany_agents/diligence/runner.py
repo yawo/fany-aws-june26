@@ -9,7 +9,6 @@ diligence result; it never changes legacy agent-run status semantics.
 
 from __future__ import annotations
 
-import hashlib
 from datetime import UTC, datetime
 from typing import Any
 
@@ -23,26 +22,10 @@ from fany_config.diligence import (
     WorkstreamId,
     WorkstreamResult,
 )
+from fany_config.ids import deterministic_id  # re-exported for compat (M6)
 
 from fany_agents.diligence.catalog import validate_catalog
 from fany_agents.diligence.planner import PlannedWorkstream, plan_workstreams
-
-_CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
-
-
-def deterministic_id(*parts: str) -> str:
-    """Stable 26-char ULID-shaped ID from a documented deterministic key.
-
-    Retry/resume of the same run inputs yields the same stage/open-item/
-    finding IDs, so replays never duplicate register records (plan M4.6).
-    """
-    digest = hashlib.sha256("\x1f".join(parts).encode()).digest()
-    value = int.from_bytes(digest[:17], "big") >> 6  # 130 bits
-    chars = []
-    for _ in range(26):
-        chars.append(_CROCKFORD[value & 0x1F])
-        value >>= 5
-    return "".join(reversed(chars))
 
 
 def _now() -> datetime:

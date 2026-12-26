@@ -2,7 +2,8 @@
 
 Gated by REQUIRES_CHAOS=1 because it simulates a SIGTERM mid-job. The
 assertions mirror the AGENTS_01 contract: no duplicate documents in the
-registry, status eventually reaches ``extracted``.
+registry, status eventually reaches a post-extraction state (DD M6:
+``review_required`` here, since no classification was supplied).
 """
 
 from __future__ import annotations
@@ -45,4 +46,4 @@ def test_extraction_resumes_after_kill(registry) -> None:
     )
     assert created2 is False
     assert doc.ulid == doc2.ulid
-    assert doc2.status == "extracted"
+    assert doc2.status == "review_required"

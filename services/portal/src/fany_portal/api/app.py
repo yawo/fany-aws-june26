@@ -186,6 +186,31 @@ class FeedbackRequest(BaseModel):
         return self
 
 
+class DocumentMetadataPatch(BaseModel):
+    """DD M6 browser body for inventory-metadata edits.
+
+    ``extra="forbid"`` and deliberately no ``actor`` field: the actor is the
+    authenticated principal, injected server-side as ``X-Actor-Id`` so a
+    browser can never attribute an edit (or a reconciliation) to someone
+    else. Fields mirror ingestion's allow-list; ingestion validates values.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    entity_name: str | None = Field(default=None, max_length=256)
+    perimeter: str | None = Field(default=None, max_length=128)
+    reporting_period: str | None = Field(default=None, max_length=32)
+    currency: str | None = Field(default=None, max_length=3)
+    units: str | None = Field(default=None, max_length=32)
+    language: str | None = Field(default=None, max_length=16)
+    information_status: str | None = Field(default=None, max_length=32)
+    version_label: str | None = Field(default=None, max_length=64)
+    superseded_by_ulid: str | None = Field(default=None, max_length=26)
+    corrected_kind: str | None = Field(default=None, max_length=32)
+    status: str | None = Field(default=None, max_length=32)
+    reason: str | None = Field(default=None, max_length=200)
+
+
 # --------------------------------------------------------------------------- app
 
 
@@ -676,6 +701,44 @@ def create_app(
     ) -> dict[str, Any]:
         _deal_scoped(principal, deal_id)
         return _ingestion().coverage(deal_id)
+
+    @app.get("/bff/documents/{deal_id}/readiness")
+    async def readiness(
+        principal: Annotated[Principal, Depends(_principal)],
+        deal_id: str,
+        template: Annotated[str, Query()] = "financial_dd",
+        periods: Annotated[str | None, Query()] = None,
+    ) -> dict[str, Any]:
+        """DD M6: data-room readiness (groups, unknowns, missing periods)."""
+        _deal_scoped(principal, deal_id)
+        period_list = (
+            [p.strip() for p in periods.split(",") if p.strip()] if periods else None
+        )
+        return _ingestion().readiness(deal_id, template=template, periods=period_list)
+
+    @app.patch("/bff/documents/{document_ulid}/metadata")
+    async def patch_document_metadata(
+        principal: Annotated[Principal, Depends(_principal)],
+        document_ulid: str,
+        body: DocumentMetadataPatch,
+    ) -> dict[str, Any]:
+        """DD M6: inventory-metadata edit, scoped via the document's deal.
+
+        The document is fetched first so deal scoping uses its real
+        ``deal_id`` (never a browser-supplied one); the actor forwarded to
+        ingestion is the authenticated principal.
+        """
+        doc = _ingestion().get_document(document_ulid)
+        deal_id = doc.get("deal_id")
+        if not deal_id:
+            raise HTTPException(403, "document is not scoped to a deal")
+        _deal_scoped(principal, str(deal_id))
+        fields = body.model_dump(exclude_unset=True)
+        if not fields:
+            raise HTTPException(400, "no metadata fields provided")
+        return _ingestion().patch_document_metadata(
+            document_ulid, fields, actor=principal.user_id
+        )
 
     @app.get("/bff/documents/{deal_id}/request-list")
     async def request_list(

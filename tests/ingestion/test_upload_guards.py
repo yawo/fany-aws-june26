@@ -58,7 +58,7 @@ def test_upload_allows_pdf_with_default_allowlist(registry) -> None:
 def test_async_extraction_returns_received_and_attaches_later(
     registry, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """FULL_REVIEW_1 B2: ASYNC_EXTRACTION=1 -> 201 with status=received immediately.
+    """FULL_REVIEW_1 B2: ASYNC_EXTRACTION=1 -> 201 with status=uploaded immediately.
 
     The arq enqueue is best-effort; with no live Redis it logs + falls back to
     synchronous extraction, so the document still ends up ``extracted``.
@@ -74,5 +74,5 @@ def test_async_extraction_returns_received_and_attaches_later(
     assert resp.status_code == 201
     # With no live Redis, the enqueue fails + the handler falls back to sync.
     body = resp.json()
-    assert body["status"] in {"received", "extracted"}
+    assert body["status"] in {"uploaded", "extracted"}
     assert body["document_ulid"]
