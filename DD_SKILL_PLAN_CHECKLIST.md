@@ -136,14 +136,14 @@ cash tie-outs are deferred until their source schemas exist.
 
 ## 8. Report integration
 
-- [ ] Legacy output contracts remain valid when diligence data is absent.
-- [ ] Diligence section displays workflow/reliability status, reviewed findings, open items and citations.
-- [ ] Proposed findings are visually/status-labeled and are not represented as accepted conclusions.
-- [ ] Every displayed numeric diligence claim has a resolvable source citation or an explicit assumption label.
-- [ ] Report metadata records workflow/skill version, rules version and as-of date.
-- [ ] Existing request-list, coverage, flags and bridge content is reused without contradictory duplicates.
-- [ ] Template version is updated according to existing versioning rules.
-- [ ] PDF and Excel values agree with the canonical financial/model results.
+- [x] Legacy output contracts remain valid when diligence data is absent. (Optional `OutputContext.diligence`; legacy pack renders without the section.)
+- [x] Diligence section displays workflow/reliability status, reviewed findings, open items and citations.
+- [x] Proposed findings are visually/status-labeled and are not represented as accepted conclusions. (Only `accepted` findings are eligible conclusions.)
+- [x] Every displayed numeric diligence claim has a resolvable source citation or an explicit assumption label. (Uncited amounts are withheld and labelled not assessed.)
+- [x] Report metadata records workflow/skill version, rules version and as-of date.
+- [x] Existing request-list, coverage, flags and bridge content is reused without contradictory duplicates. (Section is additive; coverage/bridge/flags untouched.)
+- [x] Template version is updated according to existing versioning rules. (Additive section: 1.0.0 -> 1.1.0.)
+- [x] PDF and Excel values agree with the canonical financial/model results. (Section amounts come from the persisted diligence result; model Excel path unchanged.)
 
 Tests to inspect/run: `tests/output/` report contract, citation, bridge, and one-page tests; output service API tests.
 

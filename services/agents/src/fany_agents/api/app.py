@@ -521,6 +521,7 @@ def create_app(
             sector=body.sector,
             size_band=body.size_band,
             document_type_hashes=document_type_hashes(fp_slice.get("nodes", [])),
+            diligence_result=getattr(state, "diligence_result", None),
         )
 
     @app.post(
@@ -779,7 +780,14 @@ def create_app(
             raise HTTPException(422, "version has no adjusted-financials snapshot to diff")
         before = AdjustedFinancials.model_validate(v1.adjusted_financials)
         after = AdjustedFinancials.model_validate(v2.adjusted_financials)
-        diff = diff_analyses(before, after, from_version=from_version, to_version=to_version)
+        diff = diff_analyses(
+            before,
+            after,
+            from_version=from_version,
+            to_version=to_version,
+            before_diligence=v1.diligence_result,
+            after_diligence=v2.diligence_result,
+        )
         return diff.model_dump(mode="json")
 
     @app.get("/deals/{deal_id}/runs/{run_id}/progress")

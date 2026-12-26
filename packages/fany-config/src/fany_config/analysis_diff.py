@@ -13,6 +13,8 @@ remove + add.
 
 from __future__ import annotations
 
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 from fany_config.adjusted_financials import AdjustedFinancials, AdjustmentLine, FlagLine
@@ -41,6 +43,16 @@ class AdjustmentChange(BaseModel):
     to_rationale: str
 
 
+class DiligenceFindingChange(BaseModel):
+    """A finding whose review status moved between versions (DD M8)."""
+
+    finding_id: str
+    title: str
+    from_status: str | None = None
+    to_status: str | None = None
+    reviewer: str | None = None
+
+
 class AnalysisDiff(BaseModel):
     """Structured diff between two analysis versions of the same deal."""
 
@@ -53,6 +65,12 @@ class AnalysisDiff(BaseModel):
     flags_opened: list[FlagLine] = Field(default_factory=list)
     flags_closed: list[FlagLine] = Field(default_factory=list)
     metric_deltas: list[MetricDelta] = Field(default_factory=list)
+    # DD M8: reviewed-state movement; empty for legacy version pairs.
+    diligence_finding_changes: list[DiligenceFindingChange] = Field(default_factory=list)
+    diligence_conclusion_from: str | None = None
+    diligence_conclusion_to: str | None = None
+    diligence_reliability_from: str | None = None
+    diligence_reliability_to: str | None = None
 
 
 def _adj_key(a: AdjustmentLine) -> tuple[str | None, str, str | None]:
@@ -86,12 +104,54 @@ def _metric_delta(name: str, before: float | None, after: float | None) -> Metri
     return MetricDelta(name=name, from_value=before, to_value=after, delta=delta)
 
 
+def _diligence_diff(before: dict[str, Any] | None, after: dict[str, Any] | None) -> dict[str, Any]:
+    """Finding review-status movement between diligence snapshots (M8)."""
+    if before is None and after is None:
+        return {}
+
+    def _findings(result: dict[str, Any] | None) -> dict[str, dict[str, Any]]:
+        rows = (result or {}).get("findings") or []
+        return {str(r["id"]): r for r in rows if isinstance(r, dict) and r.get("id")}
+
+    def _reliability(result: dict[str, Any] | None) -> str | None:
+        recon = (result or {}).get("reconciliation_assessment") or {}
+        value = recon.get("reliability") if isinstance(recon, dict) else None
+        return str(value) if value else None
+
+    before_map, after_map = _findings(before), _findings(after)
+    changes = []
+    for finding_id in sorted(set(before_map) | set(after_map)):
+        old, new = before_map.get(finding_id), after_map.get(finding_id)
+        old_status = str(old["status"]) if old and old.get("status") else None
+        new_status = str(new["status"]) if new and new.get("status") else None
+        if old_status == new_status:
+            continue
+        changes.append(
+            DiligenceFindingChange(
+                finding_id=finding_id,
+                title=str((new or old or {}).get("title") or ""),
+                from_status=old_status,
+                to_status=new_status,
+                reviewer=(new or {}).get("reviewer"),
+            )
+        )
+    return {
+        "diligence_finding_changes": changes,
+        "diligence_conclusion_from": (before or {}).get("conclusion_status"),
+        "diligence_conclusion_to": (after or {}).get("conclusion_status"),
+        "diligence_reliability_from": _reliability(before),
+        "diligence_reliability_to": _reliability(after),
+    }
+
+
 def diff_analyses(
     before: AdjustedFinancials,
     after: AdjustedFinancials,
     *,
     from_version: int,
     to_version: int,
+    before_diligence: dict[str, Any] | None = None,
+    after_diligence: dict[str, Any] | None = None,
 ) -> AnalysisDiff:
     """Compute the structured delta between two analysis snapshots."""
     before_adj = _key_map(before.adjustments)
@@ -139,12 +199,14 @@ def diff_analyses(
         flags_opened=flags_opened,
         flags_closed=flags_closed,
         metric_deltas=metrics,
+        **_diligence_diff(before_diligence, after_diligence),
     )
 
 
 __all__ = [
     "AdjustmentChange",
     "AnalysisDiff",
+    "DiligenceFindingChange",
     "MetricDelta",
     "diff_analyses",
 ]
