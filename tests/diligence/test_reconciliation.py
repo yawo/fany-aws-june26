@@ -198,8 +198,11 @@ def test_duplicate_row_and_duplicate_workbook_hash() -> None:
     parsed = parse_workbook(_tb([*BALANCED, BALANCED[0]]), "tb.xlsx")
     assert any(e.kind == "duplicate_row" for e in parsed.exceptions)
     assert len([r for r in parsed.records if r.account_code == "512000"]) == 1
-    same = parse_workbook(_tb(BALANCED), "copy.xlsx")
-    assessment = reconcile_workbooks([parse_workbook(_tb(BALANCED), "tb.xlsx"), same])
+    # Reuse identical bytes: regenerating via openpyxl embeds zip timestamps,
+    # so two generations can hash differently and flake this assertion.
+    content = _tb(BALANCED)
+    same = parse_workbook(content, "copy.xlsx")
+    assessment = reconcile_workbooks([parse_workbook(content, "tb.xlsx"), same])
     assert any(e.kind == "duplicate_workbook" for e in assessment.exceptions)
     assert assessment.record_count == 4  # second copy excluded
     assert assessment.reliability is Reliability.LOW
