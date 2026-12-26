@@ -72,6 +72,7 @@ typecheck: ## Run mypy --strict on shared packages + services
 	uv run mypy --strict --config-file=pyproject.toml deferred/branding/src/fany_branding
 	uv run mypy --strict --config-file=pyproject.toml services/notifications/src/fany_notifications
 	uv run mypy --strict --config-file=pyproject.toml services/rules/src/fany_rules
+	uv run mypy --strict --config-file=pyproject.toml services/diligence/src/fany_diligence
 
 test: ## Run unit tests (skips infra/load-gated tests)
 	uv run pytest tests -m "not integration and not load"
@@ -98,7 +99,7 @@ e2e-infra: ## Run the full infra-gated suite against live docker compose (releas
 ci: ## Run the hermetic CI gate (lint + typecheck + unit + e2e + portal)
 	uv run ruff check packages services deferred scripts infra/app_main.py tests
 	uv run mypy --strict packages
-	uv run mypy --strict --config-file=pyproject.toml services/ingestion/src/fany_ingestion services/graph/src/fany_graph services/agents/src/fany_agents services/models/src/fany_models services/audit/src/fany_audit services/output/src/fany_output services/portal/src/fany_portal services/dashboard/src/fany_dashboard services/settings/src/fany_settings services/admin/src/fany_admin services/auth/src/fany_auth services/billing/src/fany_billing deferred/teams/src/fany_teams deferred/integrations/src/fany_integrations deferred/branding/src/fany_branding services/notifications/src/fany_notifications services/rules/src/fany_rules
+	uv run mypy --strict --config-file=pyproject.toml services/ingestion/src/fany_ingestion services/graph/src/fany_graph services/agents/src/fany_agents services/models/src/fany_models services/audit/src/fany_audit services/output/src/fany_output services/portal/src/fany_portal services/dashboard/src/fany_dashboard services/settings/src/fany_settings services/admin/src/fany_admin services/auth/src/fany_auth services/billing/src/fany_billing deferred/teams/src/fany_teams deferred/integrations/src/fany_integrations deferred/branding/src/fany_branding services/notifications/src/fany_notifications services/rules/src/fany_rules services/diligence/src/fany_diligence
 	uv run pytest tests -m "not integration and not load" -q
 	REQUIRES_INFRA=1 uv run pytest tests/e2e/test_wirecard_synthetic.py tests/e2e/test_red_flags.py -q
 	cd portal && npx vitest run

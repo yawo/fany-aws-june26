@@ -39,6 +39,7 @@ members = [
     "deferred/integrations",
     "deferred/branding",
     "services/notifications",
+    "services/diligence",
 ]
 
 [tool.uv.sources]
@@ -62,6 +63,7 @@ fany-teams = { workspace = true }
 fany-integrations = { workspace = true }
 fany-branding = { workspace = true }
 fany-notifications = { workspace = true }
+fany-diligence = { workspace = true }
 
 [dependency-groups]
 dev = [
@@ -162,6 +164,12 @@ strict = true
 module = ["fany_notifications.*"]
 # The notifications service is built to the same strict standard as the branding service.
 strict = true
+[[tool.mypy.overrides]]
+module = ["fany_diligence.*"]
+# The diligence reconciliation library is built to the same strict standard
+# as the other services.
+strict = true
+
 [[tool.mypy.overrides]]
 module = ["fany_output.*"]
 # The output service is built to the same strict standard as the audit/models services.

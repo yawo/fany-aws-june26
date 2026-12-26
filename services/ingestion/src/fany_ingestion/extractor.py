@@ -44,9 +44,12 @@ class ExtractionResult:
     kind: str = "other"
     confidence: float = 0.0
     via: str = "fallback"
+    # M7 additive key: normalized workbook records + exceptions for .xlsx
+    # (and an explicit unsupported-format exception for .xls/.xlsm).
+    reconciliation: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "text_blocks": [
                 {"text": b.text, "page": b.page, "bbox": list(b.bbox) if b.bbox else None}
                 for b in self.text_blocks
@@ -57,6 +60,9 @@ class ExtractionResult:
             "confidence": self.confidence,
             "via": self.via,
         }
+        if self.reconciliation is not None:
+            payload["reconciliation"] = self.reconciliation
+        return payload
 
 
 def _has_docling() -> bool:
@@ -192,6 +198,30 @@ def extract(
     tables: list[Table] = []
     pages = 0
     via = "fallback"
+
+    # M7: workbooks go through the deterministic reconciliation parser,
+    # never Docling guessing. Unknown shape / unsupported extension is
+    # review-worthy (confidence 0), not a fake extracted success.
+    if filename.lower().endswith((".xlsx", ".xls", ".xlsm")):
+        from fany_diligence.workbook import parse_workbook
+
+        parsed = parse_workbook(content, filename)
+        confidence = (
+            0.9 if parsed.records and not parsed.exceptions else 0.3 if parsed.records else 0.0
+        )
+        return ExtractionResult(
+            kind="other",
+            confidence=confidence,
+            via="fany_diligence_xlsx" if parsed.supported_format else "fany_diligence_unsupported",
+            reconciliation={
+                "supported_format": parsed.supported_format,
+                "document_sha256": parsed.document_sha256,
+                "currency": parsed.currency,
+                "scale": parsed.scale,
+                "records": [r.model_dump(mode="json") for r in parsed.records],
+                "exceptions": [e.model_dump(mode="json") for e in parsed.exceptions],
+            },
+        )
 
     if _has_docling():
         try:

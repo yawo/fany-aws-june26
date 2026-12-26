@@ -20,6 +20,7 @@ dependencies = [
     "fany-config",
     "fany-llm",
     "fany-obs",
+    "fany-diligence",
 ]
 
 [project.optional-dependencies]

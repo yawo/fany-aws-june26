@@ -23,6 +23,7 @@ from typing import Any
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from fany_config.ids import ULID, new_id
+from fany_config.reconciliation import ReconciliationAssessment
 
 DILIGENCE_SCHEMA_VERSION = "1.0"
 DILIGENCE_WORKFLOW_VERSION = "dd-0.1"
@@ -312,6 +313,9 @@ class DiligenceResult(BaseModel):
     workstream_results: list[WorkstreamResult] = Field(default_factory=list)
     conclusion_status: ConclusionStatus = ConclusionStatus.NOT_ASSESSED
     ingestion_assessment: dict[str, Any] | None = None
+    # M7: typed deterministic reconciliation verdict; None = not assessed
+    # (legacy runs and runs without workbook reconciliation).
+    reconciliation_assessment: ReconciliationAssessment | None = None
     commercial_case: dict[str, Any] | None = None
     model_assessment: dict[str, Any] | None = None
     spa_issues: list[dict[str, Any]] | None = None
