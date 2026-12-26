@@ -207,6 +207,7 @@ def execute_diligence(
     findings: list[Any] = []
     model_assessment: Any = None
     commercial_case: Any = None
+    spa_assessment: Any = None
     conclusion = ConclusionStatus.NOT_ASSESSED
     workstream_results: list[WorkstreamResult] = []
     assessment = _data_room_assessment(graph_slice or {})
@@ -356,6 +357,24 @@ def execute_diligence(
                 evidence_count=sum(len(i.source_refs) for i in model_assessment.inputs),
                 result_count=len(model_assessment.inputs),
             )
+        elif ws is WorkstreamId.SPA_REVIEW:
+            from fany_agents.diligence.spa_review import build_spa_assessment
+
+            spa_assessment, stage_status, reason, spa_open = build_spa_assessment(
+                inputs=request.spa_inputs,
+                run_findings=findings,
+                run_id=run_id,
+            )
+            open_items.extend(spa_open)
+            stage = _stage(
+                item,
+                stage_status,
+                started_at=started,
+                finished_at=_now(),
+                reason=reason,
+                evidence_count=sum(len(i.evidence_refs) for i in spa_assessment.issues),
+                result_count=len(spa_assessment.issues),
+            )
         else:  # pragma: no cover - catalog covers all IDs
             stage = _stage(item, StageStatus.SKIPPED, reason="not_enabled_in_phase")
         stages.append(stage)
@@ -402,6 +421,8 @@ def execute_diligence(
         reconciliation_assessment=recon,
         commercial_case=commercial_case,
         model_assessment=model_assessment,
+        spa_assessment=spa_assessment,
+        spa_issues=spa_assessment.issues if spa_assessment is not None else None,
     )
 
 

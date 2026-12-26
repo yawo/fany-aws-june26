@@ -155,6 +155,8 @@ class DiligenceRequest(BaseModel):
     # M10: optional commercial DD inputs; omitted = blocked/not assessed
     # with a request list, never invented research.
     commercial_inputs: CommercialInputs | None = None
+    # M11: optional SPA mechanics inputs; omitted = term-sheet checklist.
+    spa_inputs: SpaInputs | None = None
 
     @field_validator("workstreams")
     @classmethod
@@ -540,6 +542,105 @@ class CommercialCase(BaseModel):
     flows_to_fdd_lbo: bool = False
 
 
+class SpaRouting(StrEnum):
+    PRICE = "price"
+    INDEMNITY = "indemnity"
+    WARRANTY = "warranty"
+    OPEN_QUESTION = "open_question"
+
+
+class SpaPosition(BaseModel):
+    finding_id: str
+    seller_position: str | None = None
+    buyer_position: str | None = None
+    priority: str = "medium"  # high | medium | low
+
+
+class MarketPracticeClaim(BaseModel):
+    """Jurisdictional practice claim: dated source or counsel input only."""
+
+    claim: str
+    jurisdiction: str
+    source_title: str | None = None
+    source_url: str | None = None
+    published_on: date | None = None
+    counsel_confirmed_by: str | None = None
+
+    @model_validator(mode="after")
+    def _check_support(self) -> MarketPracticeClaim:
+        dated_source = bool(self.source_title and self.published_on)
+        if not dated_source and not self.counsel_confirmed_by:
+            raise ValueError(
+                "market practice claim requires a dated source or counsel confirmation"
+            )
+        return self
+
+
+class SpaInputs(BaseModel):
+    """SPA financial-mechanics inputs (additive request object, M11)."""
+
+    side: DiligencePerspective | None = None
+    jurisdiction: str | None = None
+    price_mechanism: str | None = None  # locked_box | completion_accounts | earn_out | other
+    client_priorities: list[str] = Field(default_factory=list)
+    spa_source_refs: list[DiligenceSourceRef] = Field(default_factory=list)
+    term_sheet_source_refs: list[DiligenceSourceRef] = Field(default_factory=list)
+    accepted_findings: list[DiligenceFinding] = Field(default_factory=list)
+    positions: list[SpaPosition] = Field(default_factory=list)
+    market_practice_claims: list[MarketPracticeClaim] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _check_accepted_only(self) -> SpaInputs:
+        bad = [str(f.id) for f in self.accepted_findings if f.status is not FindingStatus.ACCEPTED]
+        if bad:
+            raise ValueError(f"SPA issues require accepted findings only; not accepted: {bad}")
+        return self
+
+
+class SpaIssue(BaseModel):
+    """One negotiation-support issue linked to a reviewed finding (M11.2)."""
+
+    id: ULID = Field(default_factory=new_id)
+    finding_id: str
+    definition: str
+    category: str = "other"  # net_debt | nwc | ebitda | other
+    amount: float | None = None
+    amount_low: float | None = None
+    amount_high: float | None = None
+    currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
+    period: str | None = None
+    evidence_refs: list[DiligenceSourceRef] = Field(default_factory=list)
+    seller_position: str | None = None
+    buyer_position: str | None = None
+    mechanism: str | None = None
+    priority: str = "medium"
+    routing: SpaRouting = SpaRouting.OPEN_QUESTION
+    counsel_question: str = ""
+
+    @model_validator(mode="after")
+    def _check_issue(self) -> SpaIssue:
+        if not self.evidence_refs:
+            raise ValueError("SPA issue requires evidence refs from its finding")
+        if self.amount is not None and not self.currency:
+            raise ValueError("quantified SPA issue requires an explicit currency")
+        return self
+
+
+class SpaAssessment(BaseModel):
+    """SPA workstream verdict (M11): negotiation support, not legal advice."""
+
+    status: str = "not_assessed"  # complete | partial | blocked | not_assessed
+    level: str = "not_assessed"  # document_review | term_sheet | not_assessed
+    label: str = "Negotiation support for counsel — not legal advice"
+    side: str | None = None
+    jurisdiction: str | None = None
+    price_mechanism: str | None = None
+    missing_inputs: list[str] = Field(default_factory=list)
+    issues: list[SpaIssue] = Field(default_factory=list)
+    double_count_checks: list[IntegrityCheckResult] = Field(default_factory=list)
+    market_practice_claims: list[MarketPracticeClaim] = Field(default_factory=list)
+
+
 class OpenItem(BaseModel):
     """Missing document/data/decision that blocks or weakens a workstream."""
 
@@ -597,7 +698,9 @@ class DiligenceResult(BaseModel):
     commercial_case: CommercialCase | None = None
     # M9: typed LBO gating/provenance verdict; None when lbo_review absent.
     model_assessment: ModelAssessment | None = None
-    spa_issues: list[dict[str, Any]] | None = None
+    # M11: typed SPA assessment + issue register mirror; None when absent.
+    spa_assessment: SpaAssessment | None = None
+    spa_issues: list[SpaIssue] | None = None
     generated_at: datetime = Field(default_factory=_now)
 
 
@@ -610,6 +713,12 @@ __all__ = [
     "DILIGENCE_WORKFLOW_VERSION",
     "CddSourceGrade",
     "ConclusionStatus",
+    "SpaRouting",
+    "SpaPosition",
+    "SpaIssue",
+    "SpaInputs",
+    "SpaAssessment",
+    "MarketPracticeClaim",
     "PlanDriver",
     "MarketClaim",
     "DriverStatus",

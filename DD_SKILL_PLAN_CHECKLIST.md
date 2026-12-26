@@ -176,13 +176,13 @@ Tests to inspect/run: `tests/models/`, `tests/output/`, Excel export tests and m
 
 ## 11. SPA financial mechanics
 
-- [ ] SPA workstream requires deal side, jurisdiction, mechanism and client priorities.
-- [ ] Missing SPA document is reported as term-sheet-level guidance, not document review.
-- [ ] Each issue links to reviewed FDD findings and source evidence.
-- [ ] Net debt and NWC classifications are mutually exclusive; double-count checks run.
-- [ ] Quantified findings route to price/definitions; known uncertain risks to indemnity; unknown risks to warranty/open item, per explicit status.
-- [ ] Output is labeled as negotiation support for counsel, not legal advice.
-- [ ] Jurisdictional market practice is not asserted without dated support/counsel confirmation.
+- [x] SPA workstream requires deal side, jurisdiction, mechanism and client priorities. (Side/jurisdiction/mechanism/priorities required for complete; missing listed as open inputs.)
+- [x] Missing SPA document is reported as term-sheet-level guidance, not document review. (No SPA/term-sheet refs = term_sheet level checklist, blocked without accepted findings, tested.)
+- [x] Each issue links to reviewed FDD findings and source evidence. (Issues generated only from accepted findings (contract rejects proposed), evidence refs required.)
+- [x] Net debt and NWC classifications are mutually exclusive; double-count checks run. (Mutual-exclusivity + shared-adjustment double-count checks; seeded double count detected in tests.)
+- [x] Quantified findings route to price/definitions; known uncertain risks to indemnity; unknown risks to warranty/open item, per explicit status. (Price / indemnity (range or low confidence) / warranty (unknown risk) / open question routing, tested.)
+- [x] Output is labeled as negotiation support for counsel, not legal advice. (Assessment label 'Negotiation support for counsel — not legal advice'; generated text scanned for legal-opinion phrases in tests.)
+- [x] Jurisdictional market practice is not asserted without dated support/counsel confirmation. (`MarketPracticeClaim` requires dated source or counsel confirmation, contract-validated.)
 
 ## 12. Security, privacy, and operations
 

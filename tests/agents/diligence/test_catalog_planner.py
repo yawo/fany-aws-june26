@@ -86,9 +86,11 @@ def test_execute_complete_and_skipped_optional() -> None:
     by_ws = {s.workstream: s for s in result.stages}
     assert by_ws[WorkstreamId.DATA_ROOM].status is StageStatus.COMPLETE
     assert by_ws[WorkstreamId.FINANCIAL_DD].status is StageStatus.COMPLETE
-    assert by_ws[WorkstreamId.SPA_REVIEW].status is StageStatus.SKIPPED
-    assert by_ws[WorkstreamId.SPA_REVIEW].reason == "not_enabled_in_phase"
+    # M11: spa_review enabled; no inputs/findings -> blocked checklist.
+    assert by_ws[WorkstreamId.SPA_REVIEW].status is StageStatus.BLOCKED
     assert by_ws[WorkstreamId.SPA_REVIEW].skill_version == "0.1.0"
+    assert result.spa_assessment is not None
+    assert "spa_or_term_sheet_source_refs" in result.spa_assessment.missing_inputs
     # M10: commercial_dd enabled; no evidence/provider -> blocked + requests.
     assert by_ws[WorkstreamId.COMMERCIAL_DD].status is StageStatus.BLOCKED
     assert result.commercial_case is not None

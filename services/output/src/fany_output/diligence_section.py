@@ -114,6 +114,18 @@ def build_diligence_section(result: dict[str, Any]) -> DiligenceSection:
             else "; not reviewed, excluded from FDD/LBO"
         )
         summaries.append(line)
+    spa = parsed.spa_assessment
+    if spa is not None:
+        routes: dict[str, int] = {}
+        for issue in spa.issues:
+            routes[issue.routing.value] = routes.get(issue.routing.value, 0) + 1
+        line = f"spa_review: {spa.status} ({spa.level}; {spa.label})"
+        line += f"; issues {len(spa.issues)}"
+        if routes:
+            line += f" routed {routes}"
+        if spa.missing_inputs:
+            line += f"; missing inputs: {', '.join(spa.missing_inputs)}"
+        summaries.append(line)
     return DiligenceSection(
         workflow=parsed.workflow.value,
         workflow_version=parsed.workflow_version,
