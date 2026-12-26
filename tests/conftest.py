@@ -32,6 +32,13 @@ _DUMMY_ENV = {
     "LLM_COST_TRACKING_ENABLED": "true",
 }
 
+# Set dummy env at import time too: some subpackage conftests import service
+# apps (which instantiate Settings) during collection, before the autouse
+# fixture below runs. Without this, `pytest tests` fails collection with
+# Settings validation errors in a clean environment (e.g. GitHub Actions).
+for _key, _value in _DUMMY_ENV.items():
+    os.environ.setdefault(_key, _value)
+
 
 @pytest.fixture(autouse=True)
 def _dummy_env(monkeypatch: pytest.MonkeyPatch) -> None:
