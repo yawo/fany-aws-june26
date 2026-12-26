@@ -257,20 +257,41 @@ class AgentsRunner:
         graph_slice: dict[str, Any],
         progress_sink: Any | None = None,
     ) -> dict[str, Any]:
-        """Build the persisted diligence envelope (DD M2 plumbing).
+        """Execute diligence workstreams (DD M3); failure stays partial.
 
-        Workstream execution (catalog/planner/stages/findings) lands in
-        Milestones 3-4; M2 guarantees the snapshot + result survive
-        persistence and legacy runs are untouched.
+        A diligence failure yields a failed diligence stage without changing
+        the legacy agent-run status or adjusted financials.
         """
-        from fany_config import DiligenceRequest, DiligenceResult
+        try:
+            from fany_agents.diligence.runner import execute_diligence
 
-        req = DiligenceRequest.model_validate(request_snapshot)
-        return DiligenceResult(
-            workflow=req.workflow,
-            selected_workstreams=list(req.workstreams),
-            context_snapshot=req.context,
-        ).model_dump(mode="json")
+            result = execute_diligence(
+                request_snapshot=request_snapshot,
+                deal_id=state.deal_id,
+                run_id=state.run_id,
+                adjusted_financials=state.adjusted_financials,
+                graph_slice=graph_slice,
+                progress_sink=progress_sink,
+            )
+            return result.model_dump(mode="json")
+        except Exception as exc:
+            log.exception("diligence failed for run %s", state.run_id)
+            from fany_config import DiligenceRequest, DiligenceResult, StageStatus
+            from fany_config.diligence import DiligenceStage, WorkstreamId
+
+            req = DiligenceRequest.model_validate(request_snapshot)
+            return DiligenceResult(
+                workflow=req.workflow,
+                context_snapshot=req.context,
+                stages=[
+                    DiligenceStage(
+                        stage_id="diligence:financial_dd",
+                        workstream=WorkstreamId.FINANCIAL_DD,
+                        status=StageStatus.FAILED,
+                        reason=f"diligence execution failed: {exc}",
+                    )
+                ],
+            ).model_dump(mode="json")
 
     def _run_llm_cost(self, run_id: str) -> float | None:
         """The run's attributed LLM spend in USD (None when tracking is off)."""

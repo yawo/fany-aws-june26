@@ -84,3 +84,22 @@ def test_run_state_payload_round_trip_and_legacy_rehydration() -> None:
     restored = _run_state_from_payload(payload)
     assert restored.diligence_request == DILIGENCE
     assert restored.diligence_result == {"schema_version": "1.0", "findings": []}
+
+
+def test_partial_diligence_failure_keeps_legacy_run_status(runner, registry, monkeypatch) -> None:
+    registry.register(StubSpecialist("expense", confidence=0.9, adjustments=1))
+
+    def _boom(**kwargs: object) -> None:
+        raise RuntimeError("diligence boom")
+
+    monkeypatch.setattr("fany_agents.diligence.runner.execute_diligence", _boom)
+    client = TestClient(create_app(runner=runner))
+    resp = client.post(
+        f"/agents/run?deal_id={DEAL}",
+        json={"graph_slice": pl_graph(), "diligence": DILIGENCE},
+    )
+    assert resp.status_code == 201, resp.text
+    body = resp.json()
+    assert body["status"] == "completed"  # legacy semantics unchanged
+    assert body["adjusted_financials"] is not None
+    assert body["diligence"]["stages"][0]["status"] == "failed"
