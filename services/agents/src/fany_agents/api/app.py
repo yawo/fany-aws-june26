@@ -246,6 +246,62 @@ class _RulesService:
         return cast(dict[str, Any], resp.json())
 
 
+class _IngestionService:
+    """M7 wiring: a deal's workbook extraction payloads from ingestion.
+
+    Lists the deal's documents, drops superseded ones (a replaced workbook
+    must not double-count against its successor), and fetches the
+    extraction payload of each workbook document. A workbook without an
+    extraction yet is returned with ``extraction=None`` so the feed gates
+    it as missing evidence instead of skipping it silently.
+    """
+
+    def __init__(self, base_url: str) -> None:
+        self._base = base_url.rstrip("/")
+
+    def __call__(self, deal_id: str) -> list[dict[str, Any]]:
+        import httpx
+
+        from fany_agents.diligence.reconciliation_feed import is_workbook_filename
+
+        documents: list[dict[str, Any]] = []
+        offset = 0
+        while True:
+            resp = httpx.get(
+                f"{self._base}/documents",
+                params={"deal_id": deal_id, "limit": 1000, "offset": offset},
+                timeout=60,
+            )
+            resp.raise_for_status()
+            page = resp.json()
+            rows = page.get("documents", [])
+            documents.extend(rows)
+            offset += len(rows)
+            if len(rows) < 1000 or offset >= int(page.get("total", offset)):
+                break
+        feed: list[dict[str, Any]] = []
+        for doc in documents:
+            filename = str(doc.get("filename") or "")
+            if not is_workbook_filename(filename):
+                continue
+            if doc.get("superseded_by_ulid"):
+                continue
+            extraction: dict[str, Any] | None = None
+            resp = httpx.get(f"{self._base}/documents/{doc['ulid']}/extraction", timeout=60)
+            if resp.status_code == 200:
+                extraction = resp.json()
+            elif resp.status_code != 404:
+                resp.raise_for_status()
+            feed.append(
+                {
+                    "document_id": doc["ulid"],
+                    "filename": filename,
+                    "extraction": extraction,
+                }
+            )
+        return feed
+
+
 # --------------------------------------------------------------------------- app
 
 
@@ -291,6 +347,7 @@ def create_app(
             return app.state.runner  # type: ignore[no-any-return]
         graph_url = os.environ.get("GRAPH_BASE_URL")
         rules_url = os.environ.get("RULES_BASE_URL")
+        ingestion_url = os.environ.get("INGESTION_BASE_URL")
         judgment_fn = None
         if os.environ.get("FANY_SPECIALIST_LLM") == "1":  # set by infra/app_main.py
             from fany_llm import chat_complete
@@ -301,6 +358,7 @@ def create_app(
             audit_bus=NullAuditBus(),
             graph_client=_GraphService(graph_url) if graph_url else None,
             rules_runner=_RulesService(rules_url) if rules_url else None,
+            reconciliation_loader=(_IngestionService(ingestion_url) if ingestion_url else None),
         )
         app.state.runner = r
         return r
@@ -465,7 +523,9 @@ def create_app(
             document_type_hashes=document_type_hashes(fp_slice.get("nodes", [])),
         )
 
-    @app.post("/agents/run", response_model=RunResponse, status_code=201, response_model_exclude_none=True)
+    @app.post(
+        "/agents/run", response_model=RunResponse, status_code=201, response_model_exclude_none=True
+    )
     async def start_run(
         body: RunRequest,
         deal_id: Annotated[str, "Deal ULID to run the pipeline for"],
@@ -487,7 +547,12 @@ def create_app(
             diligence=getattr(state, "diligence_result", None),
         )
 
-    @app.post("/deals/{deal_id}/upgrade", response_model=RunResponse, status_code=201, response_model_exclude_none=True)
+    @app.post(
+        "/deals/{deal_id}/upgrade",
+        response_model=RunResponse,
+        status_code=201,
+        response_model_exclude_none=True,
+    )
     async def upgrade_to_full(deal_id: str, body: RunRequest | None = None) -> RunResponse:
         """AGENTS_24: promote a screening deal to a full FDD run.
 
@@ -536,7 +601,9 @@ def create_app(
             diligence=getattr(state, "diligence_result", None),
         )
 
-    @app.get("/agents/runs/{run_id}", response_model=RunDetailResponse, response_model_exclude_none=True)
+    @app.get(
+        "/agents/runs/{run_id}", response_model=RunDetailResponse, response_model_exclude_none=True
+    )
     async def get_run(run_id: str) -> RunDetailResponse:
         state = _runner().get_run(run_id)
         if state is None:
