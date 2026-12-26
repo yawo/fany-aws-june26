@@ -22,13 +22,14 @@ from fany_config import (
     AnalysisVersion,
     DealMode,
     DiligenceRequest,
+    FindingStatus,
     ScreeningPolicy,
     diff_analyses,
     document_set_hash,
     document_type_hashes,
 )
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from fany_agents.harness import AgentsRunner
 from fany_agents.harness.audit import NullAuditBus
@@ -148,6 +149,21 @@ class RunDetailResponse(BaseModel):
     transitions: list[dict[str, Any]]
     diligence_request: dict[str, Any] | None = None
     diligence_result: dict[str, Any] | None = None
+
+
+class FindingReviewRequest(BaseModel):
+    """DD M5 internal review body (portal-supplied reviewer; never browser).
+
+    Only review fields are accepted — generated facts (amount, source refs,
+    rationale) cannot be overwritten through review (extra="forbid").
+    ``reviewer_note`` omitted keeps the note; explicit null clears it.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: FindingStatus
+    reviewer: str = Field(min_length=1)
+    reviewer_note: str | None = None
 
 
 def _default_benchmark_sink() -> Any | None:
@@ -527,6 +543,55 @@ def create_app(
             raise HTTPException(404, f"run {run_id!r} not found")
         data = state.to_dict()
         return RunDetailResponse(**data)
+
+    @app.get("/deals/{deal_id}/runs/{run_id}/diligence")
+    async def get_diligence(deal_id: str, run_id: str) -> dict[str, Any]:
+        """DD M5: deal+run-scoped diligence result (internal, portal-only)."""
+        state = _runner().get_run(run_id)
+        if state is None or state.deal_id != deal_id or not state.diligence_result:
+            raise HTTPException(404, "diligence result not found for deal/run")
+        return {
+            "deal_id": deal_id,
+            "run_id": run_id,
+            "diligence_result": state.diligence_result,
+        }
+
+    @app.patch("/deals/{deal_id}/runs/{run_id}/diligence/findings/{finding_id}")
+    async def review_finding(
+        deal_id: str, run_id: str, finding_id: str, body: FindingReviewRequest
+    ) -> dict[str, Any]:
+        """DD M5: apply one finding review decision (idempotent).
+
+        Ownership: agents owns the mutation + persistence (agent_runs.payload
+        is the single source of truth); the portal authorizes the deal,
+        supplies the reviewer identity and appends the audit event.
+        """
+        from fany_agents.diligence.review import FindingNotFoundError
+
+        try:
+            outcome = _runner().run_store.apply_diligence_review(
+                deal_id=deal_id,
+                run_id=run_id,
+                finding_id=finding_id,
+                status=body.status,
+                reviewer=body.reviewer,
+                reviewer_note=body.reviewer_note,
+                note_provided="reviewer_note" in body.model_fields_set,
+            )
+        except FindingNotFoundError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        if outcome is None:
+            raise HTTPException(404, "run not found for deal")
+        finding, previous_status, changed = outcome
+        return {
+            "deal_id": deal_id,
+            "run_id": run_id,
+            "finding": finding,
+            "previous_status": previous_status,
+            "changed": changed,
+        }
 
     @app.get("/agents/runs")
     async def list_runs() -> dict[str, Any]:

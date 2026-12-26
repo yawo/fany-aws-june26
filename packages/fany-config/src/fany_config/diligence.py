@@ -236,6 +236,7 @@ class DiligenceFinding(BaseModel):
     rule_version: str | None = None
     agent_name: str | None = None
     reviewer: str | None = None
+    reviewer_note: str | None = None
     reviewed_at: datetime | None = None
     created_at: datetime = Field(default_factory=_now)
     updated_at: datetime = Field(default_factory=_now)
@@ -252,8 +253,8 @@ class DiligenceFinding(BaseModel):
         ):
             raise ValueError("amount_low must not exceed amount_high")
         if self.status is FindingStatus.ACCEPTED:
-            if not self.rationale.strip():
-                raise ValueError("accepted finding requires a rationale")
+            if not self.rationale.strip() and not (self.reviewer_note or "").strip():
+                raise ValueError("accepted finding requires a rationale or reviewer note")
             if not self.source_refs:
                 raise ValueError("accepted finding requires source refs")
         if self.price_impact_amount is not None and self.price_impact_status != "assessed":

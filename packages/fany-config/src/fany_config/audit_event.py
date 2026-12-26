@@ -73,6 +73,9 @@ class AuditEventType(StrEnum):
     # AGENTS_22 — flag lifecycle (verification tracker).
     FLAG_STATUS_CHANGED = "flag.status_changed"
 
+    # DD M5 — diligence finding review decision.
+    DILIGENCE_FINDING_REVIEWED = "diligence.finding_reviewed"
+
     # Auth service — authentication events (S9 audit trail).
     AUTH_LOGIN_SUCCESS = "auth.login.success"
     AUTH_LOGIN_FAILED = "auth.login.failed"

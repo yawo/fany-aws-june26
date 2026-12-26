@@ -89,15 +89,15 @@ Tests to inspect/run: focused diligence finding tests, `tests/agents/test_bridge
 
 ## 6. Review API, authorization, audit
 
-- [ ] All new read and write routes verify the principal's access to the deal.
-- [ ] Cross-deal and cross-tenant access is rejected using repository-consistent 403/404 behavior.
-- [ ] Review PATCH can change only allowed review fields in the initial slice.
-- [ ] Generated amount, source refs, and model calculation cannot be silently edited through review endpoints.
-- [ ] Every review decision records actor, run, finding, previous status, new status and timestamp.
-- [ ] Audit events do not copy confidential raw document excerpts unnecessarily.
-- [ ] Duplicate review submissions are idempotent or produce a clear conflict response.
+- [x] All new read and write routes verify the principal's access to the deal.
+- [x] Cross-deal and cross-tenant access is rejected using repository-consistent 403/404 behavior.
+- [x] Review PATCH can change only allowed review fields in the initial slice.
+- [x] Generated amount, source refs, and model calculation cannot be silently edited through review endpoints.
+- [x] Every review decision records actor, run, finding, previous status, new status and timestamp.
+- [x] Audit events do not copy confidential raw document excerpts unnecessarily.
+- [x] Duplicate review submissions are idempotent or produce a clear conflict response.
 - [ ] Review state is still present after service restart.
-- [ ] Audit trace resolves to the supporting uploaded source or external evidence record.
+- [x] Audit trace resolves to the supporting uploaded source or external evidence record.
 
 Tests to inspect/run: new portal authorization tests, audit event tests, existing `tests/audit/` and `tests/portal/` suites.
 

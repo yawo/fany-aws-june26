@@ -153,3 +153,40 @@ def test_contracts_do_not_import_service_packages() -> None:
     ).read_text()
     for forbidden in ("fany_agents", "fany_portal", "fany_models", "fany_output"):
         assert forbidden not in source
+
+
+def test_reviewer_note_round_trip_and_accepted_rule() -> None:
+    """DD M5: reviewer_note additive; accepted needs rationale-or-note + refs."""
+    import pytest
+    from pydantic import ValidationError
+
+    finding = DiligenceFinding(
+        deal_id=DEAL,
+        run_id=RUN,
+        title="t",
+        status="accepted",
+        rationale="",
+        reviewer_note="reviewer verified against source",
+        source_refs=[_doc_ref()],
+    )
+    restored = DiligenceFinding.model_validate(json.loads(finding.model_dump_json()))
+    assert restored.reviewer_note == "reviewer verified against source"
+    # Old payload without reviewer_note still validates.
+    payload = json.loads(finding.model_dump_json())
+    del payload["reviewer_note"]
+    payload["status"] = "proposed"
+    assert DiligenceFinding.model_validate(payload).reviewer_note is None
+    # Accepted with neither rationale nor note, or without refs: rejected.
+    with pytest.raises(ValidationError):
+        DiligenceFinding(
+            deal_id=DEAL, run_id=RUN, title="t", status="accepted", source_refs=[_doc_ref()]
+        )
+    with pytest.raises(ValidationError):
+        DiligenceFinding(
+            deal_id=DEAL,
+            run_id=RUN,
+            title="t",
+            status="accepted",
+            reviewer_note="note",
+            source_refs=[],
+        )
