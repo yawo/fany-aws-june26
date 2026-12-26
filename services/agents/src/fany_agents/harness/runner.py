@@ -78,6 +78,7 @@ class AgentsRunner:
         llm_category: str = "judgment",
         product: str | None = None,
         progress_sink: Any | None = None,
+        diligence: Any | None = None,
     ) -> RunState:
         """Start (or resume) a run for ``deal_id``; drive it to completion.
 
@@ -100,6 +101,20 @@ class AgentsRunner:
 
         run_id = run_id or str(new_id())
         state = self.run_store.create(run_id, deal_id)
+        # DD M2: snapshot the validated diligence request before execution so
+        # later settings changes never rewrite this run's context.
+        diligence_snapshot: dict[str, Any] | None = None
+        if diligence is not None:
+            from fany_config import DiligenceRequest
+
+            req = (
+                diligence
+                if isinstance(diligence, DiligenceRequest)
+                else DiligenceRequest.model_validate(diligence)
+            )
+            diligence_snapshot = req.model_dump(mode="json")
+            state.diligence_request = diligence_snapshot
+            self.run_store.update(run_id, diligence_request=diligence_snapshot)
         state.record_transition("run.started", deal_id=deal_id)
         self.audit_bus.publish({"event": "run.started", "run_id": run_id, "deal_id": deal_id})
 
@@ -188,6 +203,14 @@ class AgentsRunner:
                 dispatched=state.dispatched,
                 failed_agents=state.failed_agents,
             )
+            if diligence_snapshot is not None:
+                state.diligence_result = self._run_diligence(
+                    state=state,
+                    request_snapshot=diligence_snapshot,
+                    graph_slice=graph_slice,
+                    progress_sink=progress_sink,
+                )
+                self.run_store.update(run_id, diligence_result=state.diligence_result)
             finished = self.run_store.finish(run_id, status)
             state.record_transition("run.finished", status=status, confidence=confidence)
             self.audit_bus.publish(
@@ -225,6 +248,29 @@ class AgentsRunner:
             state.status = "interrupted"
             raise
         return state
+
+    def _run_diligence(
+        self,
+        *,
+        state: RunState,
+        request_snapshot: dict[str, Any],
+        graph_slice: dict[str, Any],
+        progress_sink: Any | None = None,
+    ) -> dict[str, Any]:
+        """Build the persisted diligence envelope (DD M2 plumbing).
+
+        Workstream execution (catalog/planner/stages/findings) lands in
+        Milestones 3-4; M2 guarantees the snapshot + result survive
+        persistence and legacy runs are untouched.
+        """
+        from fany_config import DiligenceRequest, DiligenceResult
+
+        req = DiligenceRequest.model_validate(request_snapshot)
+        return DiligenceResult(
+            workflow=req.workflow,
+            selected_workstreams=list(req.workstreams),
+            context_snapshot=req.context,
+        ).model_dump(mode="json")
 
     def _run_llm_cost(self, run_id: str) -> float | None:
         """The run's attributed LLM spend in USD (None when tracking is off)."""
