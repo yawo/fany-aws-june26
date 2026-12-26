@@ -85,7 +85,7 @@ CATALOG: dict[WorkstreamId, WorkstreamSpec] = {
         prerequisites=("accepted_findings", "spa_or_term_sheet"),
         output_schema="spa_issues",
         external_data_policy="no_external_research",
-        rollout_status="not_enabled_in_phase",
+        rollout_status="enabled",
     ),
 }
 
