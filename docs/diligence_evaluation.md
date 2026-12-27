@@ -54,13 +54,18 @@ scores. The two passes agreed on every dimension (no disagreements).
 | Workstream | Positive | Conflicting | Missing-evidence | Mean /12 |
 |---|---:|---:|---:|---:|
 | data_room | 12 | 12 | 10 | 11.33 |
-| financial_dd | 11 | 9 | 10 | 10.00 |
+| financial_dd | 12 | 12 | 10 | 11.33 |
 | commercial_dd | 12 | 12 | 10 | 11.33 |
 | lbo_review | 12 | 12 | 10 | 11.33 |
 | spa_review | 11 | 11 | 10 | 10.67 |
 
 No case scores 0 on factual accuracy, citation support, or
 missing/conflicting handling. Every workstream mean is ≥ 10/12.
+(F2 update, 2026-12-27: `financial_dd` positive/conflicting rose
+11→12 and 9→12 after the remediation below; same cases, same rubric.
+Scorer B's grade check was scoped to each workstream's own payload
+section, since FDD findings now carry grades in every result and an
+unscoped search would credit them to LBO inputs.)
 Missing-evidence cases cap at 10 by construction: correct refusal earns
 the handling/conclusion/audit points, but there is no precise citation or
 evidence grade to award full marks for.
@@ -74,13 +79,15 @@ to assign.
 
 ### Remediation notes (owner: §14 release decision)
 
-1. `financial_dd` mean is exactly 10.00, the threshold. Two causes, both
-   real: the finding register does not populate FDD support grades
-   (evidence grading = 1 in every FDD case), and a reviewer-disputed
-   finding does not cap the conclusion status or emit an open item
-   (conflicting case: conclusion and handling = 1; conclusion stays
-   `supported` with a disputed flag). Recommend fixing both before
-   enabling beyond the current default pair is considered.
+1. ~~`financial_dd` mean is exactly 10.00, the threshold~~ — **resolved
+   by F2 (2026-12-27)**, mean now 11.33. The register populates FDD
+   support grades from provenance only (precise document citation = B,
+   the register ceiling — it cannot prove A-grade reconciliation;
+   system-only refs = C; uncited/assumption-only = D; an explicit grade
+   on a source ref is honoured), grade C/D findings cap the conclusion
+   at `partial`, and a reviewer-disputed finding caps
+   `supported`→`partial` and emits a deterministic open item (leaving
+   disputed closes the item; only a rerun restores `supported`).
 2. SPA issues carry evidence refs but no evidence grade field
    (grading = 1 in positive/conflicting SPA cases).
 3. Multi-entity: normalized records carry document identity but no entity

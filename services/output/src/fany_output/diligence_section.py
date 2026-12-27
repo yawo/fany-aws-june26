@@ -68,6 +68,7 @@ def build_diligence_section(result: dict[str, Any]) -> DiligenceSection:
                 price_destination=finding.price_destination.value,
                 price_impact_amount=price_impact,
                 reviewer=finding.reviewer,
+                support_grade=(finding.support_grade.value if finding.support_grade else None),
                 citations=citations,
             )
         )
