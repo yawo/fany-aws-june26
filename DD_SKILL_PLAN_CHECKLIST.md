@@ -7,9 +7,9 @@ Use this checklist with [DD_SKILL_PLAN.md](DD_SKILL_PLAN.md). Check only items v
 - Commit / branch: base `1d3ab93`; branches `feat/dd-m0-m1-contracts`, `feat/dd-m2-plumbing`, `feat/dd-m3-catalog-planner`, `feat/dd-m4-finding-register`
 - Reviewer: Muse (coordinator), full autonomy granted by Lu 2026-12-26
 - Date: 2026-12-26
-- Milestones in scope: 0-4 only
+- Milestones in scope: 0-12 (M0-M8 merged PRs #1-#9; M9 PR #10; M10-M12 sequential PRs)
 - Test environment (local / CI / infra): local hermetic + GitHub Actions CI (python + portal) as merge gate; infra/Postgres not run
-- Known skips or failures: Postgres restart rehydration not verified (infra-gated); sections 6+ not implemented in this slice
+- Known skips or failures: Postgres restart rehydration not verified (infra-gated); §13 evaluation rubric/e2e scenario and §14 release decision not yet executed; ci.yml mypy line for services/diligence is an operator step (no workflows permission)
 
 ## 1. Baseline and compatibility
 
@@ -186,15 +186,15 @@ Tests to inspect/run: `tests/models/`, `tests/output/`, Excel export tests and m
 
 ## 12. Security, privacy, and operations
 
-- [ ] Deal/tenant access checks cover every new endpoint and persisted record.
-- [ ] Raw financial files remain encrypted and are never included in logs/prompts beyond approved paths.
-- [ ] External research path blocks confidential document contents and target-identifying queries.
-- [ ] Audit log captures state changes without unnecessary personal or confidential content.
-- [ ] Feature flags/configuration have safe defaults and documented rollback.
-- [ ] Usage/billing continues to derive from existing screening/full mode; diligence stream selection does not change price unintentionally.
-- [ ] Metrics expose stage duration, blocked/partial rates, evidence coverage and overrides without logging source excerpts.
-- [ ] Migration/init scripts work for both fresh installs and existing installations; rollback path is documented.
-- [ ] Operational docs cover supported formats, provider setup, secrets, migration and disable/rollback procedure.
+- [x] Deal/tenant access checks cover every new endpoint and persisted record. (M5 deal-scoped review BFF tested (403 cross-deal/401); M9-M11 add no new endpoints, inputs ride the existing authorized run request.)
+- [x] Raw financial files remain encrypted and are never included in logs/prompts beyond approved paths. (Existing encrypted ingestion unchanged; diligence modules handle typed records only, metrics emit counts/rates only.)
+- [x] External research path blocks confidential document contents and target-identifying queries. (Code-name-only query builder by construction; research off by default in Settings; tested payload.)
+- [x] Audit log captures state changes without unnecessary personal or confidential content. (M5 finding-review audit + model assumption audit events; no excerpts in metrics/audit payloads.)
+- [x] Feature flags/configuration have safe defaults and documented rollback. (Settings env flags, safe defaults (base pair only), fail-closed parsing, rollback documented in docs/diligence_rollout.md; tested.)
+- [x] Usage/billing continues to derive from existing screening/full mode; diligence stream selection does not change price unintentionally. (Billing derives from screening/full mode only; diligence request carries no mode/price (tested); org enablement/pricing documented as separate decision.)
+- [x] Metrics expose stage duration, blocked/partial rates, evidence coverage and overrides without logging source excerpts. (summarize_diligence_metrics: stage duration avg, blocked/partial/skipped rates, evidence coverage, review overrides; counts only, tested.)
+- [ ] Migration/init scripts work for both fresh installs and existing installations; rollback path is documented. (not verified: Alembic 008 + init schema exist and rollback is documented, but no real-DB fresh/existing upgrade was executed — infra-gated.)
+- [x] Operational docs cover supported formats, provider setup, secrets, migration and disable/rollback procedure. (docs/diligence_rollout.md: formats, provider setup, secrets, migration, disable/rollback, manual operator steps.)
 
 ## 13. Evaluation and regression
 
