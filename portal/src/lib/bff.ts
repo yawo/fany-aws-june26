@@ -382,8 +382,39 @@ export interface DiligenceStage {
 export interface DiligenceOpenItem {
   id: string;
   title: string;
+  why_it_matters?: string;
+  owner?: string | null;
   status: string;
   blocking_workstreams: WorkstreamId[];
+  related_finding_ids?: string[];
+}
+
+/** DD M6 data-room readiness (GET /bff/documents/{deal_id}/readiness). */
+export interface ReadinessGroup {
+  group: string;
+  status: "present" | "missing" | "not_applicable" | string;
+  checklist_status?: string | null;
+  document_ulids?: string[];
+  period_required?: boolean;
+}
+
+export interface DataRoomReadiness {
+  readiness: "ready" | "partial" | "blocked" | string;
+  template?: string;
+  periods?: string[];
+  groups?: ReadinessGroup[];
+  missing_periods?: { group: string; period: string; reason: string }[];
+  unknown_classifications?: unknown[];
+  lifecycle_counts?: Record<string, number>;
+  counts?: Record<string, number>;
+}
+
+export function getDataRoomReadiness(
+  dealId: string,
+): Promise<DataRoomReadiness> {
+  return request(
+    `/bff/documents/${encodeURIComponent(dealId)}/readiness`,
+  );
 }
 
 export interface DiligenceResult {

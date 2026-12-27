@@ -1318,3 +1318,32 @@ body {
   flex: 1 1 16rem;
   width: auto;
 }
+.diligence-section { display: grid; gap: 0.5rem; }
+.diligence-section__head {
+  display: flex; align-items: end; flex-wrap: wrap; gap: 0.75rem;
+}
+.diligence-section__head .fany-section-title { margin-right: auto; }
+.diligence-readiness {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem;
+  font-size: 0.82rem; color: var(--text-primary);
+}
+.diligence-readiness li {
+  display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;
+  border: 1px solid var(--border-default); border-radius: var(--radius-lg);
+  background: var(--bg-surface); padding: 0.5rem 0.8rem;
+}
+.diligence-open-items {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6rem;
+}
+.diligence-open-item {
+  border: 1px solid var(--border-default); border-radius: var(--radius-lg);
+  background: var(--bg-surface); padding: 0.75rem 0.95rem;
+}
+.diligence-citation-link {
+  background: none; border: none; padding: 0; cursor: pointer;
+  font: inherit; color: var(--text-link, var(--text-primary));
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.diligence-citation-link:focus-visible {
+  outline: 2px solid var(--border-focus, currentColor); outline-offset: 2px;
+}
