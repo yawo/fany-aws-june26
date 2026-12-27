@@ -202,3 +202,11 @@ def test_legacy_run_without_diligence_never_calls_loader() -> None:
     assert state.status == "completed"
     assert state.diligence_result is None
     assert calls == []
+
+
+def test_feed_stamps_inventory_entity_name_f4() -> None:
+    feed = _feed()
+    feed[0]["entity_name"] = "HoldCo SAS"
+    assessment = build_reconciliation(feed)
+    assert assessment is not None
+    assert {r.entity for r in assessment.records} == {"HoldCo SAS"}

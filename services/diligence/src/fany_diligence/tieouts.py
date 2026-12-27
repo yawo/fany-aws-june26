@@ -92,7 +92,7 @@ def _not_assessed(kind: str, reason: str, tol_abs: Decimal, tol_rel: Decimal) ->
     )
 
 
-def run_tieouts(
+def _run_tieouts_group(
     records: list[NormalizedRecord],
     mappings: list[AccountMapping],
     *,
@@ -100,7 +100,6 @@ def run_tieouts(
     tolerance_abs: Decimal = DEFAULT_TOLERANCE_ABS,
     tolerance_rel: Decimal = DEFAULT_TOLERANCE_REL,
 ) -> tuple[list[TieOutCheck], list[str]]:
-    """Run all applicable checks; returns (checks, missing_periods)."""
     checks: list[TieOutCheck] = []
     detail = [r for r in records if r.row_type is RowType.DETAIL]
     totals = [r for r in records if r.row_type is RowType.TOTAL]
@@ -284,6 +283,56 @@ def run_tieouts(
                 force_status=CheckStatus.FAIL,
             )
         )
+    return checks, missing
+
+
+def run_tieouts(
+    records: list[NormalizedRecord],
+    mappings: list[AccountMapping],
+    *,
+    expected_periods: list[str] | None = None,
+    tolerance_abs: Decimal = DEFAULT_TOLERANCE_ABS,
+    tolerance_rel: Decimal = DEFAULT_TOLERANCE_REL,
+) -> tuple[list[TieOutCheck], list[str]]:
+    """Run all applicable checks; returns (checks, missing_periods).
+
+    F4: when records carry more than one distinct declared entity, checks
+    run per entity so one entity's surplus can never mask another's
+    deficit in a combined tie-out; check ids gain an ``entity:<label>:``
+    segment. A single entity (or none declared, legacy) keeps the exact
+    pre-F4 check ids. Records without a declared entity form their own
+    ``entity:undeclared`` group rather than being merged into a named one.
+    """
+    entities = {r.entity for r in records}
+    if len(entities) <= 1:
+        return _run_tieouts_group(
+            records,
+            mappings,
+            expected_periods=expected_periods,
+            tolerance_abs=tolerance_abs,
+            tolerance_rel=tolerance_rel,
+        )
+    checks: list[TieOutCheck] = []
+    missing: list[str] = []
+    for entity in sorted(entities, key=lambda e: e or ""):
+        group = [r for r in records if r.entity == entity]
+        group_ids = {r.id for r in group}
+        group_checks, group_missing = _run_tieouts_group(
+            group,
+            [m for m in mappings if m.record_id in group_ids],
+            expected_periods=expected_periods,
+            tolerance_abs=tolerance_abs,
+            tolerance_rel=tolerance_rel,
+        )
+        label = entity or "undeclared"
+        for check in group_checks:
+            kind, _, suffix = check.check_id.partition(":")
+            checks.append(
+                check.model_copy(update={"check_id": f"{kind}:entity:{label}:{suffix}"})
+            )
+        for period in group_missing:
+            if period not in missing:
+                missing.append(period)
     return checks, missing
 
 

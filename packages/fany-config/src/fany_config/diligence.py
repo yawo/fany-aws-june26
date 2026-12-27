@@ -610,6 +610,10 @@ class SpaIssue(BaseModel):
     currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
     period: str | None = None
     evidence_refs: list[DiligenceSourceRef] = Field(default_factory=list)
+    # F3: evidence support grade (same A-D provenance semantics as FDD
+    # findings). Additive/nullable: legacy payloads without it validate
+    # as ungraded (rendered "—"), never guessed.
+    support_grade: FddSupportGrade | None = None
     seller_position: str | None = None
     buyer_position: str | None = None
     mechanism: str | None = None

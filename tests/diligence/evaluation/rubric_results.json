@@ -463,7 +463,7 @@
         "audit_reproducibility": "A checks [True, True]; B checks [True, True]",
         "citation_support": "A checks [True, True]; B checks [True, True]",
         "conclusion_follows_evidence": "A checks [True, True]; B checks [True, True]",
-        "evidence_grading": "A checks [False, True]; B checks [False, True]",
+        "evidence_grading": "A checks [True, True]; B checks [True, True]",
         "factual_accuracy": "A checks [True, True]; B checks [True, True]",
         "missing_conflicting_handling": "A checks [True, True]; B checks [True, True]"
       },
@@ -471,7 +471,7 @@
         "audit_reproducibility": 2,
         "citation_support": 2,
         "conclusion_follows_evidence": 2,
-        "evidence_grading": 1,
+        "evidence_grading": 2,
         "factual_accuracy": 2,
         "missing_conflicting_handling": 2
       },
@@ -479,7 +479,7 @@
         "audit_reproducibility": 2,
         "citation_support": 2,
         "conclusion_follows_evidence": 2,
-        "evidence_grading": 1,
+        "evidence_grading": 2,
         "factual_accuracy": 2,
         "missing_conflicting_handling": 2
       },
@@ -487,8 +487,8 @@
         "01J0D0C0000000000000000001"
       ],
       "stage_status": "complete",
-      "total_scorer_a": 11,
-      "total_scorer_b": 11,
+      "total_scorer_a": 12,
+      "total_scorer_b": 12,
       "workstream": "spa_review"
     },
     {
@@ -501,7 +501,7 @@
         "audit_reproducibility": "A checks [True, True]; B checks [True, True]",
         "citation_support": "A checks [True, True]; B checks [True, True]",
         "conclusion_follows_evidence": "A checks [True, True]; B checks [True, True]",
-        "evidence_grading": "A checks [False, True]; B checks [False, True]",
+        "evidence_grading": "A checks [True, True]; B checks [True, True]",
         "factual_accuracy": "A checks [True, True]; B checks [True, True]",
         "missing_conflicting_handling": "A checks [True, True]; B checks [True, True]"
       },
@@ -509,7 +509,7 @@
         "audit_reproducibility": 2,
         "citation_support": 2,
         "conclusion_follows_evidence": 2,
-        "evidence_grading": 1,
+        "evidence_grading": 2,
         "factual_accuracy": 2,
         "missing_conflicting_handling": 2
       },
@@ -517,7 +517,7 @@
         "audit_reproducibility": 2,
         "citation_support": 2,
         "conclusion_follows_evidence": 2,
-        "evidence_grading": 1,
+        "evidence_grading": 2,
         "factual_accuracy": 2,
         "missing_conflicting_handling": 2
       },
@@ -525,8 +525,8 @@
         "01J0D0C0000000000000000001"
       ],
       "stage_status": "partial",
-      "total_scorer_a": 11,
-      "total_scorer_b": 11,
+      "total_scorer_a": 12,
+      "total_scorer_b": 12,
       "workstream": "spa_review"
     },
     {
@@ -627,8 +627,8 @@
         "spa_review.conflicting",
         "spa_review.missing_evidence"
       ],
-      "mean_total_scorer_a": 10.67,
-      "mean_total_scorer_b": 10.67
+      "mean_total_scorer_a": 11.33,
+      "mean_total_scorer_b": 11.33
     }
   }
 }

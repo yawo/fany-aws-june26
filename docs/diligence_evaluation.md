@@ -57,7 +57,7 @@ scores. The two passes agreed on every dimension (no disagreements).
 | financial_dd | 12 | 12 | 10 | 11.33 |
 | commercial_dd | 12 | 12 | 10 | 11.33 |
 | lbo_review | 12 | 12 | 10 | 11.33 |
-| spa_review | 11 | 11 | 10 | 10.67 |
+| spa_review | 12 | 12 | 10 | 11.33 |
 
 No case scores 0 on factual accuracy, citation support, or
 missing/conflicting handling. Every workstream mean is ≥ 10/12.
@@ -66,6 +66,9 @@ missing/conflicting handling. Every workstream mean is ≥ 10/12.
 Scorer B's grade check was scoped to each workstream's own payload
 section, since FDD findings now carry grades in every result and an
 unscoped search would credit them to LBO inputs.)
+(F3/F4 update, 2026-12-27: `spa_review` positive/conflicting rose
+11→12 after SPA issues gained the FDD support grade; same cases, same
+rubric. All five workstream means are now 11.33.)
 Missing-evidence cases cap at 10 by construction: correct refusal earns
 the handling/conclusion/audit points, but there is no precise citation or
 evidence grade to award full marks for.
@@ -88,13 +91,20 @@ to assign.
    at `partial`, and a reviewer-disputed finding caps
    `supported`→`partial` and emits a deterministic open item (leaving
    disputed closes the item; only a rerun restores `supported`).
-2. SPA issues carry evidence refs but no evidence grade field
-   (grading = 1 in positive/conflicting SPA cases).
-3. Multi-entity: normalized records carry document identity but no entity
-   field; entity/perimeter live in inventory metadata and a combined
-   tie-out does not split by entity. Per-entity (per-document) assessment
-   is the supported path today, asserted in the evaluation test so the
-   limitation cannot silently change.
+2. ~~SPA issues carry evidence refs but no evidence grade field~~ —
+   **resolved by F3 (2026-12-27)**: `SpaIssue.support_grade` inherits the
+   accepted finding's grade, else derives from its evidence refs with
+   the same provenance-only rule as F2; legacy payloads validate
+   ungraded (rendered `—` in the report summary). `spa_review` mean
+   10.67 → 11.33.
+3. ~~Multi-entity: normalized records carry no entity field~~ —
+   **resolved by F4 (2026-12-27)**: `NormalizedRecord.entity` is
+   additive/nullable (legacy payloads validate as not-declared), stamped
+   from workbook `entity=` metadata or inventory `entity_name` (declared
+   value never overwritten, never inferred). Combined tie-outs split by
+   entity (`entity:<label>` check ids) so one entity's surplus cannot
+   mask another's deficit; single-entity check ids are unchanged. No DB
+   migration: records persist inside the extraction JSON payload.
 
 ## Wirecard regression call
 

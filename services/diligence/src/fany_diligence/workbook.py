@@ -11,7 +11,9 @@ P&L/BS header: optional ``account_code``, ``account_label``, one ``YYYY-MM``
 column per month and an optional annual column (``YYYY``, ``FY YYYY`` or
 ``annual``). Currency and scale must be declared in metadata cells
 (``currency=EUR``, ``scale=1000``, or adjacent label/value cells); there are
-no EUR/x1 defaults. ``period=YYYY-MM`` declares the trial-balance period.
+no EUR/x1 defaults. ``period=YYYY-MM`` declares the trial-balance period; optional
+``entity=<label>`` declares the owning entity stamped on every record
+(F4; absent = not declared, never inferred).
 
 Anything else is an exception for review, never a guess: unsupported
 extension (including ``.xls``/``.xlsm``), unknown sheet shape, missing or
@@ -55,7 +57,7 @@ _CODE_HEADERS = {"account_code", "code", "compte", "account"}
 _LABEL_HEADERS = {"account_label", "label", "libelle", "libellé", "account_name", "name"}
 _MONTH_RE = re.compile(r"^(\d{4})-(0[1-9]|1[0-2])$")
 _ANNUAL_RE = re.compile(r"^(?:fy\s*)?(\d{4})$", re.IGNORECASE)
-_META_RE = re.compile(r"^(currency|scale|period|statement)\s*=\s*(.+)$", re.IGNORECASE)
+_META_RE = re.compile(r"^(currency|scale|period|statement|entity)\s*=\s*(.+)$", re.IGNORECASE)
 # Strict amount text: plain or space-grouped thousands, one decimal
 # separator. A lone separator with exactly three trailing digits (1.234 /
 # 1,234) is ambiguous between thousands and decimals and is rejected.
@@ -71,6 +73,7 @@ class WorkbookParseResult:
     exceptions: list[ReconciliationException] = field(default_factory=list)
     currency: str | None = None
     scale: int | None = None
+    entity: str | None = None
     supported_format: bool = True
 
 
@@ -131,7 +134,7 @@ def _metadata(wb: Any) -> tuple[dict[str, set[str]], dict[str, str]]:
                 key = value = None
                 if match:
                     key, value = match.group(1).lower(), match.group(2).strip()
-                elif text.lower() in {"currency", "scale", "period", "statement"}:
+                elif text.lower() in {"currency", "scale", "period", "statement", "entity"}:
                     if idx + 1 < len(cells) and cells[idx + 1].value is not None:
                         key, value = text.lower(), str(cells[idx + 1].value).strip()
                 if key and value:
@@ -224,7 +227,7 @@ def parse_workbook(
         return result
 
     meta, sheet_statement = _metadata(wb)
-    for key in ("currency", "scale", "period"):
+    for key in ("currency", "scale", "period", "entity"):
         if len(meta.get(key, set())) > 1:
             result.exceptions.append(
                 ReconciliationException(
@@ -267,6 +270,10 @@ def parse_workbook(
             )
         )
     result.currency, result.scale = currency, scale
+    # F4: declared entity is optional (absence = not declared, no guess);
+    # conflicting declarations already raised ambiguous_metadata above.
+    entity = next(iter(meta["entity"])).strip() if len(meta.get("entity", set())) == 1 else None
+    result.entity = entity or None
     if currency is None or scale is None or result.exceptions:
         return result
     tb_period = next(iter(meta["period"])) if len(meta.get("period", set())) == 1 else None
@@ -484,6 +491,7 @@ def parse_workbook(
                     NormalizedRecord(
                         id=_record_id(sha, ws.title, cell_range, period, code or label),
                         document_id=document_id,
+                        entity=result.entity,
                         document_sha256=sha,
                         sheet=ws.title,
                         cell_range=cell_range,

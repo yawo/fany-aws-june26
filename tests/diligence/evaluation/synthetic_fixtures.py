@@ -140,12 +140,17 @@ def _bytes(wb: Workbook) -> bytes:
     return buf.getvalue()
 
 
-def synthetic_tb_bytes(rows: list[list[Any]], *, period: str = "2024-12") -> bytes:
+def synthetic_tb_bytes(
+    rows: list[list[Any]], *, period: str = "2024-12", entity: str | None = None
+) -> bytes:
     """SYNTHETIC .xlsx trial balance in the one supported M7 shape."""
     wb = Workbook()
     ws = wb.active
     ws.title = "TB"
-    ws.append(["currency=EUR", "scale=1", f"period={period}"])
+    meta = ["currency=EUR", "scale=1", f"period={period}"]
+    if entity:
+        meta.append(f"entity={entity}")
+    ws.append(meta)
     ws.append(["account_code", "account_label", "debit", "credit", "row_type"])
     for row in rows:
         ws.append(row)

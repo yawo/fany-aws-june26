@@ -296,6 +296,7 @@ class _IngestionService:
                 {
                     "document_id": doc["ulid"],
                     "filename": filename,
+                    "entity_name": doc.get("entity_name"),
                     "extraction": extraction,
                 }
             )

@@ -122,6 +122,12 @@ def build_diligence_section(result: dict[str, Any]) -> DiligenceSection:
             routes[issue.routing.value] = routes.get(issue.routing.value, 0) + 1
         line = f"spa_review: {spa.status} ({spa.level}; {spa.label})"
         line += f"; issues {len(spa.issues)}"
+        grades: dict[str, int] = {}
+        for issue in spa.issues:
+            grade = issue.support_grade.value if issue.support_grade else "—"
+            grades[grade] = grades.get(grade, 0) + 1
+        if grades:
+            line += f"; issue support grades {dict(sorted(grades.items()))}"
         if routes:
             line += f" routed {routes}"
         if spa.missing_inputs:
