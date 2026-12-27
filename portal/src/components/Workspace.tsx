@@ -17,6 +17,7 @@ import { BridgePanel } from "./BridgePanel";
 import { StageTracker } from "./StageTracker";
 import { DealQA } from "./DealQA";
 import { EvidencePanel } from "./EvidencePanel";
+import { DiligencePanel } from "./DiligencePanel";
 import { ShareManager } from "./ShareManager";
 import { fetchEvidencePagePng, downloadMeetingPack } from "../lib/bff";
 import { confidenceBand } from "../lib/format";
@@ -140,6 +141,7 @@ export function Workspace({ dealId, clientId }: Props) {
 
       <div className="fany-card fany-stack">
         <h2 className="fany-section-title">Diligence</h2>
+        <DiligencePanel dealId={dealId} runId={runId} />
         <div className="workspace__diligence">
           <div className="workspace__diligence-main">
             <h3 className="fany-section-title">EBITDA bridge</h3>
