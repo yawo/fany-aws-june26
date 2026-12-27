@@ -316,7 +316,7 @@ def _grade_present(case: Case, result: DiligenceResult) -> bool:
         recon = result.reconciliation_assessment
         return bool(recon and recon.mappings and all(m.rule_id for m in recon.mappings))
     if case.workstream == "financial_dd":
-        # Honest gap: the register does not populate FDD support grades.
+        # F2: register populates FDD support grades from provenance.
         return any(f.support_grade is not None for f in result.findings)
     if case.workstream == "commercial_dd":
         case_obj = result.commercial_case
@@ -430,11 +430,17 @@ def score_b(case: Case, result: DiligenceResult) -> dict[str, list[bool]]:
     if case.condition == "missing_evidence":
         precise = False
     grade_text = json.dumps(payload)
+    # Grade checks are scoped to the workstream's own payload section:
+    # FDD findings now carry grades in every result, and an unscoped
+    # whole-payload search would credit them to LBO inputs (F2).
     grade_present = {
         "data_room": '"rule_id": "pcg:' in grade_text or '"rule_id":"pcg:' in grade_text,
-        "financial_dd": '"support_grade": "B"' in grade_text or '"support_grade":"B"' in grade_text,
+        "financial_dd": any(f.get("support_grade") for f in payload.get("findings") or []),
         "commercial_dd": '"grade": "S2"' in grade_text or '"grade":"S2"' in grade_text,
-        "lbo_review": '"support_grade": "B"' in grade_text or '"support_grade":"B"' in grade_text,
+        "lbo_review": any(
+            i.get("support_grade")
+            for i in (payload.get("model_assessment") or {}).get("inputs") or []
+        ),
         "spa_review": False,  # no grade field reaches the SPA issue register
     }[case.workstream]
     open_titles = " ".join(item.title.lower() for item in section.open_items)

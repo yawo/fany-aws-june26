@@ -18,6 +18,7 @@ from fany_config.diligence import (
     DiligenceContext,
     DiligenceFinding,
     DiligenceSourceRef,
+    FddSupportGrade,
     FindingStatus,
     OpenItem,
     PriceDestination,
@@ -60,6 +61,34 @@ def _source_refs(
     return refs
 
 
+def support_grade_for_refs(refs: list[DiligenceSourceRef]) -> FddSupportGrade:
+    """Deterministic FDD support grade from provenance only (F2).
+
+    Skill semantics: A = reconciled to audited accounts/ledger/bank/signed
+    contract; B = management-provided and consistent; C = unsupported
+    assertion; D = estimate/assumption. The register alone cannot prove
+    reconciliation to audited sources, so B is its ceiling unless a source
+    ref carries an explicit grade (honoured, strongest wins). A precise
+    document citation (page, or sheet+cell) earns B; refs that never
+    resolve to a document (system labels) earn C; no refs or assumption-only
+    refs earn D (lowest, explicitly not assessed as evidence). Confidence
+    is a separate field and never feeds the grade.
+    """
+    explicit = [ref.fdd_grade for ref in refs if ref.fdd_grade is not None]
+    if explicit:
+        return min(explicit, key=lambda g: "ABCD".index(g.value))
+    if any(
+        ref.kind is SourceKind.DOCUMENT
+        and ref.document_id
+        and (ref.page is not None or (ref.sheet and ref.cell_range))
+        for ref in refs
+    ):
+        return FddSupportGrade.B
+    if any(ref.kind is not SourceKind.ASSUMPTION for ref in refs):
+        return FddSupportGrade.C
+    return FddSupportGrade.D
+
+
 def _is_material(
     amount: float, context: DiligenceContext, adjusted_ebitda: float | None
 ) -> bool | None:
@@ -98,9 +127,7 @@ def build_finding_register(
         if finding_id in seen:
             continue
         seen.add(finding_id)
-        refs = _source_refs(
-            list(adj.source_refs), finding_key=finding_id, graph_nodes=graph_nodes
-        )
+        refs = _source_refs(list(adj.source_refs), finding_key=finding_id, graph_nodes=graph_nodes)
         currency = context.currency
         impact: float | None = None
         impact_status = "not_assessed"
@@ -119,6 +146,7 @@ def build_finding_register(
             period=period,
             amount=adj.delta_amount if currency else None,
             currency=currency,
+            support_grade=support_grade_for_refs(refs),
             confidence=max(0.0, min(1.0, adj.confidence)),
             status=FindingStatus.PROPOSED,
             price_destination=PriceDestination.EBITDA_ADJUSTMENT,
@@ -149,9 +177,7 @@ def build_finding_register(
         if finding_id in seen:
             continue
         seen.add(finding_id)
-        refs = _source_refs(
-            list(flag.source_refs), finding_key=finding_id, graph_nodes=graph_nodes
-        )
+        refs = _source_refs(list(flag.source_refs), finding_key=finding_id, graph_nodes=graph_nodes)
         findings.append(
             DiligenceFinding(
                 id=finding_id,
@@ -165,6 +191,7 @@ def build_finding_register(
                 period=period,
                 amount=None,  # flags carry no structured amount; never invent one
                 currency=None,
+                support_grade=support_grade_for_refs(refs),
                 confidence=max(0.0, min(1.0, flag.confidence)),
                 status=FindingStatus.PROPOSED,
                 price_destination=PriceDestination.MONITOR,
@@ -218,7 +245,10 @@ def build_finding_register(
     # recommendation heuristic from confidence alone (plan M4.5).
     if not findings:
         conclusion = ConclusionStatus.NOT_ASSESSED
-    elif all(f.source_refs for f in findings) and adjusted.confidence >= 0.5:
+    elif (
+        all(f.support_grade in (FddSupportGrade.A, FddSupportGrade.B) for f in findings)
+        and adjusted.confidence >= 0.5
+    ):
         conclusion = ConclusionStatus.SUPPORTED
     else:
         conclusion = ConclusionStatus.PARTIAL
@@ -227,4 +257,4 @@ def build_finding_register(
     return findings, open_items, conclusion
 
 
-__all__ = ["build_finding_register"]
+__all__ = ["build_finding_register", "support_grade_for_refs"]

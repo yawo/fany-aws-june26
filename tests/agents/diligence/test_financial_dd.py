@@ -150,6 +150,76 @@ def test_adjusted_financials_unchanged_by_mapping() -> None:
     assert adjusted.model_dump(mode="json") == before
     # Bridge invariant untouched: reported + deltas = adjusted.
     assert adjusted.reported.ebitda is not None and adjusted.adjusted.ebitda is not None
-    assert adjusted.reported.ebitda + sum(
-        a.delta_amount for a in adjusted.adjustments
-    ) == adjusted.adjusted.ebitda
+    assert (
+        adjusted.reported.ebitda + sum(a.delta_amount for a in adjusted.adjustments)
+        == adjusted.adjusted.ebitda
+    )
+
+
+def test_support_grades_populated_from_provenance() -> None:
+    """F2: precise document citation earns B (register ceiling, never A)."""
+    from fany_config.diligence import FddSupportGrade
+
+    findings, _, conclusion = build_finding_register(
+        adjusted=_adjusted(),
+        context=DiligenceContext(deal_multiple=8.0),
+        run_id=RUN,
+        graph_slice=GRAPH,
+    )
+    assert [f.support_grade for f in findings] == [FddSupportGrade.B, FddSupportGrade.B]
+    assert conclusion is ConclusionStatus.SUPPORTED
+
+
+def test_support_grade_system_only_refs_grade_c_and_cap_conclusion() -> None:
+    """F2: refs unresolved to a document are unsupported assertions (C);
+    grade C/D cannot move the headline conclusion (skill rule)."""
+    from fany_config.diligence import FddSupportGrade
+
+    findings, _, conclusion = build_finding_register(
+        adjusted=_adjusted(),
+        context=DiligenceContext(deal_multiple=8.0),
+        run_id=RUN,
+        graph_slice={"nodes": [], "edges": []},  # refs stay system labels
+    )
+    assert all(f.source_refs for f in findings)
+    assert [f.support_grade for f in findings] == [FddSupportGrade.C, FddSupportGrade.C]
+    assert conclusion is ConclusionStatus.PARTIAL
+
+
+def test_support_grade_uncited_is_lowest_grade_d() -> None:
+    from fany_config.diligence import FddSupportGrade
+
+    adjusted = _adjusted()
+    adjusted.adjustments[0].source_refs = []
+    adjusted.flags[0].source_refs = []
+    findings, _, conclusion = build_finding_register(
+        adjusted=adjusted,
+        context=DiligenceContext(deal_multiple=8.0),
+        run_id=RUN,
+        graph_slice=GRAPH,
+    )
+    assert [f.support_grade for f in findings] == [FddSupportGrade.D, FddSupportGrade.D]
+    assert conclusion is ConclusionStatus.PARTIAL
+
+
+def test_support_grade_derivation_rules() -> None:
+    from fany_agents.diligence.financial_dd import support_grade_for_refs
+    from fany_config.diligence import DiligenceSourceRef, FddSupportGrade
+
+    doc = DiligenceSourceRef(kind=SourceKind.DOCUMENT, document_id=DOC, page=7)
+    sheet = DiligenceSourceRef(
+        kind=SourceKind.DOCUMENT, document_id=DOC, sheet="TB", cell_range="A3:E6"
+    )
+    system = DiligenceSourceRef(kind=SourceKind.SYSTEM, label="adjusted_financials_source_ref:x")
+    assumption = DiligenceSourceRef(kind=SourceKind.ASSUMPTION, label="management estimate")
+    explicit_a = DiligenceSourceRef(
+        kind=SourceKind.DOCUMENT, document_id=DOC, page=7, fdd_grade=FddSupportGrade.A
+    )
+    assert support_grade_for_refs([doc]) is FddSupportGrade.B
+    assert support_grade_for_refs([sheet]) is FddSupportGrade.B
+    assert support_grade_for_refs([system]) is FddSupportGrade.C
+    assert support_grade_for_refs([assumption]) is FddSupportGrade.D
+    assert support_grade_for_refs([]) is FddSupportGrade.D
+    # An explicit grade on a ref is honoured (strongest wins); the register
+    # itself never mints A from provenance alone.
+    assert support_grade_for_refs([doc, explicit_a]) is FddSupportGrade.A

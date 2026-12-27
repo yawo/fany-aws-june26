@@ -39,7 +39,7 @@ e2e gate; portal: Vitest). Highlights of what shipped:
 | Workstream | Positive | Conflicting | Missing-evidence | Mean /12 |
 |---|---:|---:|---:|---:|
 | data_room | 12 | 12 | 10 | 11.33 |
-| financial_dd | 11 | 9 | 10 | 10.00 |
+| financial_dd | 12 | 12 | 10 | 11.33 |
 | commercial_dd | 12 | 12 | 10 | 11.33 |
 | lbo_review | 12 | 12 | 10 | 11.33 |
 | spa_review | 11 | 11 | 10 | 10.67 |
@@ -67,9 +67,10 @@ replay diff (document change vs reviewer edit) verified.
   the Postgres row fetch itself is **not exercised** (infra-gated).
 - Rubric scoring was two deterministic code passes, **not** independent
   human review; the §13 human double-scoring item stays unticked.
-- `financial_dd` sits exactly at the 10.00 threshold for known reasons
-  (follow-up F2 below). This is why the GO is opt-in with follow-up,
-  not default-on.
+- `financial_dd` originally sat exactly at the 10.00 threshold
+  (follow-up F2); F2 remediation landed 2026-12-27 and the re-run
+  rubric mean is 11.33 (see register). The GO remains opt-in with
+  follow-up, not default-on, until the other P0 gates close.
 
 ## Follow-up register
 
@@ -81,7 +82,7 @@ opt-in rollout; **P2** = hygiene. Owners: `Lu` (operator/decision),
 | ID | Item | Owner | Priority | Gate for default-on |
 |---|---|---|---|---|
 | F1 | Independent human double-scoring on the rubric overlap sample; resolve disagreements, update rubric wording if needed (checklist §13, unticked) | Human reviewer TBD (assign: Lu) | P0 | Yes |
-| F2 | `financial_dd` remediation: (a) populate FDD support grades in the finding register; (b) reviewer-disputed finding caps conclusion status and emits an open item | Muse | P0 | Yes |
+| F2 | `financial_dd` remediation: (a) populate FDD support grades in the finding register; (b) reviewer-disputed finding caps conclusion status and emits an open item — **done 2026-12-27** (F2 remediation PR): grades derived from provenance (document-precise = B ceiling, system-only = C, uncited/assumption = D, explicit ref grade honoured), C/D and disputed findings cap conclusion at `partial`, disputed emits a deterministic open item; rubric re-run `financial_dd` 10.00 → **11.33** (12/12/10), other workstreams unchanged | Muse | P0 | Yes — **closed** |
 | F3 | SPA issues carry an evidence grade field (today: refs only, grading = 1) | Muse | P1 | No (required before SPA is marketed as graded) |
 | F4 | Multi-entity: normalized records carry no entity field; combined tie-out does not split by entity. Per-document assessment is the supported path; add entity field or document the limitation in user-facing docs | Muse (doc) / Lu (scope call) | P1 | No, if limitation stays documented |
 | F5 | Postgres rehydration verified against a real Postgres: diligence result survives `RunState.to_dict()` + Postgres rehydration (§4) and review state present after service restart (§6). Procedure: run the infra-gated tests with `REQUIRES_INFRA=1` against a disposable Postgres, or the equivalent manual run/restart/reload check on staging; record command + result in the checklist | Lu (provides infra) + Muse (runs/records) | P0 | Yes, unless explicitly waived by Lu in writing here |
@@ -94,8 +95,8 @@ No high-severity security, provenance, arithmetic, or tenant-isolation
 issue is known open at decision time: deal-scoped authorization is
 tested (cross-tenant 403), arithmetic is deterministic and tie-out
 checked, uncited claims are withheld from reports, and the known
-conclusion-calibration gap (F2b) is bounded by accepted-only report
-conclusions and opt-in scope. F2 is nevertheless P0 for default-on.
+conclusion-calibration gap (F2b) was bounded by accepted-only report
+conclusions and opt-in scope; F2 has since closed (see register).
 
 ## Opt-in activation procedure (operator, manual)
 
@@ -146,8 +147,8 @@ a new recorded decision by Lu, and all of:
 
 1. F1 human double-scoring done, disagreements resolved, rubric means
    still ≥ 10/12 per workstream with no critical zero.
-2. F2 `financial_dd` remediation merged and re-evaluated (mean above
-   threshold with margin, disputed-finding behaviour asserted).
+2. ~~F2 `financial_dd` remediation merged and re-evaluated~~ — done
+   2026-12-27 (mean 11.33, disputed-finding behaviour asserted).
 3. F5/F6 infra verification executed and recorded in the checklist, or
    explicitly waived by Lu in this dossier with rationale.
 4. F7 CI mypy coverage in place.

@@ -318,6 +318,7 @@ class DiligenceFindingRow(BaseModel):
     price_destination: str = "not_assessed"
     price_impact_amount: float | None = None
     reviewer: str | None = None
+    support_grade: str | None = None  # FDD A-D; None = not graded (legacy)
     citations: list[str] = Field(default_factory=list)
 
 

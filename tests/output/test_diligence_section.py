@@ -57,6 +57,7 @@ def _diligence_result() -> dict[str, Any]:
                 "amount": 250000.0,
                 "currency": "EUR",
                 "status": "proposed",
+                "support_grade": "B",
                 "price_destination": "ebitda_adjustment",
                 "rationale": "non-recurring per note 14",
                 "source_refs": [
@@ -169,6 +170,9 @@ def test_section_labels_proposed_and_accepted_only_conclusions() -> None:
     by_title = {f.title: f for f in section.findings}
     assert by_title["Accepted debt-like item"].eligible_as_conclusion is True
     assert by_title["Proposed one-off add-back"].eligible_as_conclusion is False
+    # F2: FDD support grade renders; ungraded legacy findings stay None.
+    assert by_title["Proposed one-off add-back"].support_grade == "B"
+    assert by_title["Accepted debt-like item"].support_grade is None
     assert section.findings[0].eligible_as_conclusion is True  # conclusions first
     assert section.finding_counts == {"proposed": 2, "accepted": 1}
     stages = {s.workstream: s for s in section.stages}

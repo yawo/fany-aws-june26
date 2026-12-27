@@ -867,7 +867,9 @@ class PackRenderer:
             blocks.append(Paragraph(self._escape(summary), s["body"]))
         blocks.append(Spacer(1, 6))
         blocks.append(Paragraph(L["dd_findings"], s["h2"] if "h2" in s else s["body"]))
-        rows: list[list[Any]] = [[L["dd_status"], L["category"], L["dd_amount"], L["dd_citations"]]]
+        rows: list[list[Any]] = [
+            [L["dd_status"], L["category"], L["dd_grade"], L["dd_amount"], L["dd_citations"]]
+        ]
         for finding in section.findings:
             amount = (
                 f"{finding.amount:,.0f} {finding.currency or ''}".strip()
@@ -878,11 +880,14 @@ class PackRenderer:
                 [
                     Paragraph(self._escape(f"{finding.status}: {finding.title}"), s["small"]),
                     finding.category,
+                    getattr(finding, "support_grade", None) or "—",
                     amount,
                     Paragraph(self._escape("; ".join(finding.citations) or "—"), s["small"]),
                 ]
             )
-        ftbl = Table(rows, colWidths=[width * 0.42, width * 0.16, width * 0.17, width * 0.25])
+        ftbl = Table(
+            rows, colWidths=[width * 0.38, width * 0.15, width * 0.08, width * 0.16, width * 0.23]
+        )
         ftbl.setStyle(self._table_style())
         blocks.append(ftbl)
         blocks.append(Spacer(1, 6))
