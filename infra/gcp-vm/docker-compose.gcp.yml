@@ -18,7 +18,7 @@ name: fany
 
 services:
   app:
-    ports: !reset
+    ports: !override
       - "127.0.0.1:8089:8089"
     environment:
       FANY_PORTAL_DIST: /app/portal-dist
