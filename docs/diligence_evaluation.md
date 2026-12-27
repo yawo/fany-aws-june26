@@ -78,7 +78,11 @@ on an initial overlap sample" is left **unticked**. Two deterministic
 code passes by the same author are not independent human review; they
 catch representation drift (object vs persisted JSON vs report) only.
 Human overlap scoring remains a §14/release activity with a named owner
-to assign.
+to assign. Kit prepared 2026-12-27: `docs/diligence_double_scoring_kit.md`
+(blind protocol, verbatim rubric anchors, case-pack generation command,
+adjudication thresholds) + fillable sheet
+`docs/diligence_double_scoring_sheet.md`; F1 closes when the filled sheet
+and adjudication note are recorded here.
 
 ### Remediation notes (owner: §14 release decision)
 
