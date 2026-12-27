@@ -1,0 +1,55 @@
+# GCP VM override — layered on top of docker-compose.yml +
+# docker-compose.prod.yml by infra/gcp-vm/startup-script.sh.
+#
+#   docker compose -f infra/docker-compose.yml \
+#                  -f infra/docker-compose.prod.yml \
+#                  -f infra/gcp-vm/docker-compose.gcp.yml up -d
+#
+# What it changes vs plain prod compose:
+#   - app BFF port bound to localhost only (Caddy is the public edge);
+#   - built portal SPA mounted into the app and served by the BFF
+#     (FANY_PORTAL_DIST) — without this the BFF root is a JSON placeholder;
+#   - diligence opt-in: all five workstreams enabled (Lu's §14 GO
+#     WITH FOLLOW-UP, docs/diligence_release_decision.md), external
+#     research stays off;
+#   - Caddy reverse proxy on 80/443 (automatic HTTPS when the generated
+#     Caddyfile names a domain, plain HTTP on the VM IP otherwise).
+name: fany
+
+services:
+  app:
+    ports: !reset
+      - "127.0.0.1:8089:8089"
+    environment:
+      FANY_PORTAL_DIST: /app/portal-dist
+      FANY_DILIGENCE_ENABLED_WORKSTREAMS: data_room,financial_dd,commercial_dd,lbo_review,spa_review
+      FANY_DILIGENCE_EXTERNAL_RESEARCH_ENABLED: "false"
+    volumes:
+      - ../../portal/dist:/app/portal-dist:ro
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: fany-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - fany-caddy-data:/data
+      - fany-caddy-config:/config
+    depends_on:
+      - app
+    networks:
+      - fany.internal
+      - fany.edge
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  fany-caddy-data:
+  fany-caddy-config:

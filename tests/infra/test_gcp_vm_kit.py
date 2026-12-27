@@ -1,0 +1,109 @@
+"""GCP VM deploy kit (infra/gcp-vm): static guards.
+
+The kit is what Lu pastes into Cloud Shell once; the startup script does
+the rest on the VM. These tests pin the safety properties that matter:
+secrets are generated on the VM (never committed), the diligence opt-in
+is explicit, only Caddy faces the internet, and .env generation is
+idempotent (never overwritten on reboot).
+"""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+KIT = REPO_ROOT / "infra" / "gcp-vm"
+SCRIPT = KIT / "startup-script.sh"
+OVERRIDE = KIT / "docker-compose.gcp.yml"
+README = KIT / "README.md"
+
+
+def test_kit_files_exist() -> None:
+    for path in (SCRIPT, OVERRIDE, README):
+        assert path.is_file(), f"missing deploy kit file: {path}"
+
+
+def test_startup_script_is_valid_bash() -> None:
+    result = subprocess.run(
+        ["bash", "-n", str(SCRIPT)], capture_output=True, text=True
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_secrets_generated_on_vm_never_committed() -> None:
+    script = SCRIPT.read_text()
+    # Random generation on the VM, env written once and locked down.
+    assert "openssl rand" in script
+    assert 'if [ ! -f infra/.env ]' in script, ".env must never be overwritten"
+    assert "chmod 600 infra/.env" in script
+    # No dev placeholder secret may survive into the generated env path:
+    # the script replaces the dev password in every DSN.
+    assert "fany_dev_password" in script  # the sed that scrubs it
+    for text in (script, OVERRIDE.read_text(), README.read_text()):
+        assert "dummy-" not in text or "LLM" in text
+
+
+def test_opt_in_all_five_workstreams_external_research_off() -> None:
+    expected = "data_room,financial_dd,commercial_dd,lbo_review,spa_review"
+    assert expected in SCRIPT.read_text()
+    assert expected in OVERRIDE.read_text()
+    assert 'FANY_DILIGENCE_EXTERNAL_RESEARCH_ENABLED: "false"' in OVERRIDE.read_text()
+
+
+def test_only_caddy_faces_the_internet() -> None:
+    override = OVERRIDE.read_text()
+    # BFF bound to localhost; Caddy owns 80/443.
+    assert '"127.0.0.1:8089:8089"' in override
+    assert '"80:80"' in override and '"443:443"' in override
+    # Portal SPA is mounted so the BFF serves the UI, not the placeholder.
+    assert "FANY_PORTAL_DIST: /app/portal-dist" in override
+
+
+@pytest.mark.skipif(
+    subprocess.run(["which", "docker"], capture_output=True).returncode != 0,
+    reason="docker is required to render the merged compose config",
+)
+def test_merged_compose_renders() -> None:
+    import yaml
+
+    env_file = REPO_ROOT / "infra" / ".env"
+    created = False
+    if not env_file.exists():
+        env_file.write_text("")
+        created = True
+    caddyfile = KIT / "Caddyfile"
+    created_caddy = False
+    if not caddyfile.exists():
+        caddyfile.write_text(":80 {\n\treverse_proxy app:8089\n}\n")
+        created_caddy = True
+    try:
+        result = subprocess.run(
+            [
+                "docker",
+                "compose",
+                "-f",
+                str(REPO_ROOT / "infra" / "docker-compose.yml"),
+                "-f",
+                str(REPO_ROOT / "infra" / "docker-compose.prod.yml"),
+                "-f",
+                str(OVERRIDE),
+                "config",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    finally:
+        if created:
+            env_file.unlink(missing_ok=True)
+        if created_caddy:
+            caddyfile.unlink(missing_ok=True)
+    services = yaml.safe_load(result.stdout).get("services", {})
+    assert "caddy" in services and "app" in services
+    app_ports = services["app"].get("ports", [])
+    assert app_ports and all(
+        str(p.get("host_ip")) == "127.0.0.1" for p in app_ports
+    ), f"app must bind localhost only, got {app_ports}"
