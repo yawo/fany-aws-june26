@@ -7,9 +7,9 @@ Use this checklist with [DD_SKILL_PLAN.md](DD_SKILL_PLAN.md). Check only items v
 - Commit / branch: base `1d3ab93`; branches `feat/dd-m0-m1-contracts`, `feat/dd-m2-plumbing`, `feat/dd-m3-catalog-planner`, `feat/dd-m4-finding-register`
 - Reviewer: Muse (coordinator), full autonomy granted by Lu 2026-12-26
 - Date: 2026-12-26
-- Milestones in scope: 0-12 (M0-M8 merged PRs #1-#9; M9 PR #10; M10-M12 sequential PRs); tranche A §13 evaluation (2026-12-27, synthetic fixtures, docs/diligence_evaluation.md)
+- Milestones in scope: 0-12 (merged PRs #1-#13); tranche A §13 evaluation (PR #14, 2026-12-27, synthetic fixtures, docs/diligence_evaluation.md); §14 release dossier (docs/diligence_release_decision.md)
 - Test environment (local / CI / infra): local hermetic + GitHub Actions CI (python + portal) as merge gate; infra/Postgres not run
-- Known skips or failures: Postgres restart rehydration not verified (infra-gated; §13 e2e restart is payload rehydration only); §13 human independent double-scoring not done (two deterministic passes instead, item unticked); make demo-real not run (network + Docling/OCR, synthetic Wirecard regression run instead); §14 release decision not yet executed; ci.yml mypy line for services/diligence is an operator step (no workflows permission)
+- Known skips or failures: Postgres restart rehydration not verified (infra-gated; §13 e2e restart is payload rehydration only); §13 human independent double-scoring not done (two deterministic passes instead, item unticked); make demo-real not run (network + Docling/OCR, synthetic Wirecard regression run instead); §14 decision GO WITH FOLLOW-UP opt-in by Lu 2026-12-27 (dossier docs/diligence_release_decision.md; defaults unchanged); ci.yml mypy line for services/diligence is an operator step (no workflows permission)
 
 ## 1. Baseline and compatibility
 
@@ -18,8 +18,8 @@ Use this checklist with [DD_SKILL_PLAN.md](DD_SKILL_PLAN.md). Check only items v
 - [x] A legacy run request without `diligence` succeeds and returns the legacy response contract.
 - [x] A legacy persisted `agent_runs.payload` without diligence fields rehydrates successfully.
 - [x] Existing run version snapshots, diffs, progress events, and billing product attribution still work.
-- [ ] Existing output generation succeeds for runs with no diligence result.
-- [ ] Existing tests for uploads, specialist routing, `AdjustedFinancials`, reports, and model endpoints pass.
+- [x] Existing output generation succeeds for runs with no diligence result. (Verified 2026-12-27: `test_legacy_report_unchanged_without_diligence` in tests/output/test_diligence_section.py, green in CI merge gate; legacy pack renders with no diligence section, incl. loader-present legacy run.)
+- [x] Existing tests for uploads, specialist routing, `AdjustedFinancials`, reports, and model endpoints pass. (Verified 2026-12-27: full hermetic unit suite green in GitHub Actions CI python job on every milestone PR merge gate, incl. PR #14; infra/live variants remain skipped/infra-gated as recorded.)
 
 Record commands/results:
 
@@ -257,16 +257,16 @@ tests and result: tests/diligence/evaluation (16 tests) within evaluation +
 
 ## 14. Release decision
 
-- [ ] All acceptance criteria for the shipped milestones are complete.
-- [ ] Required unit, API, integration, persistence, authorization, and regression suites pass.
-- [ ] Infra-gated tests are either run or explicitly recorded as unverified with an owner and follow-up.
-- [ ] No high-severity security, provenance, arithmetic, or tenant-isolation issues remain open.
-- [ ] Skill catalog accurately distinguishes implemented, skipped, blocked and enabled capabilities.
-- [ ] User-facing reports do not overstate unsupported capabilities.
-- [ ] Release notes state supported source formats and limitations.
+- [ ] All acceptance criteria for the shipped milestones are complete. (not complete: §4 Postgres rehydration, §6 restart persistence, §12 real-DB migration, §13 human double-scoring remain open — recorded as follow-up register F1/F5/F6 in docs/diligence_release_decision.md; decision is GO WITH FOLLOW-UP opt-in, not default-on.)
+- [ ] Required unit, API, integration, persistence, authorization, and regression suites pass. (unit/API/authorization/regression green in CI per PR; persistence suites against real Postgres not run — infra-gated, follow-up F5. Item left unticked until F5 is executed or waived.)
+- [x] Infra-gated tests are either run or explicitly recorded as unverified with an owner and follow-up. (Recorded unverified with owners, priorities and verification procedures: follow-up register F5/F6 in docs/diligence_release_decision.md.)
+- [x] No high-severity security, provenance, arithmetic, or tenant-isolation issues remain open. (Assessed 2026-12-27 in dossier: cross-tenant 403 tested, deterministic tie-out arithmetic, uncited claims withheld; known medium conclusion-calibration gap = follow-up F2, P0 gate for default-on, bounded by opt-in + accepted-only report conclusions.)
+- [x] Skill catalog accurately distinguishes implemented, skipped, blocked and enabled capabilities. (Catalog registers exactly the five workstreams, validate_catalog; disabled = skipped/feature_flag_disabled, missing evidence = blocked with reason + open items, enabled set from Settings flags; evaluated both outcomes per workstream in §13.)
+- [x] User-facing reports do not overstate unsupported capabilities. (M8 section: accepted-only conclusions, proposed labelled, uncited amounts withheld as not assessed, reliability/conditional disclosed, blocked reasons shown; §13 factuality checks.)
+- [x] Release notes state supported source formats and limitations. (docs/diligence_release_decision.md Release notes + docs/diligence_rollout.md Supported source formats.)
 
-**Decision:** `GO` / `NO-GO` / `GO WITH FOLLOW-UP`
-**Unresolved items and owner:**
+**Decision:** `GO WITH FOLLOW-UP` — opt-in only, defaults unchanged (Lu / Yawo Kpotufe, 2026-12-27; dossier docs/diligence_release_decision.md)
+**Unresolved items and owner:** follow-up register F1–F9 in the dossier (F1 human double-scoring: human reviewer TBD, assign Lu; F2 financial_dd remediation: Muse; F5/F6 infra verification: Lu + Muse; F7 ci.yml mypy line: Lu). Default-on requires a new recorded decision against the dossier criteria.
 
 ## 15. Codex Luna verification report template
 
