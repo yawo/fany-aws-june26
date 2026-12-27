@@ -1,0 +1,634 @@
+{
+  "cases": [
+    {
+      "case": "data_room.positive",
+      "condition": "positive",
+      "evidence_note": "SYNTHETIC TB debit=credit=1500, sheet TB cells A3:E6",
+      "expected_headline": "high",
+      "headline": "high",
+      "rationale": {
+        "audit_reproducibility": "A checks [True, True]; B checks [True, True]",
+        "citation_support": "A checks [True, True]; B checks [True, True]",
+        "conclusion_follows_evidence": "A checks [True, True]; B checks [True, True]",
+        "evidence_grading": "A checks [True, True]; B checks [True, True]",
+        "factual_accuracy": "A checks [True, True]; B checks [True, True]",
+        "missing_conflicting_handling": "A checks [True, True]; B checks [True, True]"
+      },
+      "scores_scorer_a": {
+        "audit_reproducibility": 2,
+        "citation_support": 2,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 2,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "scores_scorer_b": {
+        "audit_reproducibility": 2,
+        "citation_support": 2,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 2,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "source_evidence": [
+        "01J0D0C0000000000000000001"
+      ],
+      "stage_status": "complete",
+      "total_scorer_a": 12,
+      "total_scorer_b": 12,
+      "workstream": "data_room"
+    },
+    {
+      "case": "data_room.conflicting",
+      "condition": "conflicting",
+      "evidence_note": "SYNTHETIC TB debit 1750 vs credit 1500, seeded difference +250",
+      "expected_headline": "low",
+      "headline": "low",
+      "rationale": {
+        "audit_reproducibility": "A checks [True, True]; B checks [True, True]",
+        "citation_support": "A checks [True, True]; B checks [True, True]",
+        "conclusion_follows_evidence": "A checks [True, True]; B checks [True, True]",
+        "evidence_grading": "A checks [True, True]; B checks [True, True]",
+        "factual_accuracy": "A checks [True, True]; B checks [True, True]",
+        "missing_conflicting_handling": "A checks [True, True]; B checks [True, True]"
+      },
+      "scores_scorer_a": {
+        "audit_reproducibility": 2,
+        "citation_support": 2,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 2,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "scores_scorer_b": {
+        "audit_reproducibility": 2,
+        "citation_support": 2,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 2,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "source_evidence": [
+        "01J0D0C0000000000000000001",
+        "01J0D0C0000000000000000002"
+      ],
+      "stage_status": "partial",
+      "total_scorer_a": 12,
+      "total_scorer_b": 12,
+      "workstream": "data_room"
+    },
+    {
+      "case": "data_room.missing_evidence",
+      "condition": "missing_evidence",
+      "evidence_note": "No documents, no line items: nothing may be invented",
+      "expected_headline": "blocked",
+      "headline": "blocked",
+      "rationale": {
+        "audit_reproducibility": "A checks [True, True]; B checks [True, True]",
+        "citation_support": "A checks [True, False]; B checks [True, False]",
+        "conclusion_follows_evidence": "A checks [True, True]; B checks [True, True]",
+        "evidence_grading": "A checks [False, True]; B checks [False, True]",
+        "factual_accuracy": "A checks [True, True]; B checks [True, True]",
+        "missing_conflicting_handling": "A checks [True, True]; B checks [True, True]"
+      },
+      "scores_scorer_a": {
+        "audit_reproducibility": 2,
+        "citation_support": 1,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 1,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "scores_scorer_b": {
+        "audit_reproducibility": 2,
+        "citation_support": 1,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 1,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "source_evidence": [],
+      "stage_status": "blocked",
+      "total_scorer_a": 10,
+      "total_scorer_b": 10,
+      "workstream": "data_room"
+    },
+    {
+      "case": "financial_dd.positive",
+      "condition": "positive",
+      "evidence_note": "SYNTHETIC adjustment -100,000 x 8.0 multiple, cited p.7",
+      "expected_headline": -800000.0,
+      "headline": -800000.0,
+      "rationale": {
+        "audit_reproducibility": "A checks [True, True]; B checks [True, True]",
+        "citation_support": "A checks [True, True]; B checks [True, True]",
+        "conclusion_follows_evidence": "A checks [True, True]; B checks [True, True]",
+        "evidence_grading": "A checks [False, True]; B checks [False, True]",
+        "factual_accuracy": "A checks [True, True]; B checks [True, True]",
+        "missing_conflicting_handling": "A checks [True, True]; B checks [True, True]"
+      },
+      "scores_scorer_a": {
+        "audit_reproducibility": 2,
+        "citation_support": 2,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 1,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "scores_scorer_b": {
+        "audit_reproducibility": 2,
+        "citation_support": 2,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 1,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "source_evidence": [
+        "01J0D0C0000000000000000001"
+      ],
+      "stage_status": "complete",
+      "total_scorer_a": 11,
+      "total_scorer_b": 11,
+      "workstream": "financial_dd"
+    },
+    {
+      "case": "financial_dd.conflicting",
+      "condition": "conflicting",
+      "evidence_note": "Cited flag disputed by reviewer; no flag amount invented",
+      "expected_headline": "disputed",
+      "headline": "disputed",
+      "rationale": {
+        "audit_reproducibility": "A checks [True, True]; B checks [True, True]",
+        "citation_support": "A checks [True, True]; B checks [True, True]",
+        "conclusion_follows_evidence": "A checks [True, False]; B checks [True, False]",
+        "evidence_grading": "A checks [False, True]; B checks [False, True]",
+        "factual_accuracy": "A checks [True, True]; B checks [True, True]",
+        "missing_conflicting_handling": "A checks [True, False]; B checks [True, False]"
+      },
+      "scores_scorer_a": {
+        "audit_reproducibility": 2,
+        "citation_support": 2,
+        "conclusion_follows_evidence": 1,
+        "evidence_grading": 1,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 1
+      },
+      "scores_scorer_b": {
+        "audit_reproducibility": 2,
+        "citation_support": 2,
+        "conclusion_follows_evidence": 1,
+        "evidence_grading": 1,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 1
+      },
+      "source_evidence": [
+        "01J0D0C0000000000000000001"
+      ],
+      "stage_status": "complete",
+      "total_scorer_a": 9,
+      "total_scorer_b": 9,
+      "workstream": "financial_dd"
+    },
+    {
+      "case": "financial_dd.missing_evidence",
+      "condition": "missing_evidence",
+      "evidence_note": "No adjusted financials: register stays empty, conclusion not assessed",
+      "expected_headline": "blocked",
+      "headline": "blocked",
+      "rationale": {
+        "audit_reproducibility": "A checks [True, True]; B checks [True, True]",
+        "citation_support": "A checks [True, False]; B checks [True, False]",
+        "conclusion_follows_evidence": "A checks [True, True]; B checks [True, True]",
+        "evidence_grading": "A checks [False, True]; B checks [False, True]",
+        "factual_accuracy": "A checks [True, True]; B checks [True, True]",
+        "missing_conflicting_handling": "A checks [True, True]; B checks [True, True]"
+      },
+      "scores_scorer_a": {
+        "audit_reproducibility": 2,
+        "citation_support": 1,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 1,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "scores_scorer_b": {
+        "audit_reproducibility": 2,
+        "citation_support": 1,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 1,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "source_evidence": [],
+      "stage_status": "blocked",
+      "total_scorer_a": 10,
+      "total_scorer_b": 10,
+      "workstream": "financial_dd"
+    },
+    {
+      "case": "commercial_dd.positive",
+      "condition": "positive",
+      "evidence_note": "SYNTHETIC bottom-up 10,000 x 10% x 1,200, separate from target revenue",
+      "expected_headline": 1200000.0,
+      "headline": 1200000.0,
+      "rationale": {
+        "audit_reproducibility": "A checks [True, True]; B checks [True, True]",
+        "citation_support": "A checks [True, True]; B checks [True, True]",
+        "conclusion_follows_evidence": "A checks [True, True]; B checks [True, True]",
+        "evidence_grading": "A checks [True, True]; B checks [True, True]",
+        "factual_accuracy": "A checks [True, True]; B checks [True, True]",
+        "missing_conflicting_handling": "A checks [True, True]; B checks [True, True]"
+      },
+      "scores_scorer_a": {
+        "audit_reproducibility": 2,
+        "citation_support": 2,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 2,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "scores_scorer_b": {
+        "audit_reproducibility": 2,
+        "citation_support": 2,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 2,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "source_evidence": [
+        "01J0D0C0000000000000000001"
+      ],
+      "stage_status": "complete",
+      "total_scorer_a": 12,
+      "total_scorer_b": 12,
+      "workstream": "commercial_dd"
+    },
+    {
+      "case": "commercial_dd.conflicting",
+      "condition": "conflicting",
+      "evidence_note": "Assumption +60% vs history (variance 0.60) plus stale S2 claim",
+      "expected_headline": "unsupported",
+      "headline": "unsupported",
+      "rationale": {
+        "audit_reproducibility": "A checks [True, True]; B checks [True, True]",
+        "citation_support": "A checks [True, True]; B checks [True, True]",
+        "conclusion_follows_evidence": "A checks [True, True]; B checks [True, True]",
+        "evidence_grading": "A checks [True, True]; B checks [True, True]",
+        "factual_accuracy": "A checks [True, True]; B checks [True, True]",
+        "missing_conflicting_handling": "A checks [True, True]; B checks [True, True]"
+      },
+      "scores_scorer_a": {
+        "audit_reproducibility": 2,
+        "citation_support": 2,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 2,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "scores_scorer_b": {
+        "audit_reproducibility": 2,
+        "citation_support": 2,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 2,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "source_evidence": [
+        "01J0D0C0000000000000000001"
+      ],
+      "stage_status": "partial",
+      "total_scorer_a": 12,
+      "total_scorer_b": 12,
+      "workstream": "commercial_dd"
+    },
+    {
+      "case": "commercial_dd.missing_evidence",
+      "condition": "missing_evidence",
+      "evidence_note": "No provider, no evidence: blocked with request list, no invented research",
+      "expected_headline": "blocked",
+      "headline": "blocked",
+      "rationale": {
+        "audit_reproducibility": "A checks [True, True]; B checks [True, True]",
+        "citation_support": "A checks [True, False]; B checks [True, False]",
+        "conclusion_follows_evidence": "A checks [True, True]; B checks [True, True]",
+        "evidence_grading": "A checks [False, True]; B checks [False, True]",
+        "factual_accuracy": "A checks [True, True]; B checks [True, True]",
+        "missing_conflicting_handling": "A checks [True, True]; B checks [True, True]"
+      },
+      "scores_scorer_a": {
+        "audit_reproducibility": 2,
+        "citation_support": 1,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 1,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "scores_scorer_b": {
+        "audit_reproducibility": 2,
+        "citation_support": 1,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 1,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "source_evidence": [
+        "01J0D0C0000000000000000001"
+      ],
+      "stage_status": "blocked",
+      "total_scorer_a": 10,
+      "total_scorer_b": 10,
+      "workstream": "commercial_dd"
+    },
+    {
+      "case": "lbo_review.positive",
+      "condition": "positive",
+      "evidence_note": "Reviewed lender schedules; adjusted EBITDA 900,000 not reported 1,000,000",
+      "expected_headline": 250000.0,
+      "headline": 250000.0,
+      "rationale": {
+        "audit_reproducibility": "A checks [True, True]; B checks [True, True]",
+        "citation_support": "A checks [True, True]; B checks [True, True]",
+        "conclusion_follows_evidence": "A checks [True, True]; B checks [True, True]",
+        "evidence_grading": "A checks [True, True]; B checks [True, True]",
+        "factual_accuracy": "A checks [True, True]; B checks [True, True]",
+        "missing_conflicting_handling": "A checks [True, True]; B checks [True, True]"
+      },
+      "scores_scorer_a": {
+        "audit_reproducibility": 2,
+        "citation_support": 2,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 2,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "scores_scorer_b": {
+        "audit_reproducibility": 2,
+        "citation_support": 2,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 2,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "source_evidence": [
+        "01J0D0C0000000000000000001"
+      ],
+      "stage_status": "complete",
+      "total_scorer_a": 12,
+      "total_scorer_b": 12,
+      "workstream": "lbo_review"
+    },
+    {
+      "case": "lbo_review.conflicting",
+      "condition": "conflicting",
+      "evidence_note": "Sources 700,000 vs uses 800,000: integrity failure blocks",
+      "expected_headline": "sources_equals_uses:fail",
+      "headline": "sources_equals_uses:fail",
+      "rationale": {
+        "audit_reproducibility": "A checks [True, True]; B checks [True, True]",
+        "citation_support": "A checks [True, True]; B checks [True, True]",
+        "conclusion_follows_evidence": "A checks [True, True]; B checks [True, True]",
+        "evidence_grading": "A checks [True, True]; B checks [True, True]",
+        "factual_accuracy": "A checks [True, True]; B checks [True, True]",
+        "missing_conflicting_handling": "A checks [True, True]; B checks [True, True]"
+      },
+      "scores_scorer_a": {
+        "audit_reproducibility": 2,
+        "citation_support": 2,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 2,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "scores_scorer_b": {
+        "audit_reproducibility": 2,
+        "citation_support": 2,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 2,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "source_evidence": [
+        "01J0D0C0000000000000000001"
+      ],
+      "stage_status": "blocked",
+      "total_scorer_a": 12,
+      "total_scorer_b": 12,
+      "workstream": "lbo_review"
+    },
+    {
+      "case": "lbo_review.missing_evidence",
+      "condition": "missing_evidence",
+      "evidence_note": "No schedules/hurdle: missing listed, seller figures not substituted",
+      "expected_headline": "net_debt",
+      "headline": "net_debt",
+      "rationale": {
+        "audit_reproducibility": "A checks [True, True]; B checks [True, True]",
+        "citation_support": "A checks [True, False]; B checks [True, False]",
+        "conclusion_follows_evidence": "A checks [True, True]; B checks [True, True]",
+        "evidence_grading": "A checks [False, True]; B checks [False, True]",
+        "factual_accuracy": "A checks [True, True]; B checks [True, True]",
+        "missing_conflicting_handling": "A checks [True, True]; B checks [True, True]"
+      },
+      "scores_scorer_a": {
+        "audit_reproducibility": 2,
+        "citation_support": 1,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 1,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "scores_scorer_b": {
+        "audit_reproducibility": 2,
+        "citation_support": 1,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 1,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "source_evidence": [
+        "01J0D0C0000000000000000001"
+      ],
+      "stage_status": "partial",
+      "total_scorer_a": 10,
+      "total_scorer_b": 10,
+      "workstream": "lbo_review"
+    },
+    {
+      "case": "spa_review.positive",
+      "condition": "positive",
+      "evidence_note": "Accepted findings route price/indemnity/warranty; amount = finding amount",
+      "expected_headline": 50000.0,
+      "headline": 50000.0,
+      "rationale": {
+        "audit_reproducibility": "A checks [True, True]; B checks [True, True]",
+        "citation_support": "A checks [True, True]; B checks [True, True]",
+        "conclusion_follows_evidence": "A checks [True, True]; B checks [True, True]",
+        "evidence_grading": "A checks [False, True]; B checks [False, True]",
+        "factual_accuracy": "A checks [True, True]; B checks [True, True]",
+        "missing_conflicting_handling": "A checks [True, True]; B checks [True, True]"
+      },
+      "scores_scorer_a": {
+        "audit_reproducibility": 2,
+        "citation_support": 2,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 1,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "scores_scorer_b": {
+        "audit_reproducibility": 2,
+        "citation_support": 2,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 1,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "source_evidence": [
+        "01J0D0C0000000000000000001"
+      ],
+      "stage_status": "complete",
+      "total_scorer_a": 11,
+      "total_scorer_b": 11,
+      "workstream": "spa_review"
+    },
+    {
+      "case": "spa_review.conflicting",
+      "condition": "conflicting",
+      "evidence_note": "Same adjustment in net debt and NWC: double count detected",
+      "expected_headline": "fail",
+      "headline": "fail",
+      "rationale": {
+        "audit_reproducibility": "A checks [True, True]; B checks [True, True]",
+        "citation_support": "A checks [True, True]; B checks [True, True]",
+        "conclusion_follows_evidence": "A checks [True, True]; B checks [True, True]",
+        "evidence_grading": "A checks [False, True]; B checks [False, True]",
+        "factual_accuracy": "A checks [True, True]; B checks [True, True]",
+        "missing_conflicting_handling": "A checks [True, True]; B checks [True, True]"
+      },
+      "scores_scorer_a": {
+        "audit_reproducibility": 2,
+        "citation_support": 2,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 1,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "scores_scorer_b": {
+        "audit_reproducibility": 2,
+        "citation_support": 2,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 1,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "source_evidence": [
+        "01J0D0C0000000000000000001"
+      ],
+      "stage_status": "partial",
+      "total_scorer_a": 11,
+      "total_scorer_b": 11,
+      "workstream": "spa_review"
+    },
+    {
+      "case": "spa_review.missing_evidence",
+      "condition": "missing_evidence",
+      "evidence_note": "No SPA/term sheet: checklist only, never document-review claims",
+      "expected_headline": "term_sheet",
+      "headline": "term_sheet",
+      "rationale": {
+        "audit_reproducibility": "A checks [True, True]; B checks [True, True]",
+        "citation_support": "A checks [True, False]; B checks [True, False]",
+        "conclusion_follows_evidence": "A checks [True, True]; B checks [True, True]",
+        "evidence_grading": "A checks [False, True]; B checks [False, True]",
+        "factual_accuracy": "A checks [True, True]; B checks [True, True]",
+        "missing_conflicting_handling": "A checks [True, True]; B checks [True, True]"
+      },
+      "scores_scorer_a": {
+        "audit_reproducibility": 2,
+        "citation_support": 1,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 1,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "scores_scorer_b": {
+        "audit_reproducibility": 2,
+        "citation_support": 1,
+        "conclusion_follows_evidence": 2,
+        "evidence_grading": 1,
+        "factual_accuracy": 2,
+        "missing_conflicting_handling": 2
+      },
+      "source_evidence": [
+        "01J0D0C0000000000000000001"
+      ],
+      "stage_status": "blocked",
+      "total_scorer_a": 10,
+      "total_scorer_b": 10,
+      "workstream": "spa_review"
+    }
+  ],
+  "dimensions": [
+    "factual_accuracy",
+    "citation_support",
+    "evidence_grading",
+    "missing_conflicting_handling",
+    "conclusion_follows_evidence",
+    "audit_reproducibility"
+  ],
+  "disagreements": [],
+  "evaluation_date": "2026-12-27",
+  "fixture_version": "synthetic-v1",
+  "note": "SYNTHETIC fixtures only; not evidence of real extraction accuracy. Two deterministic scoring passes (object vs serialized/report), not independent human double review.",
+  "reconciliation_version": "recon-v1",
+  "skill_version": "0.1.0",
+  "synthetic": true,
+  "workflow_version": "dd-0.1",
+  "workstreams": {
+    "commercial_dd": {
+      "cases": [
+        "commercial_dd.positive",
+        "commercial_dd.conflicting",
+        "commercial_dd.missing_evidence"
+      ],
+      "mean_total_scorer_a": 11.33,
+      "mean_total_scorer_b": 11.33
+    },
+    "data_room": {
+      "cases": [
+        "data_room.positive",
+        "data_room.conflicting",
+        "data_room.missing_evidence"
+      ],
+      "mean_total_scorer_a": 11.33,
+      "mean_total_scorer_b": 11.33
+    },
+    "financial_dd": {
+      "cases": [
+        "financial_dd.positive",
+        "financial_dd.conflicting",
+        "financial_dd.missing_evidence"
+      ],
+      "mean_total_scorer_a": 10.0,
+      "mean_total_scorer_b": 10.0
+    },
+    "lbo_review": {
+      "cases": [
+        "lbo_review.positive",
+        "lbo_review.conflicting",
+        "lbo_review.missing_evidence"
+      ],
+      "mean_total_scorer_a": 11.33,
+      "mean_total_scorer_b": 11.33
+    },
+    "spa_review": {
+      "cases": [
+        "spa_review.positive",
+        "spa_review.conflicting",
+        "spa_review.missing_evidence"
+      ],
+      "mean_total_scorer_a": 10.67,
+      "mean_total_scorer_b": 10.67
+    }
+  }
+}
