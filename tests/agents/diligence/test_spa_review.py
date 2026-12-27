@@ -174,3 +174,39 @@ def test_only_accepted_findings_and_market_practice_support() -> None:
         }
     )
     assert ok.counsel_confirmed_by == "counsel-1"
+
+
+def test_issue_support_grade_f3_provenance_and_inheritance() -> None:
+    """F3: precise citation derives B; finding grade inherited; system-only C."""
+    spa = {
+        **FULL,
+        "accepted_findings": [
+            _finding("01J0FND0000000000000000001"),  # document p.7 -> B
+            _finding(
+                "01J0FND0000000000000000005",
+                title="Graded finding",
+                support_grade="A",
+            ),
+            _finding(
+                "01J0FND0000000000000000006",
+                title="System-only evidence",
+                source_refs=[{"kind": "system", "label": "adjusted_financials_source_ref:x"}],
+            ),
+        ],
+    }
+    assessment = _run(spa).spa_assessment
+    assert assessment is not None
+    grades = {i.finding_id: i.support_grade for i in assessment.issues}
+    assert grades["01J0FND0000000000000000001"].value == "B"  # type: ignore[union-attr]
+    assert grades["01J0FND0000000000000000005"].value == "A"  # type: ignore[union-attr]
+    assert grades["01J0FND0000000000000000006"].value == "C"  # type: ignore[union-attr]
+    assert "not legal advice" in assessment.label
+
+
+def test_legacy_spa_issue_without_grade_validates_ungraded() -> None:
+    from fany_config.diligence import SpaIssue
+
+    issue = SpaIssue.model_validate(
+        {"finding_id": "f1", "definition": "legacy", "evidence_refs": [REF]}
+    )
+    assert issue.support_grade is None

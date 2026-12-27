@@ -439,3 +439,64 @@ def test_ingestion_extractor_xlsx_branch_and_unsupported() -> None:
         assert rejected.confidence == 0.0
         exceptions = rejected.to_dict()["reconciliation"]["exceptions"]
         assert exceptions[0]["kind"] == "unsupported_format"
+
+
+def test_entity_metadata_stamped_and_absent_is_none_f4() -> None:
+    declared = parse_workbook(
+        _tb(BALANCED, meta=["currency=EUR", "scale=1", "period=2024-12", "entity=HoldCo SAS"]),
+        "tb.xlsx",
+        document_id=DOC,
+    )
+    assert declared.entity == "HoldCo SAS"
+    assert {r.entity for r in declared.records} == {"HoldCo SAS"}
+    undeclared = parse_workbook(_tb(BALANCED), "tb.xlsx", document_id=DOC)
+    assert undeclared.entity is None
+    assert {r.entity for r in undeclared.records} == {None}
+    conflict = parse_workbook(
+        _tb(
+            BALANCED,
+            meta=["currency=EUR", "scale=1", "period=2024-12", "entity=A", "entity=B"],
+        ),
+        "tb.xlsx",
+    )
+    assert any(e.kind == "ambiguous_metadata" for e in conflict.exceptions)
+    assert conflict.records == []
+
+
+def test_multi_entity_tieouts_split_by_entity_f4() -> None:
+    """One entity's surplus must not mask another's deficit (combined = 0)."""
+    surplus = [
+        ["512000", "Banque", 1100, None, "detail"],
+        ["101000", "Capital", None, 1000, "detail"],
+    ]  # debit-credit = +100
+    deficit = [
+        ["512000", "Banque", 900, None, "detail"],
+        ["101000", "Capital", None, 1000, "detail"],
+    ]  # debit-credit = -100; combined would falsely balance
+    meta_a = ["currency=EUR", "scale=1", "period=2024-12", "entity=EntityA"]
+    meta_b = ["currency=EUR", "scale=1", "period=2024-12", "entity=EntityB"]
+    assessment = reconcile_workbooks(
+        [
+            parse_workbook(_tb(surplus, meta=meta_a), "a.xlsx", document_id="doc-a"),
+            parse_workbook(_tb(deficit, meta=meta_b), "b.xlsx", document_id="doc-b"),
+        ]
+    )
+    tb_checks = [c for c in assessment.checks if c.kind == "tb_debit_credit"]
+    assert {c.check_id for c in tb_checks} == {
+        "tb_debit_credit:entity:EntityA:2024-12",
+        "tb_debit_credit:entity:EntityB:2024-12",
+    }
+    assert all(c.status is CheckStatus.FAIL for c in tb_checks)
+    assert {r.entity for r in assessment.records} == {"EntityA", "EntityB"}
+    # Single-entity check ids stay exactly as pre-F4.
+    single = _assess(_tb(BALANCED, meta=meta_a))
+    assert _check(single, "tb_debit_credit").check_id == "tb_debit_credit:2024-12"
+
+
+def test_legacy_record_payload_without_entity_validates_f4() -> None:
+    from fany_config.reconciliation import NormalizedRecord
+
+    record = parse_workbook(_tb(BALANCED), "tb.xlsx").records[0]
+    payload = record.model_dump(mode="json")
+    payload.pop("entity")
+    assert NormalizedRecord.model_validate(payload).entity is None

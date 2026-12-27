@@ -218,6 +218,7 @@ def extract(
                 "document_sha256": parsed.document_sha256,
                 "currency": parsed.currency,
                 "scale": parsed.scale,
+                "entity": parsed.entity,
                 "records": [r.model_dump(mode="json") for r in parsed.records],
                 "exceptions": [e.model_dump(mode="json") for e in parsed.exceptions],
             },

@@ -56,7 +56,11 @@ def expected_month_periods(periods: list[str] | None) -> list[str]:
 
 
 def _parse_result(
-    *, document_id: str, filename: str, payload: dict[str, Any] | None
+    *,
+    document_id: str,
+    filename: str,
+    payload: dict[str, Any] | None,
+    entity_name: str | None = None,
 ) -> WorkbookParseResult | None:
     """One document's extraction payload -> parse result (``None`` = not a
     workbook payload, e.g. a PDF extraction)."""
@@ -81,8 +85,16 @@ def _parse_result(
     if not isinstance(recon, dict):
         return None
     try:
+        # F4: stamp the inventory entity_name on records that carry no
+        # declared entity; a workbook-declared entity is never overwritten.
         records = [
-            NormalizedRecord.model_validate({**raw, "document_id": document_id})
+            NormalizedRecord.model_validate(
+                {
+                    **raw,
+                    "document_id": document_id,
+                    "entity": raw.get("entity") or entity_name,
+                }
+            )
             if isinstance(raw, dict)
             else NormalizedRecord.model_validate(raw)
             for raw in recon.get("records", [])
@@ -100,6 +112,7 @@ def _parse_result(
             records=records,
             exceptions=exceptions,
             currency=recon.get("currency") or None,
+            entity=recon.get("entity") or entity_name,
             scale=int(scale) if scale is not None else None,
             supported_format=bool(recon.get("supported_format", True)),
         )
@@ -127,7 +140,7 @@ def build_reconciliation(
 ) -> ReconciliationAssessment | None:
     """Assess a deal's workbook extraction payloads together.
 
-    ``documents`` items: ``{document_id, filename, extraction}`` where
+    ``documents`` items: ``{document_id, filename, extraction, entity_name?}`` where
     ``extraction`` is the ingestion extraction payload dict, or ``None``
     when a workbook document has no extraction yet. Non-workbook payloads
     (no ``reconciliation`` key) are ignored. Returns ``None`` when the deal
@@ -143,6 +156,7 @@ def build_reconciliation(
             document_id=str(doc.get("document_id") or ""),
             filename=filename,
             payload=payload if isinstance(payload, dict) else None,
+            entity_name=(str(doc["entity_name"]) if doc.get("entity_name") else None),
         )
         if result is not None:
             results.append(result)

@@ -324,8 +324,9 @@ def _grade_present(case: Case, result: DiligenceResult) -> bool:
     if case.workstream == "lbo_review":
         assessment = result.model_assessment
         return bool(assessment and any(i.support_grade for i in assessment.inputs))
-    # spa_review: SpaIssue carries evidence refs but no grade field.
-    return False
+    # F3: SpaIssue carries the FDD support grade of its accepted finding.
+    assessment = result.spa_assessment
+    return bool(assessment and any(i.support_grade for i in assessment.issues))
 
 
 def _open_item_surfaced(case: Case, result: DiligenceResult) -> tuple[bool, bool]:
@@ -441,7 +442,10 @@ def score_b(case: Case, result: DiligenceResult) -> dict[str, list[bool]]:
             i.get("support_grade")
             for i in (payload.get("model_assessment") or {}).get("inputs") or []
         ),
-        "spa_review": False,  # no grade field reaches the SPA issue register
+        "spa_review": any(
+            i.get("support_grade")
+            for i in (payload.get("spa_assessment") or {}).get("issues") or []
+        ),
     }[case.workstream]
     open_titles = " ".join(item.title.lower() for item in section.open_items)
     if case.condition == "positive":

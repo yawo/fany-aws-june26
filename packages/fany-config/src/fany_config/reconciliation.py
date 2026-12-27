@@ -90,6 +90,11 @@ class NormalizedRecord(BaseModel):
 
     id: str
     document_id: str | None = None
+    # F4: owning legal entity/perimeter label when declared (workbook
+    # ``entity=`` metadata or stamped from inventory ``entity_name``).
+    # Additive/nullable: legacy payloads validate with ``None`` (entity
+    # not declared), never inferred from filename or content.
+    entity: str | None = None
     document_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     sheet: str
     cell_range: str

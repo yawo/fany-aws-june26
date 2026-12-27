@@ -176,22 +176,30 @@ def test_multi_entity_inventory_and_per_document_reconciliation() -> None:
         )
         assert assessment.reliability is Reliability.HIGH, entity
         assert {r.document_id for r in assessment.records} == {doc_id}
-    # Honest limitation, asserted so it cannot silently change: normalized
-    # records carry document identity but no entity field; entity/perimeter
-    # live in inventory metadata, and a combined tie-out does not split by
-    # entity. Per-entity assessment is the supported path today.
+    # F4: records carry the declared entity and a combined tie-out splits
+    # by entity (per-entity check ids), so entities stay distinguishable
+    # in one assessment. Undeclared workbooks keep entity=None.
     combined = reconcile_workbooks(
         [
             parse_workbook(
-                fx.synthetic_tb_bytes(fx.TB_BALANCED), "a.xlsx", document_id=fx.DOC_SCHEDULE
+                fx.synthetic_tb_bytes(fx.TB_BALANCED, entity="Synthetic HoldCo"),
+                "a.xlsx",
+                document_id=fx.DOC_SCHEDULE,
             ),
             parse_workbook(
-                fx.synthetic_tb_bytes(fx.TB_ENTITY_B), "b.xlsx", document_id=fx.DOC_ENTITY_B
+                fx.synthetic_tb_bytes(fx.TB_ENTITY_B, entity="Synthetic SubCo"),
+                "b.xlsx",
+                document_id=fx.DOC_ENTITY_B,
             ),
         ]
     )
     assert {r.document_id for r in combined.records} == {fx.DOC_SCHEDULE, fx.DOC_ENTITY_B}
-    assert not hasattr(combined.records[0], "entity")
+    assert {r.entity for r in combined.records} == {"Synthetic HoldCo", "Synthetic SubCo"}
+    tb_ids = {c.check_id for c in combined.checks if c.kind == "tb_debit_credit"}
+    assert tb_ids == {
+        "tb_debit_credit:entity:Synthetic HoldCo:2024-12",
+        "tb_debit_credit:entity:Synthetic SubCo:2024-12",
+    }
 
 
 # ---------------------------------------------------------------- seasonality

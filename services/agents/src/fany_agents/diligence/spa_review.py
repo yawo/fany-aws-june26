@@ -23,6 +23,8 @@ from fany_config.diligence import (
 )
 from fany_config.ids import deterministic_id
 
+from fany_agents.diligence.financial_dd import support_grade_for_refs
+
 _CATEGORY = {
     PriceDestination.NET_DEBT: "net_debt",
     PriceDestination.WORKING_CAPITAL: "nwc",
@@ -177,6 +179,11 @@ def build_spa_assessment(
                 currency=finding.currency,
                 period=finding.period,
                 evidence_refs=finding.source_refs,
+                # F3: inherit the accepted finding's grade when it carries
+                # one; otherwise derive from its evidence refs with the
+                # same provenance-only rule as the FDD register (F2).
+                support_grade=finding.support_grade
+                or support_grade_for_refs(finding.source_refs),
                 seller_position=position.seller_position if position else None,
                 buyer_position=position.buyer_position if position else None,
                 mechanism=si.price_mechanism,
