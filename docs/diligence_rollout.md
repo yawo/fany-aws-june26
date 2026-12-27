@@ -79,6 +79,9 @@ no source excerpts, titles or amounts — safe for logs and dashboards.
    grant that permission. The Makefile typecheck already includes it.
 2. Run Alembic `008` upgrade on existing deployments (above).
 3. Decide organisation enablement + diligence pricing before charging.
-4. Run the checklist §13 evaluation (finding-quality rubric, end-to-end
-   acceptance scenario, Wirecard regression) before enabling optional
-   workstreams by default.
+4. §13 evaluation done (PR #14) and §14 decision recorded 2026-12-27:
+   **GO WITH FOLLOW-UP, opt-in only** — see
+   [diligence_release_decision.md](diligence_release_decision.md) for
+   the evidence, follow-up register, exact opt-in activation/rollback
+   procedure, and default-on criteria. Defaults stay
+   `data_room,financial_dd` until a new recorded decision.
