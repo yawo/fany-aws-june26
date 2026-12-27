@@ -11,6 +11,9 @@ vi.mock("../lib/bff", async () => {
     ...actual,
     listDocuments: vi.fn().mockResolvedValue({ documents: [] }),
     getRun: vi.fn().mockRejectedValue(new Error("no run")),
+    listRuns: vi.fn().mockResolvedValue({ runs: [], count: 0 }),
+    getDiligence: vi.fn(),
+    reviewFinding: vi.fn(),
     getFlagBoard: vi.fn().mockResolvedValue({
       deal_id: "d1",
       flags: [

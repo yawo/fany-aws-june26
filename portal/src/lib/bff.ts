@@ -321,6 +321,128 @@ export function getRun(runId: string): Promise<RunSummary> {
   return request(`/bff/agents/runs/${encodeURIComponent(runId)}`);
 }
 
+export function listRuns(): Promise<{ runs: RunSummary[]; count: number }> {
+  return request(`/bff/agents/runs`);
+}
+
+// ---- diligence (DD M3–M5 contracts, fany_config.diligence) ----------------
+
+export type WorkstreamId =
+  | "data_room"
+  | "financial_dd"
+  | "commercial_dd"
+  | "lbo_review"
+  | "spa_review";
+
+export interface DiligenceSourceRef {
+  id: string;
+  kind: "document" | "external" | "assumption" | "system";
+  label?: string | null;
+  document_id?: string | null;
+  page?: number | null;
+  sheet?: string | null;
+  cell_range?: string | null;
+  external_url?: string | null;
+  external_title?: string | null;
+}
+
+export interface DiligenceFinding {
+  id: string;
+  workstream: WorkstreamId;
+  category: string;
+  title: string;
+  description?: string;
+  period?: string | null;
+  entity?: string | null;
+  amount?: number | null;
+  amount_low?: number | null;
+  amount_high?: number | null;
+  currency?: string | null;
+  support_grade?: "A" | "B" | "C" | "D" | null;
+  cdd_grade?: string | null;
+  confidence: number;
+  status: string;
+  is_material?: boolean | null;
+  rationale?: string;
+  source_refs: DiligenceSourceRef[];
+  reviewer?: string | null;
+  reviewer_note?: string | null;
+  reviewed_at?: string | null;
+}
+
+export interface DiligenceStage {
+  stage_id: string;
+  workstream: WorkstreamId;
+  status: string;
+  reason?: string | null;
+  evidence_count?: number;
+  result_count?: number;
+}
+
+export interface DiligenceOpenItem {
+  id: string;
+  title: string;
+  status: string;
+  blocking_workstreams: WorkstreamId[];
+}
+
+export interface DiligenceResult {
+  selected_workstreams: WorkstreamId[];
+  stages: DiligenceStage[];
+  findings: DiligenceFinding[];
+  open_items: DiligenceOpenItem[];
+  conclusion_status: string;
+  ingestion_assessment?: { readiness?: string; [k: string]: unknown } | null;
+  reconciliation_assessment?: { reliability?: string; [k: string]: unknown } | null;
+  commercial_case?: { status?: string; [k: string]: unknown } | null;
+  model_assessment?: {
+    status?: string;
+    reliability_gate?: string;
+    [k: string]: unknown;
+  } | null;
+  spa_assessment?: { status?: string; [k: string]: unknown } | null;
+  generated_at?: string;
+}
+
+export interface DiligenceResponse {
+  deal_id: string;
+  run_id: string;
+  diligence_result: DiligenceResult;
+}
+
+export function getDiligence(
+  dealId: string,
+  runId: string,
+): Promise<DiligenceResponse> {
+  return request(
+    `/bff/deals/${encodeURIComponent(dealId)}/runs/${encodeURIComponent(runId)}/diligence`,
+  );
+}
+
+export interface FindingReviewOutcome {
+  deal_id: string;
+  run_id: string;
+  finding: DiligenceFinding;
+  previous_status?: string;
+  changed: boolean;
+}
+
+export function reviewFinding(
+  dealId: string,
+  runId: string,
+  findingId: string,
+  body: { status: string; reviewer_note?: string },
+): Promise<FindingReviewOutcome> {
+  return request(
+    `/bff/deals/${encodeURIComponent(dealId)}/runs/${encodeURIComponent(runId)}/diligence/findings/${encodeURIComponent(findingId)}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+  );
+}
+
 export function runDcf(dealId: string): Promise<Record<string, unknown>> {
   return request(`/bff/models/dcf?deal_id=${encodeURIComponent(dealId)}`, {
     method: "POST",
