@@ -7,9 +7,9 @@ Use this checklist with [DD_SKILL_PLAN.md](DD_SKILL_PLAN.md). Check only items v
 - Commit / branch: base `1d3ab93`; branches `feat/dd-m0-m1-contracts`, `feat/dd-m2-plumbing`, `feat/dd-m3-catalog-planner`, `feat/dd-m4-finding-register`
 - Reviewer: Muse (coordinator), full autonomy granted by Lu 2026-12-26
 - Date: 2026-12-26
-- Milestones in scope: 0-12 (M0-M8 merged PRs #1-#9; M9 PR #10; M10-M12 sequential PRs)
+- Milestones in scope: 0-12 (M0-M8 merged PRs #1-#9; M9 PR #10; M10-M12 sequential PRs); tranche A §13 evaluation (2026-12-27, synthetic fixtures, docs/diligence_evaluation.md)
 - Test environment (local / CI / infra): local hermetic + GitHub Actions CI (python + portal) as merge gate; infra/Postgres not run
-- Known skips or failures: Postgres restart rehydration not verified (infra-gated); §13 evaluation rubric/e2e scenario and §14 release decision not yet executed; ci.yml mypy line for services/diligence is an operator step (no workflows permission)
+- Known skips or failures: Postgres restart rehydration not verified (infra-gated; §13 e2e restart is payload rehydration only); §13 human independent double-scoring not done (two deterministic passes instead, item unticked); make demo-real not run (network + Docling/OCR, synthetic Wirecard regression run instead); §14 release decision not yet executed; ci.yml mypy line for services/diligence is an operator step (no workflows permission)
 
 ## 1. Baseline and compatibility
 
@@ -198,13 +198,13 @@ Tests to inspect/run: `tests/models/`, `tests/output/`, Excel export tests and m
 
 ## 13. Evaluation and regression
 
-- [ ] `make demo-real` or the supported Wirecard regression path still produces its documented results.
-- [ ] Synthetic fixtures are labeled synthetic and are not cited as proof of real extraction accuracy.
-- [ ] Add cases for missing documents, conflicting statements, multi-entity data, seasonality, commercial plan gaps and SPA price mechanics.
-- [ ] Evaluate factual statements against source refs; no unsupported headline claims.
-- [ ] Evaluate each workstream for correctly blocked/not-assessed outcomes as well as successful outputs.
-- [ ] Verify deterministic calculations produce identical results for the same inputs and version.
-- [ ] Verify run replay/version diff explains changed findings and distinguishes document-set changes from reviewer edits.
+- [x] `make demo-real` or the supported Wirecard regression path still produces its documented results. (Supported hermetic path run 2026-12-27: synthetic Wirecard e2e + red flags 19 passed, 1 skipped live variant; documented real-filing baseline pinned by test. `make demo-real` itself not run — downloads PDFs + Docling/OCR, not hermetic; real-PDF result not re-verified. See docs/diligence_evaluation.md.)
+- [x] Synthetic fixtures are labeled synthetic and are not cited as proof of real extraction accuracy. (`tests/diligence/evaluation/` README + fixture docstrings; results doc states the honesty frame.)
+- [x] Add cases for missing documents, conflicting statements, multi-entity data, seasonality, commercial plan gaps and SPA price mechanics. (`test_evaluation_cases.py`, hand-calculated expectations; multi-entity limitation recorded: records carry document identity, entity lives in inventory metadata.)
+- [x] Evaluate factual statements against source refs; no unsupported headline claims. (Headline claims resolve to page/sheet-cell refs; seeded uncited claim withheld as not assessed in report section.)
+- [x] Evaluate each workstream for correctly blocked/not-assessed outcomes as well as successful outputs. (All five catalog workstreams complete on full inputs and blocked with reason + open items on missing prerequisites.)
+- [x] Verify deterministic calculations produce identical results for the same inputs and version. (Full-DD run twice, serialized results identical modulo timestamps; commercial staleness is date-relative by design and pinned via explicit `today`.)
+- [x] Verify run replay/version diff explains changed findings and distinguishes document-set changes from reviewer edits. (`diff_analyses`: document change = added adjustment + metric delta + new proposed finding, no reviewer; reviewer edit = one status change with reviewer, zero metric movement.)
 
 ### Finding quality rubric
 
@@ -219,36 +219,40 @@ Score each sampled finding from 0 to 2 in each dimension: `0 = fail`, `1 = parti
 | Conclusion follows evidence | Recommendation/status is unsupported or overconfident | Direction is plausible but not calibrated to evidence limits | Conclusion is proportionate to evidence, confidence, and unresolved exceptions |
 | Audit/reproducibility | Cannot reconstruct who/what produced the finding | Partial lineage or version information | Actor, run, skill/rules version, inputs, review changes, and sources are traceable |
 
-- [ ] Rubric sample includes every implemented workstream and all three evidence conditions above.
-- [ ] No finding scores 0 for factual accuracy, citation support, or missing/conflicting data handling at release.
-- [ ] Mean score is at least 10/12 per sampled workstream; any lower score has an owner and remediation before enabling that workstream by default.
-- [ ] Reviewers score independently on an initial overlap sample; disagreements are resolved and rubric wording updated before broad rollout.
-- [ ] Preserve anonymized evaluation fixtures and rubric results by workflow version so regressions can be compared.
+- [x] Rubric sample includes every implemented workstream and all three evidence conditions above. (15 cases, `tests/diligence/evaluation/rubric.py`; scores earned by boolean checks against hand-calculated expectations.)
+- [x] No finding scores 0 for factual accuracy, citation support, or missing/conflicting data handling at release. (Verified in both scoring passes; synthetic sample only.)
+- [x] Mean score is at least 10/12 per sampled workstream; any lower score has an owner and remediation before enabling that workstream by default. (data_room 11.33, financial_dd 10.00, commercial_dd 11.33, lbo_review 11.33, spa_review 10.67. financial_dd at threshold: support grades unpopulated + disputed finding does not cap conclusion — remediation recorded in docs/diligence_evaluation.md for §14 owner.)
+- [ ] Reviewers score independently on an initial overlap sample; disagreements are resolved and rubric wording updated before broad rollout. (not verified: two deterministic scoring passes — typed object vs serialized/report — agreed on all dimensions, but that is not independent human review. Human overlap scoring remains for §14 with an owner to assign.)
+- [x] Preserve anonymized evaluation fixtures and rubric results by workflow version so regressions can be compared. (`synthetic-v1` fixtures + `rubric_results.json` keyed to workflow dd-0.1/skill 0.1.0/recon-v1; test fails on drift.)
 
 ### End-to-end financial DD acceptance scenario
 
 Run this against an isolated test environment with a small synthetic fixture data room. Keep fixture files labeled synthetic; do not use production customer data.
 
-- [ ] Create a deal and upload a fixture containing at least one financial statement, one supporting schedule, and one deliberately missing expected document.
-- [ ] Confirm raw uploads are encrypted/stored once and the inventory marks documents received, with the missing item represented as an open request.
-- [ ] Start a `financial_dd` workflow and capture the returned run ID and context snapshot.
-- [ ] Confirm extraction provenance reaches the page or workbook location and the readiness/tie-out stage reports its actual result, including any seeded exception.
-- [ ] Confirm FDD findings derive from the resulting `AdjustedFinancials` and source evidence; the bridge remains unchanged by diligence synthesis.
-- [ ] Review one proposed finding through the deal-scoped review endpoint and verify the actor/status change appears in the audit trail.
-- [ ] Restart the owning service or construct a fresh store against the same test database; reload the run and confirm the finding, review decision, stages, and source refs persist.
-- [ ] Generate the report after restart and confirm the reviewed finding and citation render, the missing document remains disclosed, and no unsupported claim is presented as verified.
-- [ ] Attempt to access the same run/finding as a principal from another tenant and confirm access is denied.
-- [ ] Repeat the same run request or resume it and confirm no duplicate findings, adjustments, or review audit entries are created.
+- [x] Create a deal and upload a fixture containing at least one financial statement, one supporting schedule, and one deliberately missing expected document. (synthetic-e2e-v1: annual report + TB workbook + audit_opinion missing/requested.)
+- [x] Confirm raw uploads are encrypted/stored once and the inventory marks documents received, with the missing item represented as an open request. (Sealed blob != plaintext, duplicate upload stored once, readiness groups present/missing, requested open item.)
+- [x] Start a `financial_dd` workflow and capture the returned run ID and context snapshot. (Run ID + validated context snapshot asserted on the run state.)
+- [x] Confirm extraction provenance reaches the page or workbook location and the readiness/tie-out stage reports its actual result, including any seeded exception. (Records cite schedule document + TB sheet/cell; seeded tie-out debit 1750 vs credit 1500, difference +250, fail, reliability low.)
+- [x] Confirm FDD findings derive from the resulting `AdjustedFinancials` and source evidence; the bridge remains unchanged by diligence synthesis. (Finding links adjustment ULID/amount/price impact, cited p.7; bridge arithmetic and payload unchanged by review.)
+- [x] Review one proposed finding through the deal-scoped review endpoint and verify the actor/status change appears in the audit trail. (Portal BFF -> real agents/audit APIs in-process; reviewer stamped from principal; one diligence.finding_reviewed audit event.)
+- [x] Restart the owning service or construct a fresh store against the same test database; reload the run and confirm the finding, review decision, stages, and source refs persist. (Fresh RunStore rehydrated from JSON-serialized RunState payload via the Postgres store's rehydration function; DB row fetch not exercised — Postgres path remains infra-gated, §4/§6 restart items stay unticked.)
+- [x] Generate the report after restart and confirm the reviewed finding and citation render, the missing document remains disclosed, and no unsupported claim is presented as verified. (Report section over rehydrated result: accepted finding + citation, proposed tie-out finding labelled, missing period/document disclosed, conditional/low shown.)
+- [x] Attempt to access the same run/finding as a principal from another tenant and confirm access is denied. (Cross-tenant BFF GET/PATCH 403; store refuses wrong deal.)
+- [x] Repeat the same run request or resume it and confirm no duplicate findings, adjustments, or review audit entries are created. (Duplicate review changed=false, no second audit event; repeated run same finding count/IDs, one adjustment.)
 
 Record fixture name, run ID, restart method, generated report artifact, expected vs actual tie-out, and test command/results:
 
 ```text
-<fixture>:
-<run_id>:
-<restart method>:
-<report artifact>:
-<tie-out expected / actual>:
-<tests and result>:
+fixture: synthetic-e2e-v1 (statement + TB schedule + missing audit_opinion, requested)
+run_id: 01J0R0N0000000000000000001 (deal ULID generated per run by the registry)
+restart method: fresh RunStore from JSON-serialized RunState.to_dict() payload
+  via _run_state_from_payload (Postgres row fetch not exercised, infra-gated)
+report artifact: build_diligence_section over the rehydrated diligence result
+tie-out expected / actual: debit 1750 vs credit 1500, difference +250 / same, fail
+tests and result: tests/diligence/evaluation (16 tests) within evaluation +
+  diligence + portal BFF + output section + readiness subsets: 113 passed;
+  Wirecard synthetic regression 19 passed, 1 skipped (live variant).
+  Detail in docs/diligence_evaluation.md.
 ```
 
 ## 14. Release decision
