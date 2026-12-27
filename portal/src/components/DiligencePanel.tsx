@@ -1,4 +1,5 @@
-// Diligence workstream panel + finding review (UX sprint 1+2).
+// Diligence workstream panel + finding review (UX sprint 1+2), readiness +
+// open-items action list and polish (UX sprint 3+4).
 //
 // Surfaces the DD engine (M3–M12) in the portal: the five workstreams with
 // status/conclusion/reliability, and the finding register with the M5 review
@@ -8,10 +9,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BffError,
+  fetchEvidencePagePng,
+  getDataRoomReadiness,
   getDiligence,
   listRuns,
   reviewFinding,
+  type DataRoomReadiness,
   type DiligenceFinding,
+  type DiligenceOpenItem,
   type DiligenceResult,
   type DiligenceSourceRef,
   type WorkstreamId,
@@ -47,13 +52,66 @@ function humanize(value: string): string {
 }
 
 function statusBadge(status: string): string {
-  if (status === "complete" || status === "supported" || status === "accepted")
+  if (
+    status === "complete" ||
+    status === "supported" ||
+    status === "accepted" ||
+    status === "ready" ||
+    status === "present"
+  )
     return "fany-badge fany-badge--success";
-  if (status === "blocked" || status === "disputed" || status === "rejected")
+  if (
+    status === "blocked" ||
+    status === "disputed" ||
+    status === "rejected" ||
+    status === "missing"
+  )
     return "fany-badge fany-badge--warning";
-  if (status === "partial" || status === "in_review")
+  if (status === "partial" || status === "in_review" || status === "requested")
     return "fany-badge fany-badge--info";
   return "fany-badge fany-badge--neutral";
+}
+
+const GRADE_RANK: Record<string, number> = { A: 0, B: 1, C: 2, D: 3 };
+
+/** Material findings first, then strongest evidence grade, then title. */
+function sortFindings(list: DiligenceFinding[]): DiligenceFinding[] {
+  return [...list].sort(
+    (a, b) =>
+      Number(b.is_material ?? false) - Number(a.is_material ?? false) ||
+      (GRADE_RANK[a.support_grade ?? ""] ?? 4) -
+        (GRADE_RANK[b.support_grade ?? ""] ?? 4) ||
+      a.title.localeCompare(b.title),
+  );
+}
+
+/** Blocking items first (most workstreams blocked), open before requested. */
+function sortOpenItems(list: DiligenceOpenItem[]): DiligenceOpenItem[] {
+  const rank = (i: DiligenceOpenItem) => (i.status === "open" ? 0 : 1);
+  return [...list].sort(
+    (a, b) =>
+      b.blocking_workstreams.length - a.blocking_workstreams.length ||
+      rank(a) - rank(b) ||
+      a.title.localeCompare(b.title),
+  );
+}
+
+function wsLabel(id: string): string {
+  return WORKSTREAMS.find((w) => w.id === id)?.label ?? humanize(id);
+}
+
+/** Plain-text seller request list (copy only — nothing is sent). */
+export function buildRequestList(items: DiligenceOpenItem[]): string {
+  const lines = [
+    "Data room — outstanding requests",
+    "",
+    ...sortOpenItems(items).map((i, n) => {
+      const blocks = i.blocking_workstreams.map(wsLabel).join(", ");
+      const why = i.why_it_matters ? ` — ${i.why_it_matters}` : "";
+      return `${n + 1}. ${i.title}${why}${blocks ? ` (blocks: ${blocks})` : ""}`;
+    }),
+  ];
+  return lines.join("\n");
 }
 
 function conclusionFor(result: DiligenceResult, ws: WorkstreamId): string {
@@ -116,6 +174,11 @@ export function DiligencePanel({ dealId, runId }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [wsFilter, setWsFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [itemWsFilter, setItemWsFilter] = useState<string>("all");
+  const [readiness, setReadiness] = useState<DataRoomReadiness | null>(null);
+  const [readinessState, setReadinessState] = useState<
+    "loading" | "ready" | "unavailable"
+  >("loading");
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const { push } = useToast();
@@ -160,14 +223,52 @@ export function DiligencePanel({ dealId, runId }: Props) {
     void load();
   }, [load]);
 
+  // Readiness is a live inventory view (M6), independent of the run result:
+  // a failure here must not hide the diligence panel.
+  useEffect(() => {
+    let cancelled = false;
+    setReadinessState("loading");
+    getDataRoomReadiness(dealId)
+      .then((body) => {
+        if (cancelled) return;
+        setReadiness(body);
+        setReadinessState("ready");
+      })
+      .catch(() => {
+        if (!cancelled) setReadinessState("unavailable");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [dealId]);
+
   const findings = useMemo(() => {
     if (!result) return [];
-    return result.findings.filter(
-      (f) =>
-        (wsFilter === "all" || f.workstream === wsFilter) &&
-        (statusFilter === "all" || f.status === statusFilter),
+    return sortFindings(
+      result.findings.filter(
+        (f) =>
+          (wsFilter === "all" || f.workstream === wsFilter) &&
+          (statusFilter === "all" || f.status === statusFilter),
+      ),
     );
   }, [result, wsFilter, statusFilter]);
+
+  async function copyRequestList(items: DiligenceOpenItem[]) {
+    try {
+      await navigator.clipboard.writeText(buildRequestList(items));
+      push("success", "Request list copied — paste it into your seller email");
+    } catch {
+      push("error", "Could not copy the request list");
+    }
+  }
+
+  function openCitation(ref: DiligenceSourceRef) {
+    if (!ref.document_id || ref.page == null) return;
+    // Same authenticated pattern as DealQA: fetch PNG, open object URL.
+    void fetchEvidencePagePng(ref.document_id, ref.page, dealId)
+      .then((url) => window.open(url, "_blank", "noreferrer"))
+      .catch(() => push("error", "Could not load source page"));
+  }
 
   async function review(f: DiligenceFinding, status: string) {
     if (!activeRunId) return;
@@ -196,7 +297,18 @@ export function DiligencePanel({ dealId, runId }: Props) {
   }
 
   if (state === "loading")
-    return <p style={{ color: "var(--text-tertiary)", fontSize: "0.85rem" }}>Loading diligence…</p>;
+    return (
+      <div aria-busy="true" aria-label="Loading diligence">
+        <div className="fany-loading" aria-hidden="true">
+          <span className="fany-loading__dot" />
+          <span className="fany-loading__dot" />
+          <span className="fany-loading__dot" />
+        </div>
+        <p style={{ color: "var(--text-tertiary)", fontSize: "0.85rem" }}>
+          Loading diligence…
+        </p>
+      </div>
+    );
   if (state === "error") return <p role="alert">{error}</p>;
   if (state === "empty" || !result)
     return (
@@ -298,6 +410,136 @@ export function DiligencePanel({ dealId, runId }: Props) {
         })}
       </div>
 
+      <section aria-label="Data room readiness" className="diligence-section">
+        <h3 className="fany-section-title">
+          Data room readiness{" "}
+          {readiness && (
+            <span className={statusBadge(readiness.readiness)}>
+              {humanize(readiness.readiness)}
+            </span>
+          )}
+        </h3>
+        {readinessState === "loading" && (
+          <p className="diligence-finding__meta" aria-busy="true">
+            Loading readiness…
+          </p>
+        )}
+        {readinessState === "unavailable" && (
+          <p className="diligence-finding__meta">
+            Readiness unavailable — run conclusion above still applies
+            {result.ingestion_assessment?.readiness
+              ? ` (run readiness: ${humanize(String(result.ingestion_assessment.readiness))})`
+              : ""}
+            .
+          </p>
+        )}
+        {readinessState === "ready" && readiness && (
+          <>
+            <ul className="diligence-readiness">
+              {(readiness.groups ?? []).map((g) => (
+                <li key={g.group}>
+                  <span>{humanize(g.group)}</span>
+                  <span className={statusBadge(g.status)}>
+                    {humanize(g.status)}
+                    {g.status === "present" &&
+                      ` · ${g.document_ulids?.length ?? 0} doc${(g.document_ulids?.length ?? 0) === 1 ? "" : "s"}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {(readiness.missing_periods ?? []).length > 0 && (
+              <p className="diligence-finding__meta">
+                Missing periods:{" "}
+                {(readiness.missing_periods ?? [])
+                  .map((m) => `${humanize(m.group)} ${m.period}`)
+                  .join(", ")}
+              </p>
+            )}
+            <p className="diligence-finding__meta">
+              {readiness.counts?.documents ?? 0} documents ·{" "}
+              {readiness.counts?.unknown_classifications ?? 0} unknown
+              classification
+              {(readiness.counts?.unknown_classifications ?? 0) === 1 ? "" : "s"} ·{" "}
+              {readiness.counts?.review_required ?? 0} review required ·{" "}
+              {readiness.counts?.failed ?? 0} extraction failed
+            </p>
+          </>
+        )}
+      </section>
+
+      <section aria-label="Open items" className="diligence-section">
+        <div className="diligence-section__head">
+          <h3 className="fany-section-title">
+            Open items ({openItems.length})
+          </h3>
+          <label className="fany-label" style={{ marginBottom: 0 }}>
+            Blocking
+            <select
+              className="fany-input"
+              value={itemWsFilter}
+              onChange={(e) => setItemWsFilter(e.target.value)}
+            >
+              <option value="all">All workstreams</option>
+              {WORKSTREAMS.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            className="fany-btn fany-btn--secondary fany-btn--sm"
+            disabled={openItems.length === 0}
+            onClick={() => void copyRequestList(openItems)}
+          >
+            Copy request list
+          </button>
+        </div>
+        {openItems.length === 0 ? (
+          <p className="diligence-finding__meta">
+            No open items — nothing outstanding for the seller.
+          </p>
+        ) : (
+          <ul className="diligence-open-items">
+            {sortOpenItems(
+              openItems.filter(
+                (i) =>
+                  itemWsFilter === "all" ||
+                  i.blocking_workstreams.includes(itemWsFilter as WorkstreamId),
+              ),
+            ).map((i) => {
+              const related = (i.related_finding_ids ?? [])
+                .map((id) => result.findings.find((f) => f.id === id)?.title)
+                .filter(Boolean);
+              return (
+                <li key={i.id} className="diligence-open-item">
+                  <div className="diligence-finding__head">
+                    <strong>{i.title}</strong>
+                    <span className={statusBadge(i.status)}>
+                      {humanize(i.status)}
+                    </span>
+                    {i.blocking_workstreams.length > 0 && (
+                      <span className="fany-badge fany-badge--warning">
+                        Blocks {i.blocking_workstreams.map(wsLabel).join(", ")}
+                      </span>
+                    )}
+                  </div>
+                  {i.why_it_matters && (
+                    <p className="diligence-finding__desc">{i.why_it_matters}</p>
+                  )}
+                  <p className="diligence-finding__meta">
+                    Owner: {i.owner ?? "unassigned"}
+                    {related.length > 0 &&
+                      ` · linked finding: ${related.join(", ")}`}
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
       <div
         style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "end" }}
       >
@@ -373,7 +615,20 @@ export function DiligencePanel({ dealId, runId }: Props) {
                 {f.source_refs.length > 0 ? (
                   <ul className="diligence-finding__citations" aria-label="Sources">
                     {f.source_refs.map((r) => (
-                      <li key={r.id}>{citation(r)}</li>
+                      <li key={r.id}>
+                        {r.kind === "document" && r.document_id && r.page != null ? (
+                          <button
+                            type="button"
+                            className="diligence-citation-link"
+                            aria-label={`Open source page for ${f.title}: ${citation(r)}`}
+                            onClick={() => openCitation(r)}
+                          >
+                            {citation(r)} ↗
+                          </button>
+                        ) : (
+                          citation(r)
+                        )}
+                      </li>
                     ))}
                   </ul>
                 ) : (
