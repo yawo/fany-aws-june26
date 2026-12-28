@@ -591,10 +591,18 @@ sudo nano /opt/fany/infra/.env
 ```
 
 ```ini
-# LLM providers (see infra/.env.example for endpoints/models)
-LLM_FAST_EXTRACT_OPENAI_API_KEY=<DeepSeek key>
-LLM_JUDGMENT_OPENAI_API_KEY=<DeepSeek key>
-LLM_CRITICAL_FLAG_OPENAI_API_KEY=<GLM key>
+# Generic OpenAI-compatible slots: base_url + model + key per slot,
+# any provider (DeepSeek, GLM, OpenRouter, Mistral, local vLLM/Ollama).
+# PRIMARY = fast_extract + judgment, SECONDARY = critical_flag.
+# Examples: DeepSeek https://api.deepseek.com/v1 + deepseek-chat;
+# GLM https://open.bigmodel.cn/api/paas/v4 + glm-4-plus;
+# OpenRouter https://openrouter.ai/api/v1 + <vendor/model>.
+FANY_LLM_PRIMARY_BASE_URL=https://api.deepseek.com/v1
+FANY_LLM_PRIMARY_MODEL=deepseek-chat
+FANY_LLM_PRIMARY_API_KEY=<your key>
+FANY_LLM_SECONDARY_BASE_URL=https://open.bigmodel.cn/api/paas/v4
+FANY_LLM_SECONDARY_MODEL=glm-4-plus
+FANY_LLM_SECONDARY_API_KEY=<your key>
 
 # Optional: Mistral OCR backup when Docling fails or returns
 # near-empty text. Setting the key enables document egress to
