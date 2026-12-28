@@ -112,6 +112,9 @@ calls return 401 until real keys are in. On the VM:
 gcloud compute ssh fany-vm --zone=europe-west9-a --tunnel-through-iap
 sudo nano /opt/fany/infra/.env
 # set LLM_FAST_EXTRACT_OPENAI_API_KEY and LLM_JUDGMENT_OPENAI_API_KEY
+# optional: MISTRAL_API_KEY enables the Mistral OCR backup when Docling
+# fails/returns near-empty text (document egress to api.mistral.ai;
+# FANY_OCR_MISTRAL_FALLBACK=false disables). Leave empty to stay local.
 # (DeepSeek), LLM_CRITICAL_FLAG_OPENAI_API_KEY (GLM) — see .env.example
 cd /opt/fany && sudo docker compose -f infra/docker-compose.yml \
   -f infra/docker-compose.prod.yml \
