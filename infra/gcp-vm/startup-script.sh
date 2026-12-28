@@ -134,13 +134,16 @@ if [ ! -f portal/dist/index.html ] || [ ! -f "$MARKER" ]; then
     sh -c "npm ci && npm run build"
 fi
 
-# --- stack up (build on first boot only; later boots are a no-op ensure) ---
-if [ -f "$MARKER" ]; then
-  "${COMPOSE[@]}" up -d
-else
-  echo "first boot: building images (Docling/torch layer is large, be patient)"
-  "${COMPOSE[@]}" up -d --build
+# --- stack up. Build the app image explicitly first: worker reuses
+# fany/app:latest with no build section, so a bare `up --build` races
+# into pulling it from Docker Hub (pull access denied) and aborts.
+# Marker is only touched at the very end, after health + migrations +
+# admin password, so a failed first boot retries fully on re-run. ---
+if [ ! -f "$MARKER" ]; then
+  echo "first boot: building app image (Docling/torch layer is large, be patient)"
+  "${COMPOSE[@]}" build app
 fi
+"${COMPOSE[@]}" up -d
 
 # --- wait for the BFF health endpoint ---
 for i in $(seq 1 60); do

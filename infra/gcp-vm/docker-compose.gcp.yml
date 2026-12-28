@@ -13,7 +13,11 @@
 #     WITH FOLLOW-UP, docs/diligence_release_decision.md), external
 #     research stays off;
 #   - Caddy reverse proxy on 80/443 (automatic HTTPS when the generated
-#     Caddyfile names a domain, plain HTTP on the VM IP otherwise).
+#     Caddyfile names a domain, plain HTTP on the VM IP otherwise);
+#   - worker never pulls fany/app (image is built locally from app);
+#   - minio uses the pgsty/silo fork: MinIO removed public community
+#     images (Docker Hub 404, quay.io 401 since Sep 2026), silo is a
+#     drop-in replacement (same command/env/data format).
 name: fany
 
 services:
@@ -26,6 +30,14 @@ services:
       FANY_DILIGENCE_EXTERNAL_RESEARCH_ENABLED: "false"
     volumes:
       - ../../portal/dist:/app/portal-dist:ro
+
+  worker:
+    # Same image as app, built locally; without this compose tries to
+    # pull fany/app:latest from Docker Hub and first boot fails.
+    pull_policy: never
+
+  minio:
+    image: pgsty/silo:latest
 
   caddy:
     image: caddy:2-alpine

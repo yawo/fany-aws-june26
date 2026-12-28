@@ -107,3 +107,21 @@ def test_merged_compose_renders() -> None:
     assert app_ports and all(
         str(p.get("host_ip")) == "127.0.0.1" for p in app_ports
     ), f"app must bind localhost only, got {app_ports}"
+    assert services["worker"].get("pull_policy") == "never"
+    assert services["minio"]["image"] == "pgsty/silo:latest"
+
+
+def test_first_boot_pull_failures_fixed() -> None:
+    override = OVERRIDE.read_text()
+    script = SCRIPT.read_text()
+    # worker reuses the locally built app image; never pull fany/app.
+    assert "pull_policy: never" in override
+    # MinIO community images are no longer public (quay 401 / Hub 404);
+    # the kit pins the drop-in silo fork instead.
+    assert "image: pgsty/silo:latest" in override
+    assert "quay.io/minio" not in override
+    # Build app explicitly before up; no `up --build` pull race.
+    assert '"${COMPOSE[@]}" build app' in script
+    assert "up -d --build" not in script
+    # Marker only after full success, so a failed first boot retries.
+    assert script.rindex('touch "$MARKER"') > script.index("alembic upgrade head done")
