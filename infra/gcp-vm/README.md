@@ -122,6 +122,23 @@ Stripe and Google/OIDC SSO stay disabled (blank in `.env`) until you
 configure them; email/password auth works without them.
 Self-registration is off (`AUTH_ALLOW_SELF_REGISTER=0`).
 
+## If first boot failed (retry on the existing VM)
+
+The initialized marker is only written after health + migrations +
+admin password succeed, and `infra/.env` is never overwritten, so
+re-running is safe and keeps the generated secrets:
+
+```bash
+gcloud compute ssh fany-vm --zone=europe-west9-a --tunnel-through-iap
+cd /opt/fany && sudo git pull --ff-only
+sudo bash infra/gcp-vm/startup-script.sh
+sudo tail -20 /var/log/fany-deploy.log
+```
+
+Note: MinIO removed its public community images (Docker Hub 404,
+quay.io 401), so the GCP override uses the drop-in `pgsty/silo` fork
+(same command, env vars and data format).
+
 ## Verification checklist
 
 - [ ] `curl -fsS http://$IP/healthz` (or `https://$DOMAIN/healthz`) → OK
@@ -146,7 +163,10 @@ sudo docker run --rm -v /opt/fany/portal:/app -w /app node:22-slim \
   sh -c "npm ci && npm run build"
 sudo docker compose -f infra/docker-compose.yml \
   -f infra/docker-compose.prod.yml \
-  -f infra/gcp-vm/docker-compose.gcp.yml up -d --build
+  -f infra/gcp-vm/docker-compose.gcp.yml build app
+sudo docker compose -f infra/docker-compose.yml \
+  -f infra/docker-compose.prod.yml \
+  -f infra/gcp-vm/docker-compose.gcp.yml up -d
 # then re-run the Alembic command from the checklist above
 ```
 
