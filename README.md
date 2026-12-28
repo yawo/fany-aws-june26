@@ -389,6 +389,353 @@ tests, troubleshooting), see **`SETUP.md`**.
 
 ---
 
+## Deploy on GCP (Compute Engine VM + Docker Compose)
+
+> **En bref (FR)** : une seule VM Compute Engine à Paris fait tourner
+> toute la stack Fany en Docker Compose, derrière Caddy. Un bloc de
+> commandes collé dans Cloud Shell crée la VM ; elle s'installe toute
+> seule au premier boot. Cette section couvre le setup complet et la
+> connexion à la VM ; le kit détaillé vit dans
+> [`infra/gcp-vm/README.md`](infra/gcp-vm/README.md).
+
+### Architecture
+
+```
+internet ──80/443──▶ Caddy ──▶ app (BFF + portal SPA, 127.0.0.1:8089)
+                                  │
+        ┌─────────────┬───────────┼────────────┬──────────────┐
+     postgres      redis       minio*      falkordb      worker (arq)
+   (timescale)               (S3 blobs)   (graph)     presidio, jaeger
+```
+
+- **One VM**: `e2-standard-4` (4 vCPU / 16 GiB) in `europe-west9-a`
+  (Paris), Debian 12, 50 GB pd-balanced boot disk, 4 GiB swap (the app
+  image build carries Docling/torch).
+- **Static external IP**, firewall opens only **80/443** to the
+  internet; **SSH only through IAP** (source range
+  `35.235.240.0/20`). Data stores publish no ports; the app BFF binds
+  `127.0.0.1:8089`, Caddy is the only edge.
+- **Stack**: `infra/docker-compose.yml` + `infra/docker-compose.prod.yml`
+  + `infra/gcp-vm/docker-compose.gcp.yml` — postgres, redis, minio,
+  falkordb, app, worker, presidio (+anonymizer), jaeger, caddy.
+  \*MinIO removed its public community images, so the GCP override runs
+  the drop-in `pgsty/silo` fork (same command/env/data format).
+- **Diligence opt-in on**: all five workstreams
+  (`data_room,financial_dd,commercial_dd,lbo_review,spa_review`),
+  external research off.
+- **Cost (estimate)**: ≈ **€140–180/month** running 24/7 (VM + disk +
+  static IP). Stop the VM when idle → a few €/month; the stack
+  restarts itself on boot. Single VM = single point of failure:
+  pilot-grade, revisit (GKE/Cloud SQL) before client production.
+
+### Prerequisites
+
+- A GCP project with **billing enabled**; your account can create
+  Compute Engine resources (Owner/Editor, or Compute Admin + network).
+- **Cloud Shell** in that project (console.cloud.google.com → terminal
+  icon) — or a local `gcloud` (see "Connect to the VM" below).
+- Optional: a domain/subdomain you control for automatic HTTPS.
+  Without one, Fany serves plain HTTP on the VM IP — test only, never
+  real client data (credentials travel unencrypted).
+
+### Setup from zero (one paste in Cloud Shell)
+
+Edit the first three lines, paste the whole block:
+
+```bash
+PROJECT_ID="REPLACE_WITH_YOUR_PROJECT_ID"
+DOMAIN=""   # e.g. "app.example.com" for automatic HTTPS, empty = HTTP on IP
+ZONE="europe-west9-a"   # Paris
+
+gcloud config set project "$PROJECT_ID"
+gcloud services enable compute.googleapis.com
+
+# Static external IP (DNS/bookmarks survive restarts)
+gcloud compute addresses create fany-ip --region=europe-west9
+IP="$(gcloud compute addresses describe fany-ip --region=europe-west9 --format='value(address)')"
+echo "Fany IP: $IP"
+
+# Firewall: web from the internet; SSH only via the IAP tunnel range
+gcloud compute firewall-rules create fany-web \
+  --allow=tcp:80,tcp:443 --target-tags=fany-web --source-ranges=0.0.0.0/0
+gcloud compute firewall-rules create fany-ssh-iap \
+  --allow=tcp:22 --target-tags=fany-web --source-ranges=35.235.240.0/20
+
+# The VM — the startup script does everything else on first boot
+gcloud compute instances create fany-vm \
+  --zone="$ZONE" \
+  --machine-type=e2-standard-4 \
+  --image-family=debian-12 --image-project=debian-cloud \
+  --boot-disk-size=50GB --boot-disk-type=pd-balanced \
+  --address="$IP" \
+  --tags=fany-web \
+  --metadata=fany-domain="$DOMAIN" \
+  --metadata-from-file=startup-script=<(curl -fsSL https://raw.githubusercontent.com/yawo/fany-aws-june26/master/infra/gcp-vm/startup-script.sh)
+
+echo "VM created. If DOMAIN is set, point its A record at $IP now."
+```
+
+### What the first boot does
+
+`infra/gcp-vm/startup-script.sh` is idempotent and reruns safely on
+every boot. On first boot it:
+
+1. Creates 4 GiB swap; installs Docker Engine + compose plugin.
+2. Clones this repo (master) to **`/opt/fany`**.
+3. Generates **`infra/.env`** from `infra/.env.example` with strong
+   random secrets created **on the VM only** (Postgres, MinIO, JWT,
+   encryption keys…), `chmod 600`, never printed, never overwritten on
+   reboot. Diligence opt-in (all five workstreams) is set here.
+4. Writes the Caddyfile (HTTPS if a domain metadata value is set, HTTP
+   on the IP otherwise).
+5. Builds the portal SPA (node container) and the **app image
+   explicitly before `up`** — the worker reuses `fany/app:latest` with
+   no build section, and a bare `up --build` races into pulling it
+   from Docker Hub (pull access denied) and aborts.
+6. Starts the stack, waits for `GET /healthz`, runs **Alembic
+   `upgrade head`** inside the app container.
+7. Sets a **random admin password** (seeded DB users ship with a
+   non-login placeholder hash; the seeded analyst is disabled) and
+   writes it to **`/root/fany-admin-password.txt`**.
+
+**Duration, honestly**: the app image is ~10 GB with the Docling/torch
+layer; first boot took **~15–30 min** in practice (image pulls +
+build), longer if a pull fails and retries. Later boots are minutes.
+
+**Watch progress**:
+
+```bash
+# From Cloud Shell / local gcloud — tail the deploy log on the VM:
+gcloud compute ssh fany-vm --zone=europe-west9-a --tunnel-through-iap \
+  --command='sudo tail -f /var/log/fany-deploy.log'
+# …or the VM serial console in the GCP console (Compute Engine → fany-vm
+# → Serial port 1), or: gcloud compute instances get-serial-port-output fany-vm --zone=europe-west9-a
+```
+
+Done when the log ends with `deploy done` and
+`curl -fsS http://$IP/healthz` (or `https://$DOMAIN/healthz`) answers.
+
+### Connect to the VM
+
+**Option A — Cloud Shell** (nothing to install): open Cloud Shell in
+the project, then:
+
+```bash
+gcloud config set project REPLACE_WITH_YOUR_PROJECT_ID
+gcloud compute ssh fany-vm --zone=europe-west9-a --tunnel-through-iap
+```
+
+**Option B — local `gcloud`**: install the
+[Google Cloud CLI](https://cloud.google.com/sdk/docs/install), then:
+
+```bash
+gcloud auth login
+gcloud config set project REPLACE_WITH_YOUR_PROJECT_ID
+gcloud compute ssh fany-vm --zone=europe-west9-a --tunnel-through-iap
+```
+
+First SSH ever: `gcloud` generates a key pair
+(`~/.ssh/google_compute_engine`), asks for a passphrase (empty is
+fine), pushes the public key to project SSH metadata and waits for
+propagation — a minute or two, once. SSH goes through the IAP tunnel;
+there is no public port 22. On the VM you land as your Google user;
+use `sudo` for everything Fany (files are root-owned).
+
+**Key paths on the VM**
+
+| Path | What |
+| :-- | :-- |
+| `/opt/fany` | repo checkout (master) |
+| `/opt/fany/infra/.env` | all secrets + config, `chmod 600`, generated on-VM |
+| `/var/log/fany-deploy.log` | startup-script log, every boot |
+| `/root/fany-admin-password.txt` | generated admin password (delete after first login) |
+| `/opt/fany/portal/dist` | built portal SPA served by the app |
+
+**Day-to-day commands** (on the VM):
+
+```bash
+cd /opt/fany
+# The compose invocation always takes the three files; alias it:
+alias fdc='sudo docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml -f infra/gcp-vm/docker-compose.gcp.yml'
+fdc ps                      # container status/health
+fdc logs -f app worker      # follow app + worker logs
+fdc logs --tail=100 caddy   # edge / TLS issues
+sudo docker ps -a           # everything, incl. failed containers
+df -h /                     # disk (observed ~28G/49G after first deploy)
+free -m                     # memory
+```
+
+### First login
+
+```bash
+gcloud compute ssh fany-vm --zone=europe-west9-a --tunnel-through-iap \
+  --command='sudo cat /root/fany-admin-password.txt'
+```
+
+Open `https://$DOMAIN` (or `http://$IP`), log in as
+**`admin@fany.example`** with that password, change it / invite your
+real user from the admin panel, then delete the password file on the
+VM. Self-registration is off; Stripe and Google/OIDC SSO stay disabled
+until configured in `.env`.
+
+### Configure API keys (LLM + Mistral OCR backup)
+
+The generated `.env` keeps dummy LLM keys: the app boots and the
+diligence panel renders, but real analysis runs return 401 until real
+keys are in. Keys go **only** in `/opt/fany/infra/.env` on the VM —
+never in git, never in chat:
+
+```bash
+gcloud compute ssh fany-vm --zone=europe-west9-a --tunnel-through-iap
+sudo nano /opt/fany/infra/.env
+```
+
+```ini
+# LLM providers (see infra/.env.example for endpoints/models)
+LLM_FAST_EXTRACT_OPENAI_API_KEY=<DeepSeek key>
+LLM_JUDGMENT_OPENAI_API_KEY=<DeepSeek key>
+LLM_CRITICAL_FLAG_OPENAI_API_KEY=<GLM key>
+
+# Optional: Mistral OCR backup when Docling fails or returns
+# near-empty text. Setting the key enables document egress to
+# api.mistral.ai (base64, stateless); FANY_OCR_MISTRAL_FALLBACK=false
+# disables even with a key. Empty key = extraction stays fully local.
+MISTRAL_API_KEY=<Mistral key>
+FANY_OCR_MISTRAL_FALLBACK=true
+```
+
+Then restart the services that read settings (rebuild only if code
+changed):
+
+```bash
+cd /opt/fany
+sudo docker compose -f infra/docker-compose.yml \
+  -f infra/docker-compose.prod.yml \
+  -f infra/gcp-vm/docker-compose.gcp.yml up -d app worker
+```
+
+> **Mistral 402 gotcha (observed 28 Dec 2026)**: a valid key can still
+> get `402 billing_no_api_budget_configured` — "You need a subscription
+> to access this API" — if no API budget/subscription is configured on
+> the Mistral workspace. The key authenticates (model list works) but
+> OCR calls are refused until billing is set up in the Mistral
+> console. The fallback then fails closed and Docling keeps the run.
+
+### Domain + HTTPS
+
+1. Point the domain's **A record** at the static IP (`fany-ip`).
+2. Set the metadata and restart so the startup script rewrites the
+   Caddyfile and Caddy provisions the certificate:
+
+```bash
+gcloud compute instances add-metadata fany-vm --zone=europe-west9-a \
+  --metadata=fany-domain=app.example.com
+gcloud compute instances reset fany-vm --zone=europe-west9-a
+```
+
+### Update / redeploy
+
+```bash
+gcloud compute ssh fany-vm --zone=europe-west9-a --tunnel-through-iap
+cd /opt/fany && sudo git pull --ff-only
+sudo bash infra/gcp-vm/startup-script.sh   # idempotent: rebuilds, migrates, keeps .env + volumes
+sudo tail -20 /var/log/fany-deploy.log
+```
+
+Alternative without SSH: update the instance `startup-script` metadata
+to the new script from master, then
+`gcloud compute instances reset fany-vm --zone=europe-west9-a`.
+`infra/.env` and Docker volumes survive updates and resets; the
+initialized marker is only written after health + migrations + admin
+password succeed, so a failed boot retries cleanly next time.
+
+### Service account for automation (optional)
+
+For scripted `gcloud`/API access instead of a human login, create a
+dedicated service account with least-privilege roles:
+
+```bash
+gcloud iam service-accounts create fany-deployer \
+  --display-name="Fany deployer"
+gcloud projects add-iam-policy-binding REPLACE_WITH_YOUR_PROJECT_ID \
+  --member="serviceAccount:fany-deployer@REPLACE_WITH_YOUR_PROJECT_ID.iam.gserviceaccount.com" \
+  --role="roles/compute.admin"
+gcloud projects add-iam-policy-binding REPLACE_WITH_YOUR_PROJECT_ID \
+  --member="serviceAccount:fany-deployer@REPLACE_WITH_YOUR_PROJECT_ID.iam.gserviceaccount.com" \
+  --role="roles/iam.serviceAccountUser"
+gcloud iam service-accounts keys create ~/fany-deployer-key.json \
+  --iam-account=fany-deployer@REPLACE_WITH_YOUR_PROJECT_ID.iam.gserviceaccount.com
+gcloud auth activate-service-account --key-file=~/fany-deployer-key.json
+```
+
+Treat the JSON key like a password: `chmod 600`, never commit it,
+never paste it in chat, rotate/delete it when unused
+(`gcloud iam service-accounts keys list/delete`). Prefer your human
+login via Cloud Shell for one-off work.
+
+### Troubleshooting (real incidents, 27–28 Dec 2026)
+
+- **`connection reset` on the IP** → Caddy is not up yet (still
+  building) or failed. Check `sudo docker ps -a` and
+  `sudo tail -50 /var/log/fany-deploy.log` on the VM before assuming
+  the VM is down.
+- **`pull access denied for fany/app`** → the worker reuses the app
+  image with no build section; build explicitly first
+  (`docker compose … build app`, then `up -d`). The kit already does
+  this and pins `worker: pull_policy: never`.
+- **`quay.io/minio/minio` 401 / Docker Hub 404** → MinIO removed its
+  public community images; the GCP override uses `pgsty/silo`.
+- **Caddy `Created`, mount error on `Caddyfile` ("not a directory")**
+  → a directory was auto-created where the Caddyfile bind-mount
+  expects a file. Remove the stray directory, ensure the generated
+  Caddyfile exists at the mounted path, rerun the startup script.
+- **Disk filling** → images are heavy (app ~10 GB, timescale ~4.4 GB);
+  `df -h /`, prune with `sudo docker image prune` (never
+  `docker system prune --volumes` — that deletes Fany data).
+- **OCR fallback 402** → Mistral API budget not configured, see above.
+
+### Backup, stop/start, delete
+
+All state lives in Docker volumes on the boot disk. Minimum viable
+backup = scheduled disk snapshots:
+
+```bash
+gcloud compute resource-policies create snapshot-schedule fany-daily \
+  --region=europe-west9 --daily-schedule --start-time=03:00 \
+  --max-retention-days=14
+gcloud compute disks add-resource-policies fany-vm \
+  --zone=europe-west9-a --resource-policies=fany-daily
+```
+
+```bash
+gcloud compute instances stop fany-vm --zone=europe-west9-a    # idle: disk+IP cost only
+gcloud compute instances start fany-vm --zone=europe-west9-a   # stack restarts itself
+gcloud compute instances reset fany-vm --zone=europe-west9-a   # reboot / rerun startup script
+```
+
+Delete everything (VM disk and all Fany data go with it — snapshot
+first if anything matters):
+
+```bash
+gcloud compute instances delete fany-vm --zone=europe-west9-a
+gcloud compute addresses delete fany-ip --region=europe-west9
+gcloud compute firewall-rules delete fany-web fany-ssh-iap
+```
+
+### Security notes
+
+- Secrets exist only in `infra/.env` (`chmod 600`) and
+  `/root/fany-admin-password.txt` on the VM; losing the disk loses
+  them — snapshots cover this. Never commit `.env` or keys.
+- HTTP-on-IP mode is test-only; put a domain + HTTPS on it before any
+  real document or credential crosses the wire.
+- SSH is IAP-only; the only public surface is Caddy on 80/443.
+- Mistral OCR fallback sends documents to Mistral when enabled;
+  leave `MISTRAL_API_KEY` empty to keep extraction fully local.
+
+
+---
+
 ## The M9 gate
 
 The gate is Fany on the **real** Wirecard 2017 and 2018 annual reports
