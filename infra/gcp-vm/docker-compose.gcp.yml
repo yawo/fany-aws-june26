@@ -29,7 +29,16 @@ services:
       FANY_DILIGENCE_ENABLED_WORKSTREAMS: data_room,financial_dd,commercial_dd,lbo_review,spa_review
       FANY_DILIGENCE_EXTERNAL_RESEARCH_ENABLED: "false"
     volumes:
-      - ../../portal/dist:/app/portal-dist:ro
+      # Host path of the built SPA. Relative mounts resolve from the
+      # compose project dir (infra/, dir of the first -f file), NOT
+      # from this override's directory or the invocation cwd:
+      # ../../portal/dist resolved to /opt/portal/dist on the VM
+      # (empty, docker-created) and / served the BFF 404 JSON.
+      # The startup script exports FANY_PORTAL_DIST_HOST as an
+      # absolute path ($APP_DIR/portal/dist) so the mount is correct
+      # regardless of cwd/project-directory; the default is the
+      # correct relative path from infra/ for manual compose runs.
+      - ${FANY_PORTAL_DIST_HOST:-../portal/dist}:/app/portal-dist:ro
 
   worker:
     # Same image as app, built locally; without this compose tries to

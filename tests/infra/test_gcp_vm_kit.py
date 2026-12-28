@@ -9,6 +9,7 @@ idempotent (never overwritten on reboot).
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -95,6 +96,10 @@ def test_merged_compose_renders() -> None:
             capture_output=True,
             text=True,
             check=True,
+            env={
+                **os.environ,
+                "FANY_PORTAL_DIST_HOST": str(REPO_ROOT / "portal" / "dist"),
+            },
         )
     finally:
         if created:
@@ -109,6 +114,16 @@ def test_merged_compose_renders() -> None:
     ), f"app must bind localhost only, got {app_ports}"
     assert services["worker"].get("pull_policy") == "never"
     assert services["minio"]["image"] == "pgsty/silo:latest"
+    # Portal SPA bind mount must land on <checkout>/portal/dist.
+    # Regression: ../../portal/dist resolved from the project dir
+    # (infra/) to /opt/portal/dist on the VM (empty) and / was 404.
+    app_vols = services["app"].get("volumes", [])
+    assert any(
+        str(v.get("source", "")) == str(REPO_ROOT / "portal" / "dist")
+        and str(v.get("target", "")) == "/app/portal-dist"
+        for v in app_vols
+        if isinstance(v, dict)
+    ), f"app must mount portal/dist at /app/portal-dist, got {app_vols}"
     caddy_vols = services["caddy"].get("volumes", [])
     assert any(
         str(v.get("source", "")).endswith("infra/gcp-vm/Caddyfile")
@@ -146,3 +161,21 @@ def test_caddyfile_path_aligned_and_self_healing() -> None:
     # Every boot updates the checkout so metadata script fixes land;
     # untracked .env/dist/Caddyfile survive reset --hard.
     assert 'git reset --hard "origin/$BRANCH"' in script
+
+
+def test_portal_dist_mount_path_aligned_and_self_healing() -> None:
+    override = OVERRIDE.read_text()
+    script = SCRIPT.read_text()
+    # Host path comes from the script-exported absolute path, with the
+    # correct relative default from the project dir (infra/) for
+    # manual runs. The old ../../ form escaped the checkout.
+    assert "${FANY_PORTAL_DIST_HOST:-../portal/dist}:/app/portal-dist:ro" in override
+    assert "- ../../portal/dist" not in override
+    assert 'export FANY_PORTAL_DIST_HOST="$APP_DIR/portal/dist"' in script
+    # .env carries the container path, never the example's empty value;
+    # pre-fix .env files are healed in place (empty value only).
+    assert 'set_env FANY_PORTAL_DIST "/app/portal-dist"' in script
+    assert "s|^FANY_PORTAL_DIST=$|FANY_PORTAL_DIST=/app/portal-dist|" in script
+    # Stray empty dir docker created at the wrong mount source is
+    # removed with rmdir (empty-only, never recursive).
+    assert "rmdir /opt/portal/dist /opt/portal" in script

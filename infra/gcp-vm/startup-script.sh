@@ -29,6 +29,12 @@ COMPOSE=(docker compose
   -f infra/docker-compose.yml
   -f infra/docker-compose.prod.yml
   -f infra/gcp-vm/docker-compose.gcp.yml)
+# Absolute host path of the built SPA for the app bind mount in
+# docker-compose.gcp.yml. A relative mount resolves from the compose
+# project dir (infra/), which put it at /opt/portal/dist (empty) and
+# / served the BFF 404 JSON. Exported, never written to infra/.env:
+# FANY_PORTAL_DIST there is the CONTAINER path (/app/portal-dist).
+export FANY_PORTAL_DIST_HOST="$APP_DIR/portal/dist"
 
 # --- swap (image build pulls Docling/torch; 4 GiB headroom avoids OOM) ---
 if [ ! -f /swapfile ]; then
@@ -109,6 +115,10 @@ PY
   set_env FANY_DILIGENCE_ENABLED_WORKSTREAMS \
     "data_room,financial_dd,commercial_dd,lbo_review,spa_review"
   set_env FANY_DILIGENCE_EXTERNAL_RESEARCH_ENABLED "false"
+  # Container path where the SPA bind mount lands (see
+  # FANY_PORTAL_DIST_HOST above for the host side). The example ships
+  # it empty, which reads as "no UI" and confused diagnosis.
+  set_env FANY_PORTAL_DIST "/app/portal-dist"
   # LLM keys stay as dummy placeholders from .env.example: real runs need
   # Lu to paste his DeepSeek + GLM keys into infra/.env on the VM (see
   # infra/gcp-vm/README.md). Never send keys through chat.
@@ -118,6 +128,14 @@ PY
   fi
   chmod 600 infra/.env
 fi
+
+# Self-heal pre-fix state: an .env generated before FANY_PORTAL_DIST
+# was set carries the example's empty value (the gcp override pins the
+# container path anyway, this just removes the confusion), and docker
+# auto-created an empty /opt/portal/dist for the wrong relative mount.
+# rmdir only succeeds on empty dirs, so real content is never removed.
+sed -i 's|^FANY_PORTAL_DIST=$|FANY_PORTAL_DIST=/app/portal-dist|' infra/.env
+rmdir /opt/portal/dist /opt/portal 2>/dev/null || true
 
 # --- Caddyfile: HTTPS with a domain, HTTP on the IP otherwise ---
 # Self-heal: an earlier kit mounted ./Caddyfile (resolved to
