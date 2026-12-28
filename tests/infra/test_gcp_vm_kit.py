@@ -109,6 +109,12 @@ def test_merged_compose_renders() -> None:
     ), f"app must bind localhost only, got {app_ports}"
     assert services["worker"].get("pull_policy") == "never"
     assert services["minio"]["image"] == "pgsty/silo:latest"
+    caddy_vols = services["caddy"].get("volumes", [])
+    assert any(
+        str(v.get("source", "")).endswith("infra/gcp-vm/Caddyfile")
+        for v in caddy_vols
+        if isinstance(v, dict)
+    ), f"caddy must mount the generated Caddyfile, got {caddy_vols}"
 
 
 def test_first_boot_pull_failures_fixed() -> None:
@@ -125,3 +131,18 @@ def test_first_boot_pull_failures_fixed() -> None:
     assert "up -d --build" not in script
     # Marker only after full success, so a failed first boot retries.
     assert script.rindex('touch "$MARKER"') > script.index("alembic upgrade head done")
+
+
+def test_caddyfile_path_aligned_and_self_healing() -> None:
+    override = OVERRIDE.read_text()
+    script = SCRIPT.read_text()
+    # Compose resolves relative mounts from the project dir (infra/),
+    # so the override must point into gcp-vm/ where the script writes.
+    assert "./gcp-vm/Caddyfile:/etc/caddy/Caddyfile:ro" in override
+    assert "- ./Caddyfile:" not in override
+    assert "infra/gcp-vm/Caddyfile" in script
+    # Self-heal the directory docker auto-created at the wrong path.
+    assert "infra/Caddyfile" in script and "rm -rf" in script
+    # Every boot updates the checkout so metadata script fixes land;
+    # untracked .env/dist/Caddyfile survive reset --hard.
+    assert 'git reset --hard "origin/$BRANCH"' in script

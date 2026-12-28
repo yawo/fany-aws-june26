@@ -139,6 +139,14 @@ Note: MinIO removed its public community images (Docker Hub 404,
 quay.io 401), so the GCP override uses the drop-in `pgsty/silo` fork
 (same command, env vars and data format).
 
+The startup script also updates the checkout on every boot
+(`git fetch` + `reset --hard origin/master`; untracked `infra/.env`,
+`portal/dist` and the generated `infra/gcp-vm/Caddyfile` survive), so
+updating the instance startup-script metadata and resetting the VM is
+enough to deploy a kit fix. It removes a stray `infra/Caddyfile`
+directory left by an earlier kit whose Caddy mount resolved to the
+wrong path.
+
 ## Verification checklist
 
 - [ ] `curl -fsS http://$IP/healthz` (or `https://$DOMAIN/healthz`) → OK
