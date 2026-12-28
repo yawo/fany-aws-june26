@@ -120,7 +120,8 @@ PY
   # it empty, which reads as "no UI" and confused diagnosis.
   set_env FANY_PORTAL_DIST "/app/portal-dist"
   # LLM keys stay as dummy placeholders from .env.example: real runs need
-  # Lu to paste his DeepSeek + GLM keys into infra/.env on the VM (see
+  # Lu to paste his LLM slot triples (FANY_LLM_PRIMARY_*/SECONDARY_*
+  # base_url+model+key) into infra/.env on the VM (see
   # infra/gcp-vm/README.md). Never send keys through chat.
   if [ -n "$DOMAIN" ]; then
     set_env GOOGLE_REDIRECT_URI "https://$DOMAIN/auth/google/callback"

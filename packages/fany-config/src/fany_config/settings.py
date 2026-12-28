@@ -35,17 +35,34 @@ class Settings(BaseSettings):
     )
 
     # ---- LLM router ------------------------------------------------------
-    llm_fast_extract_openai_base_url: str
-    llm_fast_extract_openai_model: str
-    llm_fast_extract_openai_api_key: str
+    # Generic OpenAI-compatible slots (preferred): each slot is a full
+    # base_url + model + api_key triple, so any provider works
+    # (DeepSeek, GLM/Zhipu, OpenRouter, Mistral, local vLLM/Ollama...).
+    #   FANY_LLM_PRIMARY_*   -> fast_extract + judgment (+ critical_flag
+    #                           when no secondary slot is configured)
+    #   FANY_LLM_SECONDARY_* -> critical_flag (highest-stakes flags)
+    # A configured slot takes precedence over the legacy per-category
+    # LLM_<CATEGORY>_OPENAI_* vars below, which keep working unchanged
+    # when no slot is set. A partially configured slot fails boot.
+    fany_llm_primary_base_url: str = ""
+    fany_llm_primary_model: str = ""
+    fany_llm_primary_api_key: str = ""
+    fany_llm_secondary_base_url: str = ""
+    fany_llm_secondary_model: str = ""
+    fany_llm_secondary_api_key: str = ""
 
-    llm_judgment_openai_base_url: str
-    llm_judgment_openai_model: str
-    llm_judgment_openai_api_key: str
+    # Legacy per-category endpoints (still honoured when no slot is set).
+    llm_fast_extract_openai_base_url: str = ""
+    llm_fast_extract_openai_model: str = ""
+    llm_fast_extract_openai_api_key: str = ""
 
-    llm_critical_flag_openai_base_url: str
-    llm_critical_flag_openai_model: str
-    llm_critical_flag_openai_api_key: str
+    llm_judgment_openai_base_url: str = ""
+    llm_judgment_openai_model: str = ""
+    llm_judgment_openai_api_key: str = ""
+
+    llm_critical_flag_openai_base_url: str = ""
+    llm_critical_flag_openai_model: str = ""
+    llm_critical_flag_openai_api_key: str = ""
 
     # Optional embeddings category (Cohere embed-v3 via OpenAI-compatible
     # API). Off by default (USE_COHERE_EMBED=0); the router only builds a
@@ -111,11 +128,38 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _check_llm_categories(self) -> Settings:
+        # Resolve generic slots first: a slot with any field set must be
+        # complete (fail-closed, naming the missing env vars, never values).
+        slots: dict[str, tuple[str, str, str] | None] = {}
+        for slot in ("primary", "secondary"):
+            values = (
+                getattr(self, f"fany_llm_{slot}_base_url"),
+                getattr(self, f"fany_llm_{slot}_model"),
+                getattr(self, f"fany_llm_{slot}_api_key"),
+            )
+            if any(values) and not all(values):
+                missing = [
+                    f"FANY_LLM_{slot.upper()}_{name}"
+                    for name, val in zip(("BASE_URL", "MODEL", "API_KEY"), values, strict=True)
+                    if not val
+                ]
+                raise ValueError(
+                    f"LLM slot {slot!r} partially configured; missing: {', '.join(missing)}"
+                )
+            slots[slot] = values if all(values) else None
+        slot_for = {
+            "fast_extract": slots["primary"],
+            "judgment": slots["primary"],
+            "critical_flag": slots["secondary"] or slots["primary"],
+        }
+        for category, slot_values in slot_for.items():
+            if slot_values is not None:
+                base, model, key = slot_values
+                setattr(self, f"llm_{category}_openai_base_url", base)
+                setattr(self, f"llm_{category}_openai_model", model)
+                setattr(self, f"llm_{category}_openai_api_key", key)
         # Surface a single, friendly error if any category endpoint is missing.
         for category in LLM_CATEGORIES:
-            # The embeddings category is optional (off by default; only the
-            # Cohere embedder path uses it). Skip the required-field check so
-            # an unset embeddings endpoint does not fail boot.
             if category == "embeddings":
                 continue
             base = getattr(self, f"llm_{category}_openai_base_url")
@@ -127,7 +171,11 @@ class Settings(BaseSettings):
                 if not val
             ]
             if missing:
-                raise ValueError(f"LLM category {category!r} missing: {', '.join(missing)}")
+                raise ValueError(
+                    f"LLM category {category!r} missing: {', '.join(missing)} "
+                    "(set FANY_LLM_PRIMARY_BASE_URL/_MODEL/_API_KEY or the "
+                    f"legacy LLM_{category.upper()}_OPENAI_* vars)"
+                )
         if not self.document_encryption_key:
             raise ValueError("DOCUMENT_ENCRYPTION_KEY must be set")
         return self

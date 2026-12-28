@@ -111,11 +111,18 @@ calls return 401 until real keys are in. On the VM:
 ```bash
 gcloud compute ssh fany-vm --zone=europe-west9-a --tunnel-through-iap
 sudo nano /opt/fany/infra/.env
-# set LLM_FAST_EXTRACT_OPENAI_API_KEY and LLM_JUDGMENT_OPENAI_API_KEY
+# Set the generic LLM slots (base_url + model + key each; any
+# OpenAI-compatible provider). PRIMARY = fast_extract + judgment,
+# SECONDARY = critical_flag. Examples in infra/.env.example:
+#   FANY_LLM_PRIMARY_BASE_URL=https://api.deepseek.com/v1
+#   FANY_LLM_PRIMARY_MODEL=deepseek-chat
+#   FANY_LLM_PRIMARY_API_KEY=<your key>
+#   FANY_LLM_SECONDARY_BASE_URL=https://open.bigmodel.cn/api/paas/v4
+#   FANY_LLM_SECONDARY_MODEL=glm-4-plus
+#   FANY_LLM_SECONDARY_API_KEY=<your key>
 # optional: MISTRAL_API_KEY enables the Mistral OCR backup when Docling
 # fails/returns near-empty text (document egress to api.mistral.ai;
 # FANY_OCR_MISTRAL_FALLBACK=false disables). Leave empty to stay local.
-# (DeepSeek), LLM_CRITICAL_FLAG_OPENAI_API_KEY (GLM) — see .env.example
 cd /opt/fany && sudo docker compose -f infra/docker-compose.yml \
   -f infra/docker-compose.prod.yml \
   -f infra/gcp-vm/docker-compose.gcp.yml up -d app worker
