@@ -54,11 +54,18 @@ https://download.docker.com/linux/debian $(. /etc/os-release && echo "$VERSION_C
 fi
 systemctl enable --now docker
 
-# --- clone (first boot) ---
+# --- clone (first boot) / update (later boots) ---
+# Updating on every boot makes startup-script metadata changes take
+# effect: the metadata script runs, pulls latest master, and the rest
+# of this run uses the new kit. reset --hard only touches tracked
+# files; infra/.env, portal/dist and the generated Caddyfile are
+# untracked/gitignored and survive.
 if [ ! -d "$APP_DIR/.git" ]; then
   git clone --branch "$BRANCH" "$REPO_URL" "$APP_DIR"
 fi
 cd "$APP_DIR"
+git fetch origin "$BRANCH" && git reset --hard "origin/$BRANCH" || \
+  echo "WARN: git update failed, continuing with checkout as-is"
 
 # --- generate infra/.env once; never overwrite (secrets live only here) ---
 if [ ! -f infra/.env ]; then
@@ -113,6 +120,13 @@ PY
 fi
 
 # --- Caddyfile: HTTPS with a domain, HTTP on the IP otherwise ---
+# Self-heal: an earlier kit mounted ./Caddyfile (resolved to
+# infra/Caddyfile) which did not exist, so docker auto-created a
+# DIRECTORY there and caddy could not start. Remove stray directories
+# at both paths before writing the real file.
+for p in infra/Caddyfile infra/gcp-vm/Caddyfile; do
+  [ -d "$p" ] && rm -rf "$p"
+done
 if [ -n "$DOMAIN" ]; then
   cat >infra/gcp-vm/Caddyfile <<EOF
 $DOMAIN {

@@ -48,7 +48,11 @@ services:
       - "443:443"
       - "443:443/udp"
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Relative to the compose project dir (infra/, first -f file),
+      # NOT to this override's directory: ./Caddyfile would resolve to
+      # infra/Caddyfile, which the startup script never writes, so
+      # docker auto-created a directory there and caddy failed to start.
+      - ./gcp-vm/Caddyfile:/etc/caddy/Caddyfile:ro
       - fany-caddy-data:/data
       - fany-caddy-config:/config
     depends_on:
