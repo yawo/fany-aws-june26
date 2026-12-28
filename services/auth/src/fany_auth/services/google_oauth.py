@@ -18,7 +18,12 @@ exercised end-to-end against canned Google responses without network.
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import logging
+import secrets
+import time
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlencode
@@ -45,6 +50,7 @@ class GoogleUserInfo:
     email: str
     name: str | None
     picture: str | None
+    email_verified: bool = False
 
 
 class GoogleOAuthError(ValueError):
@@ -62,12 +68,43 @@ class GoogleOAuthService:
         redirect_uri: str,
         transport: httpx.BaseTransport | None = None,
         timeout: float = 10.0,
+        state_secret: str | None = None,
     ) -> None:
         self.client_id = client_id
         self.client_secret = client_secret
         self.redirect_uri = redirect_uri
         self._transport = transport
         self._timeout = timeout
+        # HMAC key for the signed OAuth state; falls back to the client
+        # secret (already a server-only secret) when not injected.
+        self._state_secret = state_secret or client_secret
+
+    @property
+    def configured(self) -> bool:
+        return bool(self.client_id and self.client_secret)
+
+    def make_state(self) -> str:
+        """Signed, expiring CSRF state for the authorization redirect."""
+        payload = f"{secrets.token_urlsafe(24)}.{int(time.time()) + 600}"
+        sig = hmac.new(self._state_secret.encode(), payload.encode(), hashlib.sha256).digest()
+        return payload + "." + base64.urlsafe_b64encode(sig).decode().rstrip("=")
+
+    def verify_state(self, state: str | None) -> bool:
+        if not state:
+            return False
+        try:
+            nonce, exp, sig = state.rsplit(".", 2)
+            payload = f"{nonce}.{exp}"
+            expected = (
+                base64.urlsafe_b64encode(
+                    hmac.new(self._state_secret.encode(), payload.encode(), hashlib.sha256).digest()
+                )
+                .decode()
+                .rstrip("=")
+            )
+            return hmac.compare_digest(sig, expected) and int(exp) >= int(time.time())
+        except (ValueError, TypeError):
+            return False
 
     def _client(self) -> httpx.Client:
         return httpx.Client(transport=self._transport, timeout=self._timeout)
@@ -133,6 +170,7 @@ class GoogleOAuthService:
                 email=str(payload.get("email", "")),
                 name=payload.get("name"),
                 picture=payload.get("picture"),
+                email_verified=payload.get("email_verified") in (True, "true"),
             )
             self._verify_claims(userinfo, payload=payload, require_claims=True)
             return userinfo
@@ -151,6 +189,7 @@ class GoogleOAuthService:
             email=str(body.get("email", "")),
             name=body.get("name"),
             picture=body.get("picture"),
+            email_verified=body.get("email_verified") in (True, "true"),
         )
         # The userinfo endpoint does not echo ``iss``/``aud``; verify the
         # audience by exchanging the access token for a tokeninfo payload
@@ -171,6 +210,7 @@ class GoogleOAuthService:
                 email=str(payload.get("email", "")),
                 name=payload.get("name"),
                 picture=payload.get("picture"),
+                email_verified=payload.get("email_verified") in (True, "true"),
             )
             self._verify_claims(userinfo, payload=payload, require_claims=True)
             return userinfo
@@ -186,6 +226,10 @@ class GoogleOAuthService:
     ) -> None:
         if not userinfo.sub or not userinfo.email:
             raise GoogleOAuthError("Google response missing sub/email")
+        if not userinfo.email_verified:
+            # Never link/provision on an unverified email: account matching
+            # by email would otherwise be hijackable.
+            raise GoogleOAuthError("Google email is not verified")
         # Audience/issuer check (§3.2): aud must equal our client id and iss
         # must be a Google issuer. The tokeninfo endpoint (id-token paths) always
         # returns both, so those callers pass ``require_claims=True`` and we

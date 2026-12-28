@@ -33,11 +33,11 @@ def build_router(service: AuthService, google: GoogleOAuthService) -> APIRouter:
     async def google_login(
         state: Annotated[str | None, Query()] = None,
     ) -> RedirectResponse:
-        # State mitigates CSRF on the callback. In production the BFF issues
-        # a signed state cookie; in dev we echo the supplied state (or a
-        # fixed dev value) so the flow is exercisable end-to-end.
-        resolved_state = state or "fany-dev-state"
-        url = google.authorize_url(state=resolved_state)
+        if not google.configured:
+            raise HTTPException(status_code=503, detail="Google login is not configured")
+        # Signed, expiring state mitigates CSRF on the callback; any
+        # caller-supplied state is ignored (never echoed back unsigned).
+        url = google.authorize_url(state=google.make_state())
         return RedirectResponse(url=url, status_code=302)
 
     @router.get("/callback")
@@ -50,6 +50,8 @@ def build_router(service: AuthService, google: GoogleOAuthService) -> APIRouter:
             raise HTTPException(status_code=400, detail=f"google oauth error: {error}")
         if not code:
             raise HTTPException(status_code=400, detail="missing authorization code")
+        if not google.verify_state(state):
+            raise HTTPException(status_code=400, detail="invalid or expired oauth state")
         try:
             info = google.exchange_code(code)
             pair = service.google_login(info)
@@ -61,6 +63,8 @@ def build_router(service: AuthService, google: GoogleOAuthService) -> APIRouter:
 
     @router.post("/mobile")
     async def google_mobile(body: MobileLoginRequest) -> dict[str, Any]:
+        if not google.configured:
+            raise HTTPException(status_code=503, detail="Google login is not configured")
         try:
             info = google.verify_id_token(body.id_token)
             pair = service.google_login(info)

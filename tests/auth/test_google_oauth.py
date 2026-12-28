@@ -36,6 +36,7 @@ def _google_transport(
     picture: str | None = "https://example.com/avatar.jpg",
     issuer: str = "accounts.google.com",
     aud: str = CLIENT_ID,
+    email_verified: bool = True,
 ) -> httpx.MockTransport:
     email = email or random_email()
     userinfo = {
@@ -45,6 +46,7 @@ def _google_transport(
         "picture": picture,
         "iss": issuer,
         "aud": aud,
+        "email_verified": email_verified,
     }
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -75,6 +77,7 @@ def google_client() -> TestClient:
         google_client_id=CLIENT_ID,
         google_client_secret=CLIENT_SECRET,
         google_redirect_uri=REDIRECT_URI,
+        google_allowed_domains="example.com",
     )
     store = InMemoryAuthStore(password_service=PasswordService())
     sessions = SessionService(
@@ -97,16 +100,25 @@ def google_client() -> TestClient:
     return TestClient(app)
 
 
+def _state(client: TestClient) -> str:
+    from urllib.parse import parse_qs, urlparse
+
+    resp = client.get("/auth/google", follow_redirects=False)
+    assert resp.status_code == 302
+    return parse_qs(urlparse(resp.headers["location"]).query)["state"][0]
+
+
 def test_google_login_redirects_to_consent(google_client: TestClient) -> None:
     resp = google_client.get("/auth/google", params={"state": "xyz"}, follow_redirects=False)
     assert resp.status_code == 302
     assert "accounts.google.com/o/oauth2/v2/auth" in resp.headers["location"]
-    assert "state=xyz" in resp.headers["location"]
+    # Caller-supplied state is never echoed; a signed state is issued.
+    assert "state=xyz" not in resp.headers["location"]
 
 
 def test_google_callback_creates_new_user(google_client: TestClient) -> None:
     resp = google_client.get(
-        "/auth/google/callback", params={"code": "test-code", "state": "test-state"}
+        "/auth/google/callback", params={"code": "test-code", "state": _state(google_client)}
     )
     assert resp.status_code == 200, resp.text
     body = resp.json()
@@ -116,12 +128,16 @@ def test_google_callback_creates_new_user(google_client: TestClient) -> None:
 
 
 def test_google_callback_logs_in_existing_user(google_client: TestClient) -> None:
-    first = google_client.get("/auth/google/callback", params={"code": "code-1", "state": "s"})
+    first = google_client.get(
+        "/auth/google/callback", params={"code": "code-1", "state": _state(google_client)}
+    )
     assert first.status_code == 200
     assert first.json()["is_new_user"] is True
 
     # Second callback with the same Google identity must reuse the user.
-    second = google_client.get("/auth/google/callback", params={"code": "code-2", "state": "s"})
+    second = google_client.get(
+        "/auth/google/callback", params={"code": "code-2", "state": _state(google_client)}
+    )
     assert second.status_code == 200
     assert second.json()["is_new_user"] is False
     assert second.json()["user"]["id"] == first.json()["user"]["id"]
@@ -137,6 +153,7 @@ def test_google_callback_rejects_bad_audience(google_client: TestClient) -> None
         google_client_id=CLIENT_ID,
         google_client_secret=CLIENT_SECRET,
         google_redirect_uri=REDIRECT_URI,
+        google_allowed_domains="example.com",
     )
     store = InMemoryAuthStore(password_service=PasswordService())
     sessions = SessionService(
@@ -157,7 +174,7 @@ def test_google_callback_rejects_bad_audience(google_client: TestClient) -> None
         password_service=PasswordService(),
     )
     client = TestClient(app)
-    resp = client.get("/auth/google/callback", params={"code": "code-bad", "state": "s"})
+    resp = client.get("/auth/google/callback", params={"code": "code-bad", "state": _state(client)})
     assert resp.status_code == 400
     assert "invalid audience" in resp.json()["detail"]
 
@@ -191,11 +208,14 @@ def test_google_mobile_rejects_id_token_missing_claims() -> None:
         google_client_id=CLIENT_ID,
         google_client_secret=CLIENT_SECRET,
         google_redirect_uri=REDIRECT_URI,
+        google_allowed_domains="example.com",
     )
 
     def handler(request: httpx.Request) -> httpx.Response:
         # tokeninfo response deliberately omits iss + aud.
-        return httpx.Response(200, json={"sub": "g-1", "email": "x@example.com", "name": "X"})
+        return httpx.Response(
+            200, json={"sub": "g-1", "email": "x@example.com", "name": "X", "email_verified": True}
+        )
 
     google = GoogleOAuthService(
         client_id=CLIENT_ID,
@@ -224,3 +244,95 @@ def test_google_callback_provider_error(google_client: TestClient) -> None:
     )
     assert resp.status_code == 400
     assert "access_denied" in resp.json()["detail"]
+
+
+def _client_with(*, allowed_emails: str = "", allowed_domains: str = "", email: str) -> TestClient:
+    settings = AuthSettings(
+        jwt_secret="test-secret-key-min-32-chars-xxxxxxxx",
+        google_client_id=CLIENT_ID,
+        google_client_secret=CLIENT_SECRET,
+        google_redirect_uri=REDIRECT_URI,
+        google_allowed_emails=allowed_emails,
+        google_allowed_domains=allowed_domains,
+    )
+    google = GoogleOAuthService(
+        client_id=CLIENT_ID,
+        client_secret=CLIENT_SECRET,
+        redirect_uri=REDIRECT_URI,
+        transport=_google_transport(email=email),
+    )
+    app = create_app(
+        settings=settings,
+        store=InMemoryAuthStore(password_service=PasswordService()),
+        sessions=SessionService(
+            InMemorySessionStore(), refresh_token_expire_days=settings.refresh_token_expire_days
+        ),
+        google=google,
+        password_service=PasswordService(),
+    )
+    return TestClient(app)
+
+
+def test_google_unknown_identity_denied_by_default() -> None:
+    client = _client_with(email="stranger@elsewhere.example")
+    resp = client.get("/auth/google/callback", params={"code": "c", "state": _state(client)})
+    assert resp.status_code == 403
+    assert "not authorized" in resp.json()["detail"]
+
+
+def test_google_allowlisted_email_provisioned() -> None:
+    client = _client_with(
+        allowed_emails="Founder@Elsewhere.example", email="founder@elsewhere.example"
+    )
+    resp = client.get("/auth/google/callback", params={"code": "c", "state": _state(client)})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["is_new_user"] is True
+
+
+def test_google_callback_rejects_unsigned_state(google_client: TestClient) -> None:
+    resp = google_client.get(
+        "/auth/google/callback", params={"code": "c", "state": "fany-dev-state"}
+    )
+    assert resp.status_code == 400
+    assert "state" in resp.json()["detail"]
+
+
+def test_google_unconfigured_is_503() -> None:
+    settings = AuthSettings(jwt_secret="test-secret-key-min-32-chars-xxxxxxxx")
+    google = GoogleOAuthService(client_id="", client_secret="", redirect_uri=REDIRECT_URI)
+    app = create_app(
+        settings=settings,
+        store=InMemoryAuthStore(password_service=PasswordService()),
+        sessions=SessionService(InMemorySessionStore(), refresh_token_expire_days=7),
+        google=google,
+        password_service=PasswordService(),
+    )
+    client = TestClient(app)
+    assert client.get("/auth/google", follow_redirects=False).status_code == 503
+
+
+def test_google_unverified_email_rejected() -> None:
+    settings = AuthSettings(
+        jwt_secret="test-secret-key-min-32-chars-xxxxxxxx",
+        google_client_id=CLIENT_ID,
+        google_client_secret=CLIENT_SECRET,
+        google_redirect_uri=REDIRECT_URI,
+        google_allowed_domains="example.com",
+    )
+    google = GoogleOAuthService(
+        client_id=CLIENT_ID,
+        client_secret=CLIENT_SECRET,
+        redirect_uri=REDIRECT_URI,
+        transport=_google_transport(email_verified=False),
+    )
+    app = create_app(
+        settings=settings,
+        store=InMemoryAuthStore(password_service=PasswordService()),
+        sessions=SessionService(InMemorySessionStore(), refresh_token_expire_days=7),
+        google=google,
+        password_service=PasswordService(),
+    )
+    client = TestClient(app)
+    resp = client.get("/auth/google/callback", params={"code": "c", "state": _state(client)})
+    assert resp.status_code == 400
+    assert "not verified" in resp.json()["detail"]
