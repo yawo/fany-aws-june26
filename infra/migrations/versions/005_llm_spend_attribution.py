@@ -27,9 +27,16 @@ def upgrade() -> None:
         ADD COLUMN IF NOT EXISTS org_id  VARCHAR(64),
         ADD COLUMN IF NOT EXISTS product VARCHAR(32);
 
-    CREATE INDEX IF NOT EXISTS ix_llm_spend_log_run_id  ON llm_spend_log (run_id);
-    CREATE INDEX IF NOT EXISTS ix_llm_spend_log_deal_id ON llm_spend_log (deal_id);
-    CREATE INDEX IF NOT EXISTS ix_llm_spend_log_org_id  ON llm_spend_log (org_id);
+    -- Fresh databases have no llm_spend_log yet (the tracker creates it
+    -- lazily via create_all, already carrying these columns and indexes),
+    -- and CREATE INDEX has no IF EXISTS for the table itself: guard it.
+    DO $$ BEGIN
+        IF to_regclass('llm_spend_log') IS NOT NULL THEN
+            CREATE INDEX IF NOT EXISTS ix_llm_spend_log_run_id  ON llm_spend_log (run_id);
+            CREATE INDEX IF NOT EXISTS ix_llm_spend_log_deal_id ON llm_spend_log (deal_id);
+            CREATE INDEX IF NOT EXISTS ix_llm_spend_log_org_id  ON llm_spend_log (org_id);
+        END IF;
+    END $$;
     """)
 
 
