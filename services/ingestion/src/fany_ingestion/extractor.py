@@ -1,16 +1,23 @@
 """Document extraction.
 
 Primary path: Docling (PDF/Excel/images -> structured JSON with text blocks,
-tables, page refs). When Docling is unavailable or a format is unsupported, we
-fall back to a pypdf-based text extractor so the pipeline still produces a
-usable payload. The fallback keeps tests hermetic and CI lightweight.
+tables, page refs), fully local. Optional backup: when Docling raises or
+returns near-empty text, the Mistral OCR API can re-extract the document —
+only when ``MISTRAL_API_KEY`` is set and ``FANY_OCR_MISTRAL_FALLBACK`` is not
+disabled. That path sends the document bytes to Mistral (EU API,
+api.mistral.ai); with no key nothing ever leaves the deployment. Results are
+stamped ``via="mistral_ocr_fallback/..."`` so provenance stays explicit.
+Last resort remains the pypdf text extractor (hermetic tests / light CI).
 """
 
 from __future__ import annotations
 
+import base64
 import io
 import logging
+import mimetypes
 import os
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -182,6 +189,141 @@ def extract_with_docling(
     return blocks, tables, pages
 
 
+# --- Mistral OCR backup -----------------------------------------------------
+# API verified against official docs (docs.mistral.ai/api/endpoint/ocr,
+# checked 28 Dec 2026): POST https://api.mistral.ai/v1/ocr, Bearer key,
+# model "mistral-ocr-latest", document as {"type": "document_url",
+# "document_url": <data URI>} for PDFs/office docs or {"type": "image_url",
+# "image_url": <data URI>} for images; response pages[] with 0-based
+# "index", per-page "markdown", optional "tables", usage_info.pages_processed.
+# Pricing (docs.mistral.ai/inference/pricing): OCR 4.1 $4 / 1000 pages;
+# no published free OCR allowance (free API tier exists for prototyping).
+MISTRAL_OCR_URL = "https://api.mistral.ai/v1/ocr"
+MISTRAL_OCR_MODEL = "mistral-ocr-latest"
+# Docling output below this many non-whitespace chars (and no tables) counts
+# as near-empty and triggers the backup. Deterministic, documented.
+NEAR_EMPTY_CHARS = 50
+# Mistral document limit is 50 MB; never ship larger payloads.
+MISTRAL_MAX_BYTES = 50 * 1024 * 1024
+_MISTRAL_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".avif", ".webp"}
+_MISTRAL_DOC_EXTS = {".pdf", ".docx", ".pptx"}
+
+
+class MistralOcrError(RuntimeError):
+    """Mistral OCR backup failed (status/transport/shape, never content)."""
+
+
+def _mistral_fallback_enabled() -> bool:
+    if os.environ.get("FANY_OCR_MISTRAL_FALLBACK", "true").strip().lower() in {
+        "0",
+        "false",
+        "no",
+        "off",
+    }:
+        return False
+    return bool(os.environ.get("MISTRAL_API_KEY", "").strip())
+
+
+def _mistral_supported(filename: str) -> bool:
+    ext = os.path.splitext(filename.lower())[1]
+    return ext in _MISTRAL_IMAGE_EXTS or ext in _MISTRAL_DOC_EXTS
+
+
+def _parse_markdown_table(content: str) -> list[list[str]]:
+    rows: list[list[str]] = []
+    for line in content.splitlines():
+        line = line.strip()
+        if not line.startswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip("|").split("|")]
+        if cells and all(set(c) <= {"-", ":", " "} for c in cells):
+            continue  # separator row
+        rows.append(cells)
+    return rows
+
+
+def extract_with_mistral_ocr(
+    content: bytes,
+    filename: str,
+    *,
+    transport: Any = None,
+    sleep: Callable[[float], None] = time.sleep,
+) -> tuple[list[TextBlock], list[Table], int]:
+    """Mistral OCR extraction. Raises MistralOcrError on any failure.
+
+    One retry max, only on 429/5xx. Document content and the API key are
+    never logged.
+    """
+    import httpx
+
+    if len(content) > MISTRAL_MAX_BYTES:
+        raise MistralOcrError("document exceeds Mistral OCR 50 MB limit")
+    ext = os.path.splitext(filename.lower())[1]
+    mime = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+    data_uri = f"data:{mime};base64,{base64.b64encode(content).decode()}"
+    document: dict[str, str] = (
+        {"type": "image_url", "image_url": data_uri}
+        if ext in _MISTRAL_IMAGE_EXTS
+        else {"type": "document_url", "document_url": data_uri, "document_name": filename}
+    )
+    payload = {
+        "model": os.environ.get("MISTRAL_OCR_MODEL", MISTRAL_OCR_MODEL),
+        "document": document,
+        "table_format": "markdown",
+        "include_image_base64": False,
+    }
+    headers = {"Authorization": f"Bearer {os.environ['MISTRAL_API_KEY'].strip()}"}
+    last_error = "unknown"
+    for attempt in (1, 2):
+        try:
+            with httpx.Client(timeout=120.0, transport=transport) as client:
+                response = client.post(MISTRAL_OCR_URL, json=payload, headers=headers)
+        except httpx.HTTPError as exc:
+            raise MistralOcrError(f"transport error: {type(exc).__name__}") from exc
+        if response.status_code == 200:
+            break
+        last_error = f"HTTP {response.status_code}"
+        if response.status_code not in (429,) and response.status_code < 500:
+            raise MistralOcrError(last_error)
+        if attempt == 1:
+            sleep(2.0)
+    else:
+        raise MistralOcrError(last_error)
+    try:
+        data = response.json()
+        pages_data = data["pages"]
+    except Exception as exc:
+        raise MistralOcrError("malformed response") from exc
+    blocks: list[TextBlock] = []
+    tables: list[Table] = []
+    max_page = 0
+    for page in pages_data:
+        page_no = int(page.get("index", max_page)) + 1  # API index is 0-based
+        max_page = max(max_page, page_no)
+        markdown = str(page.get("markdown") or "")
+        if markdown.strip():
+            blocks.append(TextBlock(text=markdown, page=page_no))
+        for table in page.get("tables") or []:
+            rows = _parse_markdown_table(str(table.get("content") or ""))
+            if rows:
+                tables.append(Table(rows=rows, page=page_no))
+    if not blocks and not tables:
+        raise MistralOcrError("empty OCR result")
+    log.info(
+        "mistral ocr fallback ok: pages=%d blocks=%d tables=%d",
+        max_page,
+        len(blocks),
+        len(tables),
+    )
+    return blocks, tables, max_page
+
+
+def _near_empty(blocks: list[TextBlock], tables: list[Table]) -> bool:
+    if tables:
+        return False
+    return sum(len(b.text.strip()) for b in blocks) < NEAR_EMPTY_CHARS
+
+
 def extract(
     content: bytes,
     filename: str,
@@ -224,12 +366,32 @@ def extract(
             },
         )
 
+    docling_error: Exception | None = None
     if _has_docling():
         try:
             text_blocks, tables, pages = extract_with_docling(content, filename)
             via = "docling"
-        except Exception as exc:  # docling optional; fall back to pypdf
-            log.warning("docling extraction failed (%s); falling back to pypdf", exc)
+        except Exception as exc:  # docling optional; backups below
+            docling_error = exc
+            log.warning("docling extraction failed (%s)", type(exc).__name__)
+
+    # Mistral OCR backup: only on Docling failure / near-empty output, only
+    # when explicitly configured with a key (document egress, see module doc).
+    if (
+        (docling_error is not None or _near_empty(text_blocks, tables))
+        and _mistral_supported(filename)
+        and _mistral_fallback_enabled()
+    ):
+        try:
+            text_blocks, tables, pages = extract_with_mistral_ocr(content, filename)
+            via = "mistral_ocr_fallback"
+            docling_error = None
+        except MistralOcrError as exc:
+            log.warning("mistral ocr fallback failed (%s)", exc)
+            if docling_error is not None:
+                # Fail closed on the original error rather than an empty
+                # "success" when both extractors failed.
+                raise docling_error from exc
 
     if not text_blocks and filename.lower().endswith(".pdf"):
         text_blocks, pages = _extract_with_pypdf(content)

@@ -95,6 +95,14 @@ class Settings(BaseSettings):
     fany_diligence_external_research_enabled: bool = False
     fany_diligence_external_research_provider: str = ""
 
+    # ---- Mistral OCR backup (opt-in document egress) --------------------
+    # Only used when Docling fails / returns near-empty text. Setting the
+    # key enables it (FANY_OCR_MISTRAL_FALLBACK=false disables); document
+    # bytes then go to api.mistral.ai. Empty key = fully local extraction.
+    mistral_api_key: str = ""
+    fany_ocr_mistral_fallback: bool = True
+    mistral_ocr_model: str = "mistral-ocr-latest"
+
     # ---- Feature flags (used by tests) ----------------------------------
     requires_infra: bool = False
     requires_load_test: bool = False
