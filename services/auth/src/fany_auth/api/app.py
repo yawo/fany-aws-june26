@@ -69,6 +69,7 @@ def _build_google(settings: AuthSettings) -> GoogleOAuthService:
         client_id=settings.google_client_id,
         client_secret=settings.google_client_secret,
         redirect_uri=settings.google_redirect_uri,
+        state_secret=settings.jwt_secret,
     )
 
 

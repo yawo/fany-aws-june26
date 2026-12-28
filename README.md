@@ -575,8 +575,8 @@ gcloud compute ssh fany-vm --zone=europe-west9-a --tunnel-through-iap \
 Open `https://$DOMAIN` (or `http://$IP`), log in as
 **`admin@fany.example`** with that password, change it / invite your
 real user from the admin panel, then delete the password file on the
-VM. Self-registration is off; Stripe and Google/OIDC SSO stay disabled
-until configured in `.env`.
+VM. Self-registration is off; Stripe stays disabled until configured
+in `.env`; Google login needs a domain + OAuth client (see below).
 
 ### Configure API keys (LLM + Mistral OCR backup)
 
@@ -620,6 +620,47 @@ sudo docker compose -f infra/docker-compose.yml \
 > the Mistral workspace. The key authenticates (model list works) but
 > OCR calls are refused until billing is set up in the Mistral
 > console. The fallback then fails closed and Docling keeps the run.
+
+### Google login (optional)
+
+"Sign in with Google" is implemented (authorization-code flow, signed
+expiring `state`, verified-email check) but **disabled until configured**
+(blank client id/secret in `.env` → the button returns 503).
+
+> **A domain is required.** Google rejects OAuth redirect URIs on a bare
+> IP address and plain `http` (localhost excepted), so Google login
+> cannot work on `http://<VM-IP>`. Do "Domain + HTTPS" below first.
+
+1. In [Google Cloud Console](https://console.cloud.google.com) (same
+   project): **Google Auth Platform → Branding** — app name, support
+   email; **Audience** — External, add yourself under **Test users**
+   (while the app is in Testing, only test users can sign in; publish
+   later for everyone). Scopes needed are only the defaults
+   `openid email profile` (non-sensitive, no verification review).
+2. **Google Auth Platform → Clients → Create client → Web application.**
+   Authorized JavaScript origins: leave empty (server-side flow).
+   Authorized redirect URI, exactly:
+   `https://app.example.com/auth/google/callback`
+   (your domain; scheme/host/path must match byte-for-byte).
+3. Copy the client ID + secret into `/opt/fany/infra/.env` on the VM
+   (never git/chat), plus who may be auto-provisioned:
+
+```ini
+GOOGLE_CLIENT_ID=<id>.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=<secret>
+GOOGLE_REDIRECT_URI=https://app.example.com/auth/google/callback
+# Unknown Google accounts are denied (403) unless allowlisted here.
+# Existing Fany users can always sign in with Google. Comma-separated.
+FANY_GOOGLE_ALLOWED_EMAILS=you@example.com
+FANY_GOOGLE_ALLOWED_DOMAINS=
+```
+
+4. Restart the app:
+   `cd /opt/fany && sudo docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml -f infra/gcp-vm/docker-compose.gcp.yml up -d app`
+   (the startup script already sets `GOOGLE_REDIRECT_URI` from the
+   `fany-domain` metadata on a fresh `.env`; on an existing VM set it
+   yourself as above). Google changes can take a few minutes to apply;
+   `redirect_uri_mismatch` means step 2 and `GOOGLE_REDIRECT_URI` differ.
 
 ### Domain + HTTPS
 

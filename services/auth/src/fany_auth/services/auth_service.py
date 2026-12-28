@@ -313,6 +313,20 @@ class AuthService:
         by_email = self._store.get_user_by_email(info.email)
         if by_email is not None:
             return by_email, False
+        # Unknown identity: auto-provision only when allowlisted
+        # (FANY_GOOGLE_ALLOWED_EMAILS / _DOMAINS). Default empty = deny,
+        # so Google login never opens self-registration by accident.
+        email = info.email.lower()
+        domain = email.rpartition("@")[2]
+        if (
+            email not in self._settings.google_allowed_emails
+            and domain not in self._settings.google_allowed_domains
+        ):
+            raise AuthError(
+                "this Google account is not authorized for Fany; "
+                "ask an administrator to invite you",
+                status=403,
+            )
         user = self._store.create_user(
             UserCreate(
                 email=info.email,

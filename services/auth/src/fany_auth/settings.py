@@ -20,6 +20,10 @@ DEFAULT_MFA_ENCRYPTION_KEY = "fany-mfa-dev-key-32-bytes-xxxxxxxx"
 DEFAULT_SSO_ENCRYPTION_KEY = "fany-sso-dev-key-32-bytes-xxxxxxxx"
 
 
+def _parse_csv(raw: str) -> frozenset[str]:
+    return frozenset(part.strip().lower().lstrip("@") for part in raw.split(",") if part.strip())
+
+
 class AuthSettings:
     """Env-driven auth service settings.
 
@@ -43,6 +47,8 @@ class AuthSettings:
         sso_encryption_key: str | None = None,
         saml_sp_entity_id: str | None = None,
         oidc_redirect_uri: str | None = None,
+        google_allowed_emails: str | None = None,
+        google_allowed_domains: str | None = None,
     ) -> None:
         self.jwt_secret = (
             jwt_secret
@@ -79,6 +85,22 @@ class AuthSettings:
             google_redirect_uri
             if google_redirect_uri is not None
             else os.environ.get("GOOGLE_REDIRECT_URI", "http://localhost:8089/auth/google/callback")
+        )
+
+        # Google login provisioning policy: a Google identity that matches
+        # no existing user is only auto-provisioned when its email or its
+        # domain is allowlisted here. Empty (default) = deny unknown
+        # identities, mirroring AUTH_ALLOW_SELF_REGISTER=0 — enabling
+        # Google login must not silently open self-registration.
+        self.google_allowed_emails = _parse_csv(
+            google_allowed_emails
+            if google_allowed_emails is not None
+            else os.environ.get("FANY_GOOGLE_ALLOWED_EMAILS", "")
+        )
+        self.google_allowed_domains = _parse_csv(
+            google_allowed_domains
+            if google_allowed_domains is not None
+            else os.environ.get("FANY_GOOGLE_ALLOWED_DOMAINS", "")
         )
 
         self.database_url = (
