@@ -39,12 +39,15 @@ _COLUMNS: tuple[tuple[str, str], ...] = (
 
 def upgrade() -> None:
     for name, sql_type in _COLUMNS:
-        op.execute(f"ALTER TABLE documents ADD COLUMN IF NOT EXISTS {name} {sql_type}")
+        op.execute(f"ALTER TABLE IF EXISTS documents ADD COLUMN IF NOT EXISTS {name} {sql_type}")
     # FK added separately (and idempotently) so re-running on a database that
     # already has the columns from create_all/init SQL does not fail.
     op.execute(
         """
         DO $$ BEGIN
+            IF to_regclass('documents') IS NULL THEN
+                RETURN;
+            END IF;
             ALTER TABLE documents
                 ADD CONSTRAINT fk_documents_superseded_by_ulid
                 FOREIGN KEY (superseded_by_ulid) REFERENCES documents (ulid);
@@ -55,6 +58,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute("ALTER TABLE documents DROP CONSTRAINT IF EXISTS fk_documents_superseded_by_ulid")
+    op.execute("ALTER TABLE IF EXISTS documents DROP CONSTRAINT IF EXISTS fk_documents_superseded_by_ulid")
     for name, _ in reversed(_COLUMNS):
-        op.execute(f"ALTER TABLE documents DROP COLUMN IF EXISTS {name}")
+        op.execute(f"ALTER TABLE IF EXISTS documents DROP COLUMN IF EXISTS {name}")
