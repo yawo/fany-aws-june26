@@ -398,6 +398,15 @@ def create_app(
             app.state.auth_client = AuthClient(_settings().auth_base_url)
         return app.state.auth_client  # type: ignore[no-any-return]
 
+    def _auth_call(fn):  # type: ignore[no-untyped-def]
+        """Auth upstream unreachable -> clean 503, never a bare 500."""
+        try:
+            return fn()
+        except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+            raise HTTPException(
+                status_code=503, detail="auth service unavailable"
+            ) from exc
+
     def _billing() -> BillingClient:
         if app.state.billing_client is None:
             app.state.billing_client = BillingClient(_settings().billing_base_url)
@@ -557,7 +566,7 @@ def create_app(
     async def login(body: LoginRequest) -> dict[str, Any]:
         # P1-1/P1-2: verify email+password at the auth service, then mint the
         # BFF principal from its authoritative response.
-        pair = _auth().login(email=body.email, password=body.password)
+        pair = _auth_call(lambda: _auth().login(email=body.email, password=body.password))
         if pair.get("mfa_required"):
             raise HTTPException(status_code=401, detail="mfa_required")
         principal = _principal_from_login(pair)
@@ -586,7 +595,7 @@ def create_app(
     async def google_login(state: Annotated[str | None, Query()] = None) -> Response:
         from fastapi.responses import RedirectResponse
 
-        location = _auth().google_authorize_location(state=state)
+        location = _auth_call(lambda: _auth().google_authorize_location(state=state))
         return RedirectResponse(url=location, status_code=302)
 
     @app.get("/auth/google/callback")
@@ -599,7 +608,7 @@ def create_app(
             raise HTTPException(status_code=400, detail=f"google oauth error: {error}")
         if not code:
             raise HTTPException(status_code=400, detail="missing authorization code")
-        pair = _auth().google_callback(code=code, state=state)
+        pair = _auth_call(lambda: _auth().google_callback(code=code, state=state))
         principal = _principal_from_login(pair)
         if not principal.user_id:
             raise HTTPException(status_code=401, detail="authentication failed")

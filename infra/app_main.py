@@ -54,10 +54,18 @@ def configure_env() -> None:
     """Point every service's base URL at its in-process loopback server.
 
     Must run before any service module is imported (they read env at import).
-    An explicitly set ``<SERVICE>_BASE_URL`` still wins.
+    An explicitly set ``<SERVICE>_BASE_URL`` still wins — except legacy
+    per-service docker hostnames (``http://auth:8093``) copied from an old
+    .env.example: those containers no longer exist, so they are rewritten
+    to the in-process loopback server instead of failing DNS at runtime.
     """
+    from urllib.parse import urlparse
+
     for prefix, _target, port in (*SERVICES, PORTAL):
-        os.environ.setdefault(f"{prefix}_BASE_URL", f"http://127.0.0.1:{port}")
+        key = f"{prefix}_BASE_URL"
+        current = os.environ.get(key, "")
+        if not current or urlparse(current).hostname == prefix.lower():
+            os.environ[key] = f"http://127.0.0.1:{port}"
     os.environ.setdefault("OTEL_SERVICE_NAME", "fany-app")
     # Specialists call the configured judgment LLM (REVIEW_OPUS_OCT C5);
     # hermetic tests leave it unset. FANY_SPECIALIST_LLM=0 opts out.
