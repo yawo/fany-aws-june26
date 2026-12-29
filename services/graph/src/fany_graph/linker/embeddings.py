@@ -27,7 +27,17 @@ from typing import Any, Protocol, runtime_checkable
 
 log = logging.getLogger("fany_graph.linker.embeddings")
 
-_FANY_EMBEDDING_MODEL = os.environ.get("FANY_EMBEDDING_MODEL", "bge-small-en-v1.5")
+# Local BGE model. FANY_EMBEDDING_MODEL is now the remote embedding
+# slot model (e.g. text-embedding-3-large), so the local model moved
+# to FANY_LOCAL_EMBEDDING_MODEL; a legacy FANY_EMBEDDING_MODEL value
+# is honoured only when it names a known local model.
+_LEGACY_LOCAL_MODEL = os.environ.get("FANY_EMBEDDING_MODEL", "")
+_FANY_EMBEDDING_MODEL = os.environ.get(
+    "FANY_LOCAL_EMBEDDING_MODEL",
+    _LEGACY_LOCAL_MODEL
+    if _LEGACY_LOCAL_MODEL in {"bge-small-en-v1.5", "bge-m3"}
+    else "bge-small-en-v1.5",
+)
 
 #: Model -> dimension mapping. BGE-M3 uses 1024-dim; bge-small uses 384.
 EMBEDDING_MODELS: dict[str, int] = {
@@ -188,7 +198,19 @@ class CohereEmbedder:
         dim: int = DEFAULT_DIM,
     ) -> None:
         self._client = client
-        self._model = model or os.environ.get("COHERE_MODEL", "embed-v3")
+        # Model precedence: explicit > embedding slot
+        # (FANY_EMBEDDING_MODEL / deprecated Azure alias) > legacy
+        # COHERE_MODEL > embed-v3. Without this the old default would
+        # override the slot model on every create_embeddings call.
+        slot_model = ""
+        try:
+            from fany_config import slot_from_env
+
+            slot = slot_from_env("embedding")
+            slot_model = slot.model if slot is not None else ""
+        except Exception:
+            slot_model = ""
+        self._model = model or slot_model or os.environ.get("COHERE_MODEL", "embed-v3")
         self.dim = dim
 
     def _ensure_client(self) -> Any:

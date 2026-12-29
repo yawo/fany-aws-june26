@@ -197,6 +197,36 @@ This prevents log spam and wasted latency during provider outages.
 
 ---
 
+## Capability slots (embedding / reranking / decision / doc-parse)
+
+Beyond chat categories, four capability slots follow the same
+`base_url + model + api_key` triple principle
+(`packages/fany-config/src/fany_config/provider_slots.py`):
+
+| Slot | Canonical env | Route built from base_url |
+| :-- | :-- | :-- |
+| embedding | `FANY_EMBEDDING_BASE_URL/_MODEL/_API_KEY` | Azure root -> `{origin}/openai/v1` (feeds the `embeddings` category, wins over `LLM_EMBEDDINGS_OPENAI_*`) |
+| reranking | `FANY_RERANKING_*` | Azure -> `{origin}/providers/cohere/v2/rerank`; else `{base}/v2/rerank` (Cohere v2 wire, TF-IDF fallback in the graph linker) |
+| decision | `FANY_DECISION_*` | Azure -> `{origin}/providers/microsoft/v1/systemone`; else `{base}/systemone` (`fany_llm.decision.decide`; **no product call site yet**) |
+| doc-parse | `FANY_DOC_PARSE_*` | Azure -> `{origin}/providers/cohere/v2/parse`; else `{base}/v2/parse` (Docling-failure fallback in ingestion, `via=cohere_parse_fallback`, replaces Mistral OCR) |
+
+`base_url` is the provider root (Azure AI Foundry example:
+`https://hotepconseil.services.ai.azure.com` for all four, models
+`text-embedding-3-large`, `Cohere-rerank-v5-fast`, `Decision-1.1`,
+`Cohere-parse-v5.1`). Known route suffixes on the base
+(`/openai/v1`, `/providers/cohere/v2/rerank`, ...) are stripped
+before the capability route is appended. Auth is Bearer always,
+plus the `api-key` header on Azure hosts. Deprecated
+`AZURE_OPENAI_*_ENDPOINT/_MODEL/_API_KEY` aliases
+(`AZURE_OPENAI_DOCUMENTINTELLIGENCE_*` for doc-parse) still work;
+canonical `FANY_*` wins. Partial triples fail boot naming the
+missing vars.
+
+Honest limit: these wire shapes are **unverified live** — probe keys
+were masked/truncated and Azure returned 401 during development, so
+clients parse defensively. Verify with real keys before relying on
+them.
+
 ## References
 
 - `packages/fany-llm/src/fany_llm/router.py` — Routing logic and circuit breaker.

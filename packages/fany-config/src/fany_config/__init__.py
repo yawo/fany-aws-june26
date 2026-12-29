@@ -120,6 +120,16 @@ from fany_config.provenance import (
     ProvenanceNode,
     ProvenanceTrace,
 )
+from fany_config.provider_slots import (
+    PartialSlotError,
+    ProviderSlot,
+    SlotKind,
+    auth_headers,
+    capability_endpoint,
+    is_azure_host,
+    normalize_openai_base_url,
+    slot_from_env,
+)
 from fany_config.reconciliation import (
     MAPPING_VERSION,
     RECONCILIATION_VERSION,
@@ -238,6 +248,14 @@ __all__ = [
     "FlagStatus",
     "FlagStatusUpdate",
     "LLM_CATEGORIES",
+    "PartialSlotError",
+    "ProviderSlot",
+    "SlotKind",
+    "auth_headers",
+    "capability_endpoint",
+    "is_azure_host",
+    "normalize_openai_base_url",
+    "slot_from_env",
     "LLMCategorySettings",
     "MetricDelta",
     "PORTFOLIO_MONITORING_PRICE_CENTS",

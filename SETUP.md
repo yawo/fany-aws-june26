@@ -373,7 +373,11 @@ needs no model download.
 | `COHERE_BASE_URL` | `https://api.cohere.ai/v1` | |
 | `COHERE_API_KEY` | (empty) | required if `USE_COHERE_EMBED=1` |
 | `COHERE_MODEL` | `embed-v3` | |
-| `LLM_EMBEDDINGS_OPENAI_*` | (empty) | Cohere embed-v3 via OpenAI-compatible API; only required when `USE_COHERE_EMBED=1` |
+| `LLM_EMBEDDINGS_OPENAI_*` | (empty) | legacy embeddings category; only required when `USE_COHERE_EMBED=1` |
+| `FANY_EMBEDDING_BASE_URL/_MODEL/_API_KEY` | (empty) | embedding slot; wins over `LLM_EMBEDDINGS_OPENAI_*` (Azure root -> `/openai/v1`) |
+| `FANY_RERANKING_*` | (empty) | reranking slot (Cohere v2 wire; TF-IDF fallback) |
+| `FANY_DECISION_*` | (empty) | decision/system-one slot (client only, no call site yet) |
+| `FANY_DOC_PARSE_*` | (empty) | Cohere parse Docling-failure fallback; enabled by default when set, `FANY_DOC_PARSE_FALLBACK=false` disables |
 | `FANY_EMBED_DIM` | `384` | matches BGE3 small |
 
 For the default hermetic run, leave these untouched.

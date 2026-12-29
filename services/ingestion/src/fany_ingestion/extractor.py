@@ -2,11 +2,17 @@
 
 Primary path: Docling (PDF/Excel/images -> structured JSON with text blocks,
 tables, page refs), fully local. Optional backup: when Docling raises or
-returns near-empty text, the Mistral OCR API can re-extract the document —
-only when ``MISTRAL_API_KEY`` is set and ``FANY_OCR_MISTRAL_FALLBACK`` is not
-disabled. That path sends the document bytes to Mistral (EU API,
-api.mistral.ai); with no key nothing ever leaves the deployment. Results are
-stamped ``via="mistral_ocr_fallback/..."`` so provenance stays explicit.
+returns near-empty text, the Cohere parse model can re-extract the
+document — only when the doc-parse slot is configured
+(``FANY_DOC_PARSE_BASE_URL/_MODEL/_API_KEY``; deprecated
+``AZURE_OPENAI_DOCUMENTINTELLIGENCE_ENDPOINT/_MODEL/_API_KEY`` alias
+still works) and ``FANY_DOC_PARSE_FALLBACK`` is not disabled (enabled
+by default when the slot/key is present). That path sends page images
+to the configured provider (Azure AI Foundry route
+``{origin}/providers/cohere/v2/parse``, model e.g.
+``Cohere-parse-v5.1``); with no slot nothing ever leaves the
+deployment. Results are stamped ``via="cohere_parse_fallback/..."``
+so provenance stays explicit.
 Last resort remains the pypdf text extractor (hermetic tests / light CI).
 """
 
@@ -189,44 +195,66 @@ def extract_with_docling(
     return blocks, tables, pages
 
 
-# --- Mistral OCR backup -----------------------------------------------------
-# API verified against official docs (docs.mistral.ai/api/endpoint/ocr,
-# checked 28 Dec 2026): POST https://api.mistral.ai/v1/ocr, Bearer key,
-# model "mistral-ocr-latest", document as {"type": "document_url",
-# "document_url": <data URI>} for PDFs/office docs or {"type": "image_url",
-# "image_url": <data URI>} for images; response pages[] with 0-based
-# "index", per-page "markdown", optional "tables", usage_info.pages_processed.
-# Pricing (docs.mistral.ai/inference/pricing): OCR 4.1 $4 / 1000 pages;
-# no published free OCR allowance (free API tier exists for prototyping).
-MISTRAL_OCR_URL = "https://api.mistral.ai/v1/ocr"
-MISTRAL_OCR_MODEL = "mistral-ocr-latest"
-# Docling output below this many non-whitespace chars (and no tables) counts
-# as near-empty and triggers the backup. Deterministic, documented.
+# --- Cohere parse backup ----------------------------------------------------
+# Wire (shape as specified for the Azure AI Foundry deployment; NOT yet
+# verified live — probe keys were masked/truncated and Azure returned
+# 401 invalid subscription key, so parsing below is defensive):
+# POST {origin}/providers/cohere/v2/parse (generic hosts: {base}/v2/parse),
+# auth Bearer + api-key header on Azure, body:
+#   {"model": "Cohere-parse-v5.1",
+#    "document": {"type": "image_url", "image_url": "data:image/png;base64,..."},
+#    "output_format": "markdown"}
+# Response: pages[] each with markdown ({"content": str} or plain str).
+# Input is image-only, so PDFs are rendered page-by-page to PNG with
+# PyMuPDF (already in the app image via the audit service; declared in
+# this service's deps) and parsed one request per page, capped by
+# FANY_DOC_PARSE_MAX_PAGES (default 50; truncation is logged, never
+# silent). Office formats (.docx/.pptx) are NOT supported by this
+# route and stay on the local path.
+# Docling output below this many non-whitespace chars (and no tables)
+# counts as near-empty and triggers the backup.
 NEAR_EMPTY_CHARS = 50
-# Mistral document limit is 50 MB; never ship larger payloads.
-MISTRAL_MAX_BYTES = 50 * 1024 * 1024
-_MISTRAL_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".avif", ".webp"}
-_MISTRAL_DOC_EXTS = {".pdf", ".docx", ".pptx"}
+DOC_PARSE_MAX_BYTES = 50 * 1024 * 1024
+DOC_PARSE_DEFAULT_MAX_PAGES = 50
+_DOC_PARSE_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".avif"}
 
 
-class MistralOcrError(RuntimeError):
-    """Mistral OCR backup failed (status/transport/shape, never content)."""
+class DocParseError(RuntimeError):
+    """Cohere parse backup failed (status/transport/shape, never content)."""
 
 
-def _mistral_fallback_enabled() -> bool:
-    if os.environ.get("FANY_OCR_MISTRAL_FALLBACK", "true").strip().lower() in {
+def _doc_parse_slot() -> Any | None:
+    """Resolved doc-parse slot from env, or None (unconfigured/partial).
+
+    Env-direct (like the previous OCR backup) so extraction does not
+    require full Settings; boot validation in fany-config still
+    rejects partial triples. A partial triple here logs and disables
+    the fallback rather than guessing.
+    """
+    from fany_config import slot_from_env
+    from fany_config.provider_slots import PartialSlotError
+
+    try:
+        return slot_from_env("doc_parse")
+    except PartialSlotError as exc:
+        log.warning("doc-parse slot misconfigured (%s); fallback disabled", exc)
+        return None
+
+
+def _doc_parse_fallback_enabled() -> bool:
+    if os.environ.get("FANY_DOC_PARSE_FALLBACK", "true").strip().lower() in {
         "0",
         "false",
         "no",
         "off",
     }:
         return False
-    return bool(os.environ.get("MISTRAL_API_KEY", "").strip())
+    return _doc_parse_slot() is not None
 
 
-def _mistral_supported(filename: str) -> bool:
+def _doc_parse_supported(filename: str) -> bool:
     ext = os.path.splitext(filename.lower())[1]
-    return ext in _MISTRAL_IMAGE_EXTS or ext in _MISTRAL_DOC_EXTS
+    return ext == ".pdf" or ext in _DOC_PARSE_IMAGE_EXTS
 
 
 def _parse_markdown_table(content: str) -> list[list[str]]:
@@ -242,80 +270,150 @@ def _parse_markdown_table(content: str) -> list[list[str]]:
     return rows
 
 
-def extract_with_mistral_ocr(
+def _render_pdf_pages(content: bytes, max_pages: int) -> tuple[list[bytes], int]:
+    """Render PDF pages to PNG bytes (PyMuPDF). Returns (images, total)."""
+    try:
+        import fitz  # PyMuPDF
+    except Exception as exc:
+        raise DocParseError("PyMuPDF unavailable for PDF page rendering") from exc
+    try:
+        doc = fitz.open(stream=content, filetype="pdf")
+    except Exception as exc:
+        raise DocParseError(f"cannot open PDF for rendering: {type(exc).__name__}") from exc
+    total = len(doc)
+    images: list[bytes] = []
+    for idx in range(min(total, max_pages)):
+        pix = doc.load_page(idx).get_pixmap(dpi=200)
+        images.append(pix.tobytes("png"))
+    if total > max_pages:
+        log.warning(
+            "cohere parse fallback: PDF has %d pages, parsing first %d "
+            "(FANY_DOC_PARSE_MAX_PAGES)",
+            total,
+            max_pages,
+        )
+    return images, total
+
+
+def _parse_one_image(
+    slot: Any,
+    image: bytes,
+    mime: str,
+    *,
+    transport: Any,
+    sleep: Callable[[float], None],
+) -> str:
+    """One Cohere v2 parse call for one page image -> markdown text."""
+    import httpx
+
+    data_uri = f"data:{mime};base64,{base64.b64encode(image).decode()}"
+    payload = {
+        "model": slot.model,
+        "document": {"type": "image_url", "image_url": data_uri},
+        "output_format": "markdown",
+    }
+    last_error = "unknown"
+    response = None
+    for attempt in (1, 2):  # one retry max, only on 429/5xx
+        try:
+            with httpx.Client(timeout=120.0, transport=transport) as client:
+                response = client.post(slot.endpoint(), json=payload, headers=slot.headers())
+        except httpx.HTTPError as exc:
+            raise DocParseError(f"transport error: {type(exc).__name__}") from exc
+        if response.status_code == 200:
+            break
+        last_error = f"HTTP {response.status_code}"
+        if response.status_code not in (429,) and response.status_code < 500:
+            raise DocParseError(last_error)
+        if attempt == 1:
+            sleep(2.0)
+    else:
+        raise DocParseError(last_error)
+    assert response is not None
+    try:
+        data = response.json()
+    except Exception as exc:
+        raise DocParseError("malformed response") from exc
+    # Defensive shape handling (unverified live): pages[].markdown may
+    # be {"content": str} or a plain string; a top-level
+    # markdown/content string is also accepted.
+    texts: list[str] = []
+    if isinstance(data, dict):
+        for page in data.get("pages") or []:
+            if not isinstance(page, dict):
+                continue
+            markdown = page.get("markdown")
+            if isinstance(markdown, dict):
+                texts.append(str(markdown.get("content") or ""))
+            elif markdown:
+                texts.append(str(markdown))
+        if not texts:
+            top = data.get("markdown") or data.get("content")
+            if isinstance(top, dict):
+                texts.append(str(top.get("content") or ""))
+            elif top:
+                texts.append(str(top))
+    joined = "\n\n".join(t for t in texts if t.strip())
+    if not joined.strip():
+        raise DocParseError("empty parse result")
+    return joined
+
+
+def extract_with_cohere_parse(
     content: bytes,
     filename: str,
     *,
     transport: Any = None,
     sleep: Callable[[float], None] = time.sleep,
+    slot: Any = None,
 ) -> tuple[list[TextBlock], list[Table], int]:
-    """Mistral OCR extraction. Raises MistralOcrError on any failure.
+    """Cohere parse extraction. Raises DocParseError on any failure.
 
-    One retry max, only on 429/5xx. Document content and the API key are
+    Images parse in one call; PDFs render to page images first (one
+    call per page, capped). Document content and the API key are
     never logged.
     """
-    import httpx
-
-    if len(content) > MISTRAL_MAX_BYTES:
-        raise MistralOcrError("document exceeds Mistral OCR 50 MB limit")
+    resolved = slot if slot is not None else _doc_parse_slot()
+    if resolved is None:
+        raise DocParseError("doc-parse slot not configured")
+    if len(content) > DOC_PARSE_MAX_BYTES:
+        raise DocParseError("document exceeds doc-parse 50 MB limit")
     ext = os.path.splitext(filename.lower())[1]
-    mime = mimetypes.guess_type(filename)[0] or "application/octet-stream"
-    data_uri = f"data:{mime};base64,{base64.b64encode(content).decode()}"
-    document: dict[str, str] = (
-        {"type": "image_url", "image_url": data_uri}
-        if ext in _MISTRAL_IMAGE_EXTS
-        else {"type": "document_url", "document_url": data_uri, "document_name": filename}
-    )
-    payload = {
-        "model": os.environ.get("MISTRAL_OCR_MODEL", MISTRAL_OCR_MODEL),
-        "document": document,
-        "table_format": "markdown",
-        "include_image_base64": False,
-    }
-    headers = {"Authorization": f"Bearer {os.environ['MISTRAL_API_KEY'].strip()}"}
-    last_error = "unknown"
-    for attempt in (1, 2):
+    if ext == ".pdf":
         try:
-            with httpx.Client(timeout=120.0, transport=transport) as client:
-                response = client.post(MISTRAL_OCR_URL, json=payload, headers=headers)
-        except httpx.HTTPError as exc:
-            raise MistralOcrError(f"transport error: {type(exc).__name__}") from exc
-        if response.status_code == 200:
-            break
-        last_error = f"HTTP {response.status_code}"
-        if response.status_code not in (429,) and response.status_code < 500:
-            raise MistralOcrError(last_error)
-        if attempt == 1:
-            sleep(2.0)
+            max_pages = int(
+                os.environ.get("FANY_DOC_PARSE_MAX_PAGES", DOC_PARSE_DEFAULT_MAX_PAGES)
+            )
+        except ValueError:
+            max_pages = DOC_PARSE_DEFAULT_MAX_PAGES
+        images, total_pages = _render_pdf_pages(content, max(1, max_pages))
+        page_images = [(img, "image/png") for img in images]
+    elif ext in _DOC_PARSE_IMAGE_EXTS:
+        mime = mimetypes.guess_type(filename)[0] or "image/png"
+        page_images = [(content, mime)]
+        total_pages = 1
     else:
-        raise MistralOcrError(last_error)
-    try:
-        data = response.json()
-        pages_data = data["pages"]
-    except Exception as exc:
-        raise MistralOcrError("malformed response") from exc
+        raise DocParseError(f"unsupported format for doc-parse: {ext or filename}")
     blocks: list[TextBlock] = []
     tables: list[Table] = []
-    max_page = 0
-    for page in pages_data:
-        page_no = int(page.get("index", max_page)) + 1  # API index is 0-based
-        max_page = max(max_page, page_no)
-        markdown = str(page.get("markdown") or "")
-        if markdown.strip():
-            blocks.append(TextBlock(text=markdown, page=page_no))
-        for table in page.get("tables") or []:
-            rows = _parse_markdown_table(str(table.get("content") or ""))
-            if rows:
-                tables.append(Table(rows=rows, page=page_no))
-    if not blocks and not tables:
-        raise MistralOcrError("empty OCR result")
+    for page_no, (image, mime) in enumerate(page_images, start=1):
+        markdown = _parse_one_image(
+            resolved, image, mime, transport=transport, sleep=sleep
+        )
+        blocks.append(TextBlock(text=markdown, page=page_no))
+        rows = _parse_markdown_table(markdown)
+        if rows:
+            tables.append(Table(rows=rows, page=page_no))
+    if not blocks:
+        raise DocParseError("empty parse result")
     log.info(
-        "mistral ocr fallback ok: pages=%d blocks=%d tables=%d",
-        max_page,
+        "cohere parse fallback ok: pages=%d/%d blocks=%d tables=%d",
+        len(blocks),
+        total_pages,
         len(blocks),
         len(tables),
     )
-    return blocks, tables, max_page
+    return blocks, tables, total_pages
 
 
 def _near_empty(blocks: list[TextBlock], tables: list[Table]) -> bool:
@@ -375,19 +473,20 @@ def extract(
             docling_error = exc
             log.warning("docling extraction failed (%s)", type(exc).__name__)
 
-    # Mistral OCR backup: only on Docling failure / near-empty output, only
-    # when explicitly configured with a key (document egress, see module doc).
+    # Cohere parse backup: only on Docling failure / near-empty output,
+    # only when the doc-parse slot is configured (document egress, see
+    # module doc) and FANY_DOC_PARSE_FALLBACK is not disabled.
     if (
         (docling_error is not None or _near_empty(text_blocks, tables))
-        and _mistral_supported(filename)
-        and _mistral_fallback_enabled()
+        and _doc_parse_supported(filename)
+        and _doc_parse_fallback_enabled()
     ):
         try:
-            text_blocks, tables, pages = extract_with_mistral_ocr(content, filename)
-            via = "mistral_ocr_fallback"
+            text_blocks, tables, pages = extract_with_cohere_parse(content, filename)
+            via = "cohere_parse_fallback"
             docling_error = None
-        except MistralOcrError as exc:
-            log.warning("mistral ocr fallback failed (%s)", exc)
+        except DocParseError as exc:
+            log.warning("cohere parse fallback failed (%s)", exc)
             if docling_error is not None:
                 # Fail closed on the original error rather than an empty
                 # "success" when both extractors failed.
