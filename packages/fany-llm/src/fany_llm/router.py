@@ -15,7 +15,7 @@ import time
 from collections.abc import Iterable
 from typing import Any
 
-from fany_config import LLM_CATEGORIES, get_settings
+from fany_config import LLM_CATEGORIES, get_settings, is_azure_host
 from openai import (
     APIConnectionError,
     APIStatusError,
@@ -45,9 +45,15 @@ def get_client(category: str) -> OpenAI:
     if category not in _client_cache:
         settings = get_settings()
         cfg = settings.llm_category(category)
+        # The OpenAI client sends Authorization: Bearer <key>. Azure AI
+        # Foundry routes also accept (some require) the api-key header,
+        # so send both on Azure hosts; harmless elsewhere is avoided by
+        # only adding it there.
+        extra_headers = {"api-key": cfg.api_key} if is_azure_host(cfg.base_url) else None
         _client_cache[category] = OpenAI(
             base_url=cfg.base_url,
             api_key=cfg.api_key,
+            default_headers=extra_headers,
         )
     return _client_cache[category]
 

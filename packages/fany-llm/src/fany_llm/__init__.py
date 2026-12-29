@@ -14,11 +14,25 @@ from fany_llm.cost import (
     record_call,
     set_tracker,
 )
+from fany_llm.decision import (
+    DecisionAnswer,
+    DecisionError,
+    DecisionNotConfiguredError,
+    DecisionQuestion,
+    DecisionResult,
+    decide,
+)
 from fany_llm.embeddings import EMBEDDINGS_CATEGORY, create_embeddings
 from fany_llm.router import chat_complete, get_client
 
 __all__ = [
     "EMBEDDINGS_CATEGORY",
+    "DecisionAnswer",
+    "DecisionError",
+    "DecisionNotConfiguredError",
+    "DecisionQuestion",
+    "DecisionResult",
+    "decide",
     "RunCostContext",
     "bind_run",
     "chat_complete",

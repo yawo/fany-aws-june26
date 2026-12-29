@@ -578,7 +578,7 @@ real user from the admin panel, then delete the password file on the
 VM. Self-registration is off; Stripe stays disabled until configured
 in `.env`; Google login needs a domain + OAuth client (see below).
 
-### Configure API keys (LLM + Mistral OCR backup)
+### Configure API keys (LLM + capability slots)
 
 The generated `.env` keeps dummy LLM keys: the app boots and the
 diligence panel renders, but real analysis runs return 401 until real
@@ -604,12 +604,29 @@ FANY_LLM_SECONDARY_BASE_URL=https://open.bigmodel.cn/api/paas/v4
 FANY_LLM_SECONDARY_MODEL=glm-4-plus
 FANY_LLM_SECONDARY_API_KEY=<your key>
 
-# Optional: Mistral OCR backup when Docling fails or returns
-# near-empty text. Setting the key enables document egress to
-# api.mistral.ai (base64, stateless); FANY_OCR_MISTRAL_FALLBACK=false
-# disables even with a key. Empty key = extraction stays fully local.
-MISTRAL_API_KEY=<Mistral key>
-FANY_OCR_MISTRAL_FALLBACK=true
+# Capability slots (base_url + model + key each; base_url = provider
+# root, per-capability route appended in code). Azure AI Foundry
+# example; placeholders only — real keys stay in the VM .env:
+FANY_EMBEDDING_BASE_URL=https://hotepconseil.services.ai.azure.com
+FANY_EMBEDDING_MODEL=text-embedding-3-large
+FANY_EMBEDDING_API_KEY=<your-key>
+FANY_RERANKING_BASE_URL=https://hotepconseil.services.ai.azure.com
+FANY_RERANKING_MODEL=Cohere-rerank-v5-fast
+FANY_RERANKING_API_KEY=<your-key>
+FANY_DECISION_BASE_URL=https://hotepconseil.services.ai.azure.com
+FANY_DECISION_MODEL=Decision-1.1
+FANY_DECISION_API_KEY=<your-key>
+# Doc-parse replaces the old Mistral OCR backup: only when Docling
+# fails/returns near-empty text, page images egress to this slot and
+# results are stamped via=cohere_parse_fallback. Enabled by default
+# when configured; FANY_DOC_PARSE_FALLBACK=false disables.
+FANY_DOC_PARSE_BASE_URL=https://hotepconseil.services.ai.azure.com
+FANY_DOC_PARSE_MODEL=Cohere-parse-v5.1
+FANY_DOC_PARSE_API_KEY=<your-key>
+# Deprecated AZURE_OPENAI_*_ENDPOINT/_MODEL/_API_KEY aliases
+# (AZURE_OPENAI_DOCUMENTINTELLIGENCE_* for doc-parse) still work so an
+# existing .env needs no edit; canonical FANY_* wins. Migrate by
+# renaming ENDPOINT -> BASE_URL (values unchanged).
 ```
 
 Then restart the services that read settings (rebuild only if code
@@ -622,12 +639,14 @@ sudo docker compose -f infra/docker-compose.yml \
   -f infra/gcp-vm/docker-compose.gcp.yml up -d app worker
 ```
 
-> **Mistral 402 gotcha (observed 28 Dec 2026)**: a valid key can still
-> get `402 billing_no_api_budget_configured` — "You need a subscription
-> to access this API" — if no API budget/subscription is configured on
-> the Mistral workspace. The key authenticates (model list works) but
-> OCR calls are refused until billing is set up in the Mistral
-> console. The fallback then fails closed and Docling keeps the run.
+> **Azure/Cohere shapes unverified live**: the embedding, reranking,
+> decision and doc-parse routes above are coded defensively from the
+> specified wire shapes; probe keys available during development were
+> masked/truncated and Azure returned `401 invalid subscription
+> key`, so no live request/response pair has been observed yet.
+> Verify with real keys (one embedding call, one rerank, one scanned
+> PDF through the parse fallback) before relying on them. The
+> decision client has no product call site yet.
 
 ### Google login (optional)
 
@@ -741,7 +760,9 @@ login via Cloud Shell for one-off work.
 - **Disk filling** → images are heavy (app ~10 GB, timescale ~4.4 GB);
   `df -h /`, prune with `sudo docker image prune` (never
   `docker system prune --volumes` — that deletes Fany data).
-- **OCR fallback 402** → Mistral API budget not configured, see above.
+- **Doc-parse fallback failing** → check the `FANY_DOC_PARSE_*` slot
+  (or deprecated alias) and `FANY_DOC_PARSE_FALLBACK`; it fails closed
+  and Docling/pypdf keep the run.
 
 ### Backup, stop/start, delete
 
@@ -779,8 +800,9 @@ gcloud compute firewall-rules delete fany-web fany-ssh-iap
 - HTTP-on-IP mode is test-only; put a domain + HTTPS on it before any
   real document or credential crosses the wire.
 - SSH is IAP-only; the only public surface is Caddy on 80/443.
-- Mistral OCR fallback sends documents to Mistral when enabled;
-  leave `MISTRAL_API_KEY` empty to keep extraction fully local.
+- Cohere parse fallback sends page images to the configured
+  `FANY_DOC_PARSE_*` provider when enabled; leave the slot unset (or
+  `FANY_DOC_PARSE_FALLBACK=false`) to keep extraction fully local.
 
 
 ---

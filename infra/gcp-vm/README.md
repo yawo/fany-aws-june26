@@ -120,9 +120,13 @@ sudo nano /opt/fany/infra/.env
 #   FANY_LLM_SECONDARY_BASE_URL=https://open.bigmodel.cn/api/paas/v4
 #   FANY_LLM_SECONDARY_MODEL=glm-4-plus
 #   FANY_LLM_SECONDARY_API_KEY=<your key>
-# optional: MISTRAL_API_KEY enables the Mistral OCR backup when Docling
-# fails/returns near-empty text (document egress to api.mistral.ai;
-# FANY_OCR_MISTRAL_FALLBACK=false disables). Leave empty to stay local.
+# Capability slots (base_url+model+key; Azure AI Foundry root example
+# in infra/.env.example): FANY_EMBEDDING_*, FANY_RERANKING_*,
+# FANY_DECISION_*, FANY_DOC_PARSE_* (Cohere parse replaces the old
+# Mistral OCR backup; enabled by default when configured,
+# FANY_DOC_PARSE_FALLBACK=false disables page-image egress).
+# Deprecated AZURE_OPENAI_*_ENDPOINT aliases still work; canonical
+# FANY_* wins — migrate by renaming ENDPOINT -> BASE_URL.
 cd /opt/fany && sudo docker compose -f infra/docker-compose.yml \
   -f infra/docker-compose.prod.yml \
   -f infra/gcp-vm/docker-compose.gcp.yml up -d app worker

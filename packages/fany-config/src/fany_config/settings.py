@@ -11,6 +11,14 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from fany_config.provider_slots import (
+    SLOT_KINDS,
+    ProviderSlot,
+    SlotKind,
+    normalize_openai_base_url,
+    slot_from_values,
+)
+
 #: The three task categories every LLM call routes through (PLAN §2.2).
 LLM_CATEGORIES: tuple[str, ...] = ("fast_extract", "judgment", "critical_flag", "embeddings")
 LLMCategory = Literal["fast_extract", "judgment", "critical_flag", "embeddings"]
@@ -50,6 +58,53 @@ class Settings(BaseSettings):
     fany_llm_secondary_base_url: str = ""
     fany_llm_secondary_model: str = ""
     fany_llm_secondary_api_key: str = ""
+
+    # Capability slots (same base_url + model + api_key triple principle):
+    #   FANY_EMBEDDING_*  -> embeddings category (wins over legacy
+    #                        LLM_EMBEDDINGS_OPENAI_* below)
+    #   FANY_RERANKING_*  -> graph linker rerank (Cohere v2 wire)
+    #   FANY_DECISION_*   -> fany_llm decision client (system-one)
+    #   FANY_DOC_PARSE_*  -> ingestion Docling-failure parse fallback
+    # base_url is the provider root (Azure AI Foundry example:
+    # https://<resource>.services.ai.azure.com); route construction in
+    # fany_config.provider_slots appends the per-capability path.
+    # Deprecated AZURE_OPENAI_*_ENDPOINT/_MODEL/_API_KEY aliases
+    # (AZURE_OPENAI_DOCUMENTINTELLIGENCE_* for doc-parse) keep an
+    # existing .env working; canonical FANY_* wins when both are set.
+    # A partially configured triple (either scheme) fails boot.
+    fany_embedding_base_url: str = ""
+    fany_embedding_model: str = ""
+    fany_embedding_api_key: str = ""
+    azure_openai_embedding_endpoint: str = ""
+    azure_openai_embedding_model: str = ""
+    azure_openai_embedding_api_key: str = ""
+
+    fany_reranking_base_url: str = ""
+    fany_reranking_model: str = ""
+    fany_reranking_api_key: str = ""
+    azure_openai_reranking_endpoint: str = ""
+    azure_openai_reranking_model: str = ""
+    azure_openai_reranking_api_key: str = ""
+
+    fany_decision_base_url: str = ""
+    fany_decision_model: str = ""
+    fany_decision_api_key: str = ""
+    azure_openai_decision_endpoint: str = ""
+    azure_openai_decision_model: str = ""
+    azure_openai_decision_api_key: str = ""
+
+    fany_doc_parse_base_url: str = ""
+    fany_doc_parse_model: str = ""
+    fany_doc_parse_api_key: str = ""
+    azure_openai_documentintelligence_endpoint: str = ""
+    azure_openai_documentintelligence_model: str = ""
+    azure_openai_documentintelligence_api_key: str = ""
+
+    # Doc-parse fallback gate: enabled by default when a doc-parse slot
+    # (canonical or alias) is configured, so no extra var is needed on
+    # a deployment that already carries the key; set
+    # FANY_DOC_PARSE_FALLBACK=false to disable document egress.
+    fany_doc_parse_fallback: bool = True
 
     # Legacy per-category endpoints (still honoured when no slot is set).
     llm_fast_extract_openai_base_url: str = ""
@@ -112,14 +167,6 @@ class Settings(BaseSettings):
     fany_diligence_external_research_enabled: bool = False
     fany_diligence_external_research_provider: str = ""
 
-    # ---- Mistral OCR backup (opt-in document egress) --------------------
-    # Only used when Docling fails / returns near-empty text. Setting the
-    # key enables it (FANY_OCR_MISTRAL_FALLBACK=false disables); document
-    # bytes then go to api.mistral.ai. Empty key = fully local extraction.
-    mistral_api_key: str = ""
-    fany_ocr_mistral_fallback: bool = True
-    mistral_ocr_model: str = "mistral-ocr-latest"
-
     # ---- Feature flags (used by tests) ----------------------------------
     requires_infra: bool = False
     requires_load_test: bool = False
@@ -158,6 +205,19 @@ class Settings(BaseSettings):
                 setattr(self, f"llm_{category}_openai_base_url", base)
                 setattr(self, f"llm_{category}_openai_model", model)
                 setattr(self, f"llm_{category}_openai_api_key", key)
+        # Capability slots: canonical FANY_* triple wins over the
+        # deprecated AZURE_OPENAI_* alias; partial triples fail closed
+        # (slot_from_values raises naming the missing vars).
+        for kind in SLOT_KINDS:
+            self._resolve_capability_slot(kind)
+        # Azure chat/embedding bases: a resource root
+        # (https://<resource>.services.ai.azure.com) becomes the
+        # OpenAI-compatible .../openai/v1 base; other bases unchanged.
+        for category in LLM_CATEGORIES:
+            attr = f"llm_{category}_openai_base_url"
+            base = getattr(self, attr)
+            if base:
+                setattr(self, attr, normalize_openai_base_url(base))
         # Surface a single, friendly error if any category endpoint is missing.
         for category in LLM_CATEGORIES:
             if category == "embeddings":
@@ -179,6 +239,69 @@ class Settings(BaseSettings):
         if not self.document_encryption_key:
             raise ValueError("DOCUMENT_ENCRYPTION_KEY must be set")
         return self
+
+    def _capability_values(
+        self, kind: SlotKind
+    ) -> tuple[tuple[str, str, str], tuple[str, str, str]]:
+        canonical_prefix = {
+            "embedding": "fany_embedding",
+            "reranking": "fany_reranking",
+            "decision": "fany_decision",
+            "doc_parse": "fany_doc_parse",
+        }[kind]
+        alias_prefix = {
+            "embedding": "azure_openai_embedding",
+            "reranking": "azure_openai_reranking",
+            "decision": "azure_openai_decision",
+            "doc_parse": "azure_openai_documentintelligence",
+        }[kind]
+        canonical = (
+            getattr(self, f"{canonical_prefix}_base_url"),
+            getattr(self, f"{canonical_prefix}_model"),
+            getattr(self, f"{canonical_prefix}_api_key"),
+        )
+        alias = (
+            getattr(self, f"{alias_prefix}_endpoint"),
+            getattr(self, f"{alias_prefix}_model"),
+            getattr(self, f"{alias_prefix}_api_key"),
+        )
+        return canonical, alias
+
+    def _resolve_capability_slot(self, kind: SlotKind) -> ProviderSlot | None:
+        canonical, alias = self._capability_values(kind)
+        try:
+            slot = slot_from_values(kind, canonical, alias)
+        except ValueError as exc:
+            raise ValueError(str(exc)) from exc
+        if kind == "embedding" and slot is not None:
+            # Embedding slot feeds the embeddings LLM category and takes
+            # precedence over legacy LLM_EMBEDDINGS_OPENAI_* vars.
+            self.llm_embeddings_openai_base_url = slot.endpoint()
+            self.llm_embeddings_openai_model = slot.model
+            self.llm_embeddings_openai_api_key = slot.api_key
+        return slot
+
+    def capability_slot(self, kind: SlotKind) -> ProviderSlot | None:
+        """Resolved capability slot, or ``None`` when unconfigured.
+
+        Canonical ``FANY_*`` triple wins over the deprecated
+        ``AZURE_OPENAI_*`` alias. Boot validation already rejected
+        partial triples, so this never raises for loaded settings.
+        """
+        canonical, alias = self._capability_values(kind)
+        return slot_from_values(kind, canonical, alias)
+
+    def embedding_slot(self) -> ProviderSlot | None:
+        return self.capability_slot("embedding")
+
+    def reranking_slot(self) -> ProviderSlot | None:
+        return self.capability_slot("reranking")
+
+    def decision_slot(self) -> ProviderSlot | None:
+        return self.capability_slot("decision")
+
+    def doc_parse_slot(self) -> ProviderSlot | None:
+        return self.capability_slot("doc_parse")
 
     def diligence_enabled_workstreams(self) -> frozenset[str]:
         """Enabled DD workstreams from env config (DD M12, fail-closed).

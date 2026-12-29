@@ -1,7 +1,15 @@
 """Reranking step for the cross-document linker (F5).
 
-When COHERE_API_KEY is set, uses Cohere's rerank API. Otherwise falls back
-to a simple TF-IDF cosine similarity reranker using only stdlib.
+When the reranking capability slot is configured
+(``FANY_RERANKING_BASE_URL/_MODEL/_API_KEY``; deprecated
+``AZURE_OPENAI_RERANKING_ENDPOINT/_MODEL/_API_KEY`` alias still works),
+reranks via the Cohere v2 wire — on Azure AI Foundry that is
+``{origin}/providers/cohere/v2/rerank`` (model e.g.
+``Cohere-rerank-v5-fast``). Legacy ``COHERE_API_KEY`` (direct Cohere
+``/v2/rerank``, ``rerank-english-v3.0``) still works when no slot is
+set. Unconfigured, partially configured, or any call failure falls
+back to a simple TF-IDF cosine similarity reranker (stdlib only), so
+reranking never breaks linking.
 """
 
 from __future__ import annotations
@@ -64,52 +72,99 @@ def _tfidf_rerank(query: str, candidates: list[dict[str, Any]], top_k: int) -> l
 
 
 def _cohere_rerank(
-    query: str, candidates: list[dict[str, Any]], top_k: int, api_key: str
+    query: str,
+    candidates: list[dict[str, Any]],
+    top_k: int,
+    *,
+    url: str,
+    model: str,
+    headers: dict[str, str],
+    transport: Any = None,
 ) -> list[dict[str, Any]]:
-    """Rerank via Cohere rerank API (httpx POST)."""
+    """Rerank via the Cohere v2 rerank wire (httpx POST).
+
+    Body ``{model, query, documents, top_n}``; response
+    ``results[]`` sorted by relevance with ``index`` +
+    ``relevance_score``. Any failure falls back to TF-IDF.
+    """
     import httpx
 
-    documents = []
-    for c in candidates:
-        text = c.get("text", "") or c.get("name", "") or ""
-        documents.append(text)
-
+    documents = [c.get("text", "") or c.get("name", "") or "" for c in candidates]
     try:
-        resp = httpx.post(
-            "https://api.cohere.com/v1/rerank",
-            headers={
-                "Authorization": f"Bearer {api_key}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": "rerank-english-v3.0",
-                "query": query,
-                "documents": documents,
-                "top_n": top_k,
-            },
-            timeout=30.0,
-        )
+        with httpx.Client(timeout=30.0, transport=transport) as client:
+            resp = client.post(
+                url,
+                headers={**headers, "Content-Type": "application/json"},
+                json={
+                    "model": model,
+                    "query": query,
+                    "documents": documents,
+                    "top_n": top_k,
+                },
+            )
         resp.raise_for_status()
         results = resp.json().get("results", [])
-        # Results come back sorted by relevance with an "index" field
-        reranked = [candidates[r["index"]] for r in results if r["index"] < len(candidates)]
+        reranked: list[dict[str, Any]] = []
+        for r in results:
+            idx = r["index"]
+            if 0 <= idx < len(candidates):
+                item = dict(candidates[idx])
+                score = r.get("relevance_score")
+                if isinstance(score, int | float):
+                    item["rerank_score"] = float(score)
+                reranked.append(item)
+        if not reranked:
+            raise ValueError("empty rerank results")
         return reranked[:top_k]
     except Exception as exc:
         log.warning("Cohere rerank failed (%s); falling back to TF-IDF", exc)
         return _tfidf_rerank(query, candidates, top_k)
 
 
-def rerank(query: str, candidates: list[dict[str, Any]], top_k: int = 10) -> list[dict[str, Any]]:
+def rerank(
+    query: str,
+    candidates: list[dict[str, Any]],
+    top_k: int = 10,
+    *,
+    transport: Any = None,
+) -> list[dict[str, Any]]:
     """Rerank candidates by relevance to query.
 
-    Uses Cohere rerank API when COHERE_API_KEY is set, otherwise falls back
-    to a simple TF-IDF cosine similarity reranker (stdlib only, no external deps).
+    Slot first (``FANY_RERANKING_*`` / deprecated Azure alias), then
+    legacy ``COHERE_API_KEY``, else TF-IDF. Failure at any step falls
+    back to TF-IDF rather than raising into the linker.
     """
     if not candidates:
         return []
     top_k = min(top_k, len(candidates))
 
+    from fany_config import slot_from_env
+    from fany_config.provider_slots import PartialSlotError
+
+    try:
+        slot = slot_from_env("reranking")
+    except PartialSlotError as exc:
+        log.warning("reranking slot misconfigured (%s); falling back to TF-IDF", exc)
+        return _tfidf_rerank(query, candidates, top_k)
+    if slot is not None:
+        return _cohere_rerank(
+            query,
+            candidates,
+            top_k,
+            url=slot.endpoint(),
+            model=slot.model,
+            headers=slot.headers(),
+            transport=transport,
+        )
     api_key = os.environ.get("COHERE_API_KEY")
     if api_key:
-        return _cohere_rerank(query, candidates, top_k, api_key)
+        return _cohere_rerank(
+            query,
+            candidates,
+            top_k,
+            url="https://api.cohere.com/v2/rerank",
+            model=os.environ.get("COHERE_RERANK_MODEL", "rerank-english-v3.0"),
+            headers={"Authorization": f"Bearer {api_key}"},
+            transport=transport,
+        )
     return _tfidf_rerank(query, candidates, top_k)

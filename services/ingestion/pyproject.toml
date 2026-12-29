@@ -11,6 +11,8 @@ dependencies = [
     "cryptography>=43,<46",
     "pypdf>=5,<6",
     "httpx>=0.27,<1",
+    # PDF page rendering for the Cohere parse fallback (image-only route).
+    "pymupdf>=1.24,<2",
     "reportlab>=4,<5",
     "sqlalchemy>=2.0,<3",
     "psycopg2-binary>=2.9,<3",
