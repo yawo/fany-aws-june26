@@ -176,7 +176,18 @@ if [ ! -f "$MARKER" ]; then
   echo "first boot: building app image (Docling/torch layer is large, be patient)"
   "${COMPOSE[@]}" build app
 fi
-"${COMPOSE[@]}" up -d
+# Retry once on dependency failure: on reboot a data store can still
+# be recovering when its healthcheck window closes, compose aborts
+# with "dependency failed to start" and app/worker never launch even
+# though postgres becomes healthy seconds later (observed 30 Dec
+# 2026). The second `up -d` is a no-op for already-running services
+# and starts whatever the first attempt skipped.
+if ! "${COMPOSE[@]}" up -d; then
+  echo "WARN: compose up failed (dependency health?), retrying once in 30s"
+  "${COMPOSE[@]}" ps || true
+  sleep 30
+  "${COMPOSE[@]}" up -d
+fi
 
 # --- wait for the BFF health endpoint ---
 for i in $(seq 1 60); do

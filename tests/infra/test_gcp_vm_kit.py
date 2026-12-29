@@ -114,6 +114,17 @@ def test_merged_compose_renders() -> None:
     ), f"app must bind localhost only, got {app_ports}"
     assert services["worker"].get("pull_policy") == "never"
     assert services["minio"]["image"] == "pgsty/silo:latest"
+    # Reboot healthcheck windows: base compose gives ~60s total and
+    # TimescaleDB recovery overran it live (30 Dec 2026), aborting
+    # `compose up` before app started. Rendered config must carry
+    # the widened start_period/retries from the GCP override.
+    pg_health = services["postgres"].get("healthcheck", {})
+    assert pg_health.get("start_period") in ("1m0s", "60s", 60_000_000_000)
+    assert pg_health.get("retries") == 36
+    for svc in ("falkordb", "redis", "minio"):
+        health = services[svc].get("healthcheck", {})
+        assert health.get("start_period") in ("30s", 30_000_000_000), svc
+        assert health.get("retries") == 24, svc
     # Portal SPA bind mount must land on <checkout>/portal/dist.
     # Regression: ../../portal/dist resolved from the project dir
     # (infra/) to /opt/portal/dist on the VM (empty) and / was 404.
@@ -179,3 +190,18 @@ def test_portal_dist_mount_path_aligned_and_self_healing() -> None:
     # Stray empty dir docker created at the wrong mount source is
     # removed with rmdir (empty-only, never recursive).
     assert "rmdir /opt/portal/dist /opt/portal" in script
+
+
+def test_reboot_healthcheck_windows_and_up_retry() -> None:
+    override = OVERRIDE.read_text()
+    script = SCRIPT.read_text()
+    # Postgres: 60s grace (failures uncounted) + 36 counted retries.
+    assert "retries: 36" in override
+    assert "start_period: 60s" in override
+    # Lighter stores widened too; they gate app/worker the same way.
+    assert override.count("start_period: 30s") == 3
+    assert override.count("retries: 24") == 3
+    # Startup script retries compose up once instead of dying on a
+    # dependency that turns healthy seconds after its window closes.
+    assert "retrying once in 30s" in script
+    assert script.count('"${COMPOSE[@]}" up -d') == 2
