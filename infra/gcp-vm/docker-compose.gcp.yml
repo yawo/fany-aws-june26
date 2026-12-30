@@ -45,8 +45,43 @@ services:
     # pull fany/app:latest from Docker Hub and first boot fails.
     pull_policy: never
 
+  # Healthcheck windows widened vs base compose (5s x 12 retries, no
+  # start_period = ~60s total). On VM reboot compose recreates the
+  # data stores and TimescaleDB crash-recovery + init scripts can
+  # take well over a minute on the small VM disk; the dependency then
+  # reports unhealthy, `compose up` aborts, and app/worker never
+  # start (observed live 30 Dec 2026). start_period failures do not
+  # count toward retries, so postgres gets ~60s grace + 36x5s of
+  # counted probes (~4 min total), the lighter stores ~30s + 24x5s.
+  # Only timing fields are overridden; test commands stay from base.
+  postgres:
+    healthcheck:
+      interval: 5s
+      timeout: 5s
+      retries: 36
+      start_period: 60s
+
+  falkordb:
+    healthcheck:
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 30s
+
+  redis:
+    healthcheck:
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 30s
+
   minio:
     image: pgsty/silo:latest
+    healthcheck:
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 30s
 
   caddy:
     image: caddy:2-alpine
