@@ -220,3 +220,5 @@ def test_rebuild_when_checkout_changed() -> None:
     # so a failed build retries next boot despite unchanged HEAD.
     assert script.index(".deploy-built-sha") < script.index("building app image")
     assert script.rindex(".deploy-built-sha") > script.index("app healthy")
+
+# ci retrigger: known flakes (EvidencePanel, duplicate-workbook)
