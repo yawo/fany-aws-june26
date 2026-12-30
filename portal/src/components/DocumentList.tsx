@@ -6,6 +6,7 @@ import {
   type ExtractionPayload,
 } from "../lib/bff";
 import { Markdown } from "./Markdown";
+import TechCode from "./TechCode";
 import { docKindLabel, statusLabel } from "../lib/labels";
 
 function docId(d: DocumentRef): string {
@@ -74,7 +75,7 @@ function DocumentDetail({
   return (
     <div className="doc-detail">
       <dl className="doc-detail__meta">
-        <div><dt>Document type</dt><dd>{docKindLabel(doc.effective_kind ?? doc.kind)}</dd></div>
+        <div><dt>Document type</dt><dd>{docKindLabel(doc.effective_kind ?? doc.kind)}<TechCode code={doc.effective_kind ?? doc.kind} /></dd></div>
         <div><dt>Status</dt><dd>{humanize(doc.lifecycle_status ?? doc.status ?? "—")}</dd></div>
         <div>
           <dt>Classification</dt>
@@ -170,10 +171,10 @@ export function DocumentList({
             >
               <span className="doc-row__name">{d.filename ?? "document"}</span>
               <span className="fany-badge fany-badge--neutral">
-                {docKindLabel(d.effective_kind ?? d.kind)}
+                {docKindLabel(d.effective_kind ?? d.kind)}<TechCode code={d.effective_kind ?? d.kind} />
               </span>
               <span className="doc-row__status">
-                {humanize(d.lifecycle_status ?? d.status ?? "")}
+                {humanize(d.lifecycle_status ?? d.status ?? "")}<TechCode code={d.lifecycle_status ?? d.status} />
               </span>
               <span aria-hidden="true">{open ? "▾" : "▸"}</span>
             </button>

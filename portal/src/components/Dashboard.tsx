@@ -18,6 +18,7 @@ import { OpenFlagsWidget } from "./OpenFlagsWidget";
 import { RulesChangelog } from "./RulesChangelog";
 import { Tooltip } from "./Tooltip";
 import { confidenceBand, pct } from "../lib/format";
+import TechCode from "./TechCode";
 import { categoryLabel, reliabilityLabel, readinessLabel, statusLabel } from "../lib/labels";
 
 interface Props {
@@ -187,7 +188,7 @@ export function Dashboard({ onNewDeal, onUpload, onSelectDeal }: Props) {
             return (
               <div key={status} className="fany-pipeline-col" aria-label={`Pipeline ${statusLabel(status)}`}>
                 <div className="fany-pipeline-col__header">
-                  {statusLabel(status)} ({col.deals.length})
+                  {statusLabel(status)}<TechCode code={status} /> ({col.deals.length})
                 </div>
                 {col.deals.length === 0 && (
                   <p style={{ fontSize: "0.75rem", color: "var(--text-tertiary)", margin: 0 }}>No deals</p>
@@ -201,13 +202,13 @@ export function Dashboard({ onNewDeal, onUpload, onSelectDeal }: Props) {
                     <div style={{ fontWeight: 600, fontSize: "0.82rem", marginBottom: "0.25rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.company}</div>
                     <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.72rem", color: "var(--text-tertiary)" }}>
                       <span>EBITDA Δ {pct(d.ebitda_delta_pct)}</span>
-                      {d.latest_signal && <span className="fany-badge fany-badge--neutral">{categoryLabel(d.latest_signal)}</span>}
+                      {d.latest_signal && <span className="fany-badge fany-badge--neutral">{categoryLabel(d.latest_signal)}<TechCode code={d.latest_signal} /></span>}
                     </div>
                     {dealMeta[d.deal_id] && (
                       <div className="deal-card__meta">
                         <span>{dealMeta[d.deal_id].findings} finding{dealMeta[d.deal_id].findings===1?"":"s"} to review</span>
-                        <span>Figures: {reliabilityLabel(dealMeta[d.deal_id].reliability)}</span>
-                        <span>Data room: {readinessLabel(dealMeta[d.deal_id].readiness)}</span>
+                        <span>Figures: {reliabilityLabel(dealMeta[d.deal_id].reliability)}<TechCode code={dealMeta[d.deal_id].reliability} /></span>
+                        <span>Data room: {readinessLabel(dealMeta[d.deal_id].readiness)}<TechCode code={dealMeta[d.deal_id].readiness} /></span>
                       </div>
                     )}
                   </button>
@@ -252,7 +253,7 @@ export function Dashboard({ onNewDeal, onUpload, onSelectDeal }: Props) {
                 </div>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                {a.signal && <span className="fany-badge fany-badge--info">{categoryLabel(a.signal)}</span>}
+                {a.signal && <span className="fany-badge fany-badge--info">{categoryLabel(a.signal)}<TechCode code={a.signal} /></span>}
                 {a.one_page_pdf_url && (
                   <a
                     className="fany-btn fany-btn--ghost fany-btn--sm"

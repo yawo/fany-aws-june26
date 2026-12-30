@@ -22,6 +22,7 @@ import {
   type WorkstreamId,
 } from "../lib/bff";
 import { confidenceBand } from "../lib/format";
+import TechCode from "./TechCode";
 import { categoryInfo, categoryLabel, cleanMessage, docKindLabel, findingTitle, gradeLabel, readinessLabel, reliabilityLabel, reliabilityMeaning, statusLabel, workstreamLabel, WORKSTREAM_INFO } from "../lib/labels";
 import { useToast } from "../hooks/useToast";
 
@@ -331,11 +332,11 @@ export function DiligencePanel({ dealId, runId }: Props) {
         <span style={{ fontSize: "0.82rem", color: "var(--text-secondary)" }}>
           Overall conclusion{" "}
           <span className={statusBadge(result.conclusion_status)}>
-            {statusLabel(result.conclusion_status)}
+            {statusLabel(result.conclusion_status)}<TechCode code={result.conclusion_status} />
           </span>{" "}
           · figures reliability{" "}
           <strong title={reliabilityMeaning(result.reconciliation_assessment?.reliability ?? "not_assessed")}>
-            {reliabilityLabel(result.reconciliation_assessment?.reliability ?? "not_assessed")}
+            {reliabilityLabel(result.reconciliation_assessment?.reliability ?? "not_assessed")}<TechCode code={result.reconciliation_assessment?.reliability ?? "not_assessed"} />
           </strong>{" "}
           · {openItems.length} item{openItems.length === 1 ? "" : "s"} still to resolve
           <span className="diligence-finding__meta" style={{ display: "block", marginTop: "0.25rem" }}>
@@ -369,9 +370,9 @@ export function DiligencePanel({ dealId, runId }: Props) {
           return (
             <article key={id} className="diligence-ws" role="listitem">
               <header>
-                <strong>{label}</strong>
+                <strong>{label}<TechCode code={id} /></strong>
                 <span className={statusBadge(status)}>
-                  {notEnabled ? "Not enabled" : humanize(status)}
+                  {notEnabled ? "Not enabled" : humanize(status)}<TechCode code={notEnabled ? "feature_flag_disabled" : status} />
                 </span>
               </header>
               <p className="diligence-ws__reason">{WORKSTREAM_INFO[id]?.checks}</p>
@@ -386,7 +387,7 @@ export function DiligencePanel({ dealId, runId }: Props) {
               <dl>
                 <div>
                   <dt>Conclusion</dt>
-                  <dd>{statusLabel(conclusionFor(result, id))}</dd>
+                  <dd>{statusLabel(conclusionFor(result, id))}<TechCode code={conclusionFor(result, id)} /></dd>
                 </div>
                 <div>
                   <dt>Reliability</dt>
@@ -415,7 +416,7 @@ export function DiligencePanel({ dealId, runId }: Props) {
           Data room readiness{" "}
           {readiness && (
             <span className={statusBadge(readiness.readiness)}>
-              {readinessLabel(readiness.readiness)}
+              {readinessLabel(readiness.readiness)}<TechCode code={readiness.readiness} />
             </span>
           )}
         </h3>
@@ -589,20 +590,20 @@ export function DiligencePanel({ dealId, runId }: Props) {
             return (
               <li key={f.id} className="diligence-finding">
                 <div className="diligence-finding__head">
-                  <strong title={f.title}>{findingTitle(f.title, f.category)}</strong>
-                  <span className={statusBadge(f.status)}>{humanize(f.status)}</span>
+                  <strong title={f.title}>{findingTitle(f.title, f.category)}<TechCode code={f.category} /></strong>
+                  <span className={statusBadge(f.status)}>{humanize(f.status)}<TechCode code={f.status} /></span>
                   <span
                     className="fany-badge fany-badge--neutral"
                     title="Evidence support grade (B precise citation, C system-only, D uncited)"
                   >
-                    {gradeLabel(f.support_grade)}
+                    {gradeLabel(f.support_grade)}{f.support_grade && <TechCode code={`grade ${f.support_grade}`} />}
                   </span>
                   {f.is_material && (
                     <span className="fany-badge fany-badge--warning">Material</span>
                   )}
                 </div>
                 <p className="diligence-finding__meta">
-                  {workstreamLabel(f.workstream)}
+                  {workstreamLabel(f.workstream)}<TechCode code={f.workstream} />
                   {" · "}
                   <span title={f.category}>{categoryLabel(f.category)}</span>
                   {f.entity ? ` · ${f.entity}` : ""}
