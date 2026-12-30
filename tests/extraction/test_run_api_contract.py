@@ -47,7 +47,16 @@ def test_post_extraction_run_with_deal_id_query_string(
     r = client.post(f"/extraction/run?deal_id_query={DEAL_ID}", json={})
     assert r.status_code == 202, r.text
     body = r.json()
-    assert set(body.keys()) == {"deal_id", "run_id", "status"}
+    assert set(body.keys()) == {
+        "deal_id",
+        "run_id",
+        "status",
+        "documents",
+        "counts",
+        "errors",
+    }
+    assert body["counts"]["line_items"] >= 1
+    assert body["errors"] == []
     assert body["deal_id"] == DEAL_ID
     assert body["run_id"]
     assert body["status"] in {"running", "extracted", "linked", "completed"}

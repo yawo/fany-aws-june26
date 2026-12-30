@@ -609,6 +609,56 @@ def parse_line_item_pairs(rows: list[list[str]]) -> list[tuple[str, float | None
     return [(r.label, r.value) for r in parse_table(rows).rows]
 
 
+def _text_tables(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """Synthesise tables from aligned text lines (no Docling table detected).
+
+    Borderless statements (plain-text PDFs, pypdf fallback, OCR text) carry
+    rows as ``label<2+ spaces>value<2+ spaces>value`` lines. Group consecutive
+    such lines per page, keeping the preceding heading as caption, so the
+    regular table parser (periods, scale, sign) applies unchanged. Only used
+    when real tables yielded no rows, so table-ful documents are unaffected.
+    """
+    tables: list[dict[str, Any]] = []
+    for block in payload.get("text_blocks") or []:
+        if not isinstance(block, dict):
+            continue
+        page = int(block.get("page") or 1)
+        rows: list[list[str]] = []
+        caption: str | None = None
+        pending_caption: str | None = None
+
+        def flush(page: int = page) -> None:
+            nonlocal rows, caption
+            data = [r for r in rows if len(r) > 1 and _LETTERS_RE.search(r[0])]
+            if len(data) >= 2:
+                tables.append({"rows": rows, "page": page, "caption": caption})
+            rows, caption = [], None
+
+        for line in str(block.get("text") or "").splitlines():
+            cells = [c.strip() for c in re.split(r"\t|\s{2,}", line.strip()) if c.strip()]
+            is_header = len(cells) >= 2 and all(period_of(c) for c in cells)
+            is_data = (
+                len(cells) >= 3
+                and _LETTERS_RE.search(cells[0]) is not None
+                and parse_amount(cells[0]) is None
+                and sum(parse_amount(c) is not None for c in cells[1:]) >= 2
+            )
+            if is_header:
+                flush()
+                caption = pending_caption
+                rows = [["", *cells]]
+            elif is_data:
+                if not rows:
+                    caption = pending_caption
+                rows.append(cells)
+            else:
+                flush()
+                if line.strip():
+                    pending_caption = line.strip()
+        flush()
+    return tables
+
+
 def parse_document_tables(payload: dict[str, Any]) -> list[tuple[int, ParsedTable]]:
     """Parse every table of one document, using what the document says around them.
 
@@ -647,6 +697,18 @@ def parse_document_tables(payload: dict[str, Any]) -> list[tuple[int, ParsedTabl
 
     tables = [t for t in payload.get("tables") or [] if isinstance(t, dict)]
     parsed = [parse(t, fiscal_year) for t in tables]
+    if not any(p.rows for p in parsed):
+        # No table structure survived extraction (borderless/text PDF):
+        # fall back to aligned text lines rather than emitting zero
+        # LineItems for a document that plainly contains statements.
+        text_tables = _text_tables(payload)
+        if text_tables:
+            log.info(
+                "statement parser: no table rows, text-line fallback found %d table(s)",
+                len(text_tables),
+            )
+            tables = text_tables
+            parsed = [parse(t, fiscal_year) for t in tables]
     periods = Counter(p.period for p in parsed if p.period and p.rows)
     doc_period = fiscal_year or (periods.most_common(1)[0][0] if periods else None)
     if doc_period:

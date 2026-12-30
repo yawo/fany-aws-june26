@@ -8,7 +8,7 @@ Covers the AGENTS_03 published contract:
 from __future__ import annotations
 
 from fany_graph import create_app
-from fany_graph.run import ExtractionPipeline, RunTracker
+from fany_graph.run import DocumentRecord, ExtractionPipeline, RunTracker
 from fastapi.testclient import TestClient
 
 from tests.extraction.conftest import (
@@ -92,3 +92,37 @@ def test_extraction_relations_endpoint(registry, ifrs) -> None:
     r = client.get("/extraction/relations")
     assert r.status_code == 200
     assert set(r.json()["relations"]) == {"QUALIFIES", "CONTRADICTS", "EXPLAINS"}
+
+
+def test_zero_line_item_document_recorded_in_errors(
+    registry, ifrs, embedder, judgment_fn_fixture
+) -> None:
+    """A not-yet-extracted document is named in errors, never silent."""
+    loader = InMemoryDocumentLoader({ANNUAL_DOC_ULID: {}})
+    tracker = RunTracker()
+    pipeline = ExtractionPipeline(
+        registry=registry,
+        ifrs=ifrs,
+        loader=loader,
+        tracker=tracker,
+        embedder=embedder,
+        judgment_fn=judgment_fn_fixture,
+    )
+    progress = pipeline.run(
+        DEAL_ID,
+        documents=[
+            DocumentRecord(
+                document_ulid=ANNUAL_DOC_ULID,
+                deal_id=DEAL_ID,
+                kind="annual_report",
+                jurisdiction="FR",
+                payload={},
+                status="uploaded",
+                filename="comptes.pdf",
+            )
+        ],
+    )
+    assert progress.line_items == 0
+    assert any(
+        ANNUAL_DOC_ULID in e and "empty extraction payload" in e for e in progress.errors
+    ), progress.errors

@@ -58,3 +58,50 @@ def test_european_decimal_parsing() -> None:
     # Note: parenthesised negatives are not parsed here; values are positive.
     assert pairs[0] == ("Revenue", 1234.56)
     assert pairs[1][0] == "Cost"
+
+
+def test_text_line_fallback_when_no_tables() -> None:
+    """Borderless/text PDFs: aligned lines parse when Docling found no table."""
+    from fany_graph.extraction.statement import parse_document_tables
+
+    text = (
+        "COMPTE DE RESULTAT (en milliers d'euros, kEUR)\n"
+        "                               2022      2023      2024\n"
+        "Chiffre d'affaires net       38 400    42 100    45 600\n"
+        "Achats consommes            -17 900   -19 650   -21 300\n"
+        "Resultat net                  1 720     2 140     3 310\n"
+        "\nNotes annexes:\n"
+        "1. EBITDA inclut une indemnite exceptionnelle de 1 200 kEUR.\n"
+    )
+    payload = {
+        "kind": "annual_report",
+        "text_blocks": [{"text": text, "page": 2}],
+        "tables": [],
+    }
+    [(page, table)] = parse_document_tables(payload)
+    assert page == 2
+    assert table.statement_kind == "pl"
+    assert table.scale == 1000.0
+    assert table.period == "2024"
+    rows = {r.label: r for r in table.rows}
+    assert rows["Chiffre d'affaires net"].value == 45_600_000.0
+    assert rows["Chiffre d'affaires net"].comparatives == {
+        "2022": 38_400_000.0,
+        "2023": 42_100_000.0,
+    }
+    assert rows["Achats consommes"].value == -21_300_000.0
+
+
+def test_text_fallback_not_used_when_tables_parse() -> None:
+    from fany_graph.extraction.statement import parse_document_tables
+
+    payload = {
+        "kind": "annual_report",
+        "text_blocks": [
+            {"text": "Revenue       1 000     2 000\nCosts           500       600", "page": 1}
+        ],
+        "tables": [{"rows": [["", "2024"], ["Revenue", "9 999"]], "page": 1, "caption": "P&L"}],
+    }
+    tables = parse_document_tables(payload)
+    assert len(tables) == 1
+    assert tables[0][1].rows[0].value == 9999.0

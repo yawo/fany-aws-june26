@@ -288,6 +288,38 @@ def make_xlsx():
     return buf.getvalue()
 
 
+def wait_for_extraction(token, timeout_s=900, poll_s=10, fetch=None, sleep=time.sleep):
+    """Poll document lifecycle until extraction lands for every upload.
+
+    Uploads extract asynchronously (arq worker): starting the run right
+    after upload races extraction and yields a 0-LineItem graph slice.
+    Terminal states: extracted / review_required / reconciled / failed.
+    """
+    fetch = fetch or (lambda: req("GET", f"/bff/documents?deal_id={DEAL_ID}", token=token))
+    deadline = time.time() + timeout_s
+    while True:
+        status, data = fetch()
+        docs = data.get("documents") or [] if status == 200 else []
+        states = {d.get("filename"): d.get("status") or d.get("lifecycle_status") for d in docs}
+        pending = {
+            n: st
+            for n, st in states.items()
+            if st not in ("extracted", "review_required", "reconciled", "failed")
+        }
+        print(f"extraction states: {states}")
+        if docs and not pending:
+            failed = [n for n, st in states.items() if st == "failed"]
+            if failed:
+                print(f"WARNING extraction failed for: {failed}")
+            return states
+        if time.time() >= deadline:
+            raise SystemExit(
+                f"extraction not finished after {timeout_s}s: {states} "
+                "(check arq worker logs; run not started)"
+            )
+        sleep(poll_s)
+
+
 def main():
     dry = "--dry-run" in sys.argv
     docs = [
@@ -322,6 +354,7 @@ def main():
     for name, content, mime in docs:
         res = upload(token, name, content, mime)
         print(f"uploaded {name}: {res.get('ulid') or res.get('id') or res}")
+    wait_for_extraction(token)
     body = {
         "mode": "full",
         "sector": "industrial components",

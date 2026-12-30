@@ -75,6 +75,8 @@ class DocumentRecord:
     kind: str
     jurisdiction: str
     payload: dict[str, Any]
+    status: str | None = None
+    filename: str | None = None
 
 
 @dataclass
@@ -294,6 +296,30 @@ class ExtractionPipeline:
             for record in records:
                 output = self._extract_document(record)
                 outputs.append(output)
+                # Never silent: a document that yields no LineItems (payload
+                # not extracted yet, no tables/text, workbook-only payload)
+                # is recorded per document so the run failure is diagnosable
+                # from progress.errors instead of a bare 0-LineItem slice.
+                if not output.line_items:
+                    payload = record.payload or {}
+                    reason = (
+                        "empty extraction payload (document not extracted yet?)"
+                        if not payload
+                        else "workbook payload (reconciliation only, no statement tables)"
+                        if payload.get("reconciliation") is not None and not payload.get("tables")
+                        else "no statement rows parsed "
+                        f"(tables={len(payload.get('tables') or [])}, "
+                        f"text_blocks={len(payload.get('text_blocks') or [])})"
+                    )
+                    message = (
+                        f"document {record.document_ulid} "
+                        f"({record.filename or record.kind}, kind={record.kind}, "
+                        f"status={record.status}): 0 line items — {reason}"
+                    )
+                    log.warning("extraction run %s: %s", run_id, message)
+                    progress = (
+                        self.tracker.update(run_id, errors=[*progress.errors, message]) or progress
+                    )
                 progress = self._write_extraction(record, output, progress)
             progress = (
                 self.tracker.update(
@@ -337,9 +363,11 @@ class ExtractionPipeline:
                 DocumentRecord(
                     document_ulid=ulid,
                     deal_id=str(doc.get("deal_id") or deal_id),
-                    kind=str(doc.get("kind") or "other"),
+                    kind=str(doc.get("effective_kind") or doc.get("kind") or "other"),
                     jurisdiction=str(doc.get("jurisdiction") or "EN"),
                     payload=payload,
+                    status=doc.get("status") or doc.get("lifecycle_status"),
+                    filename=doc.get("filename"),
                 )
             )
         return records
