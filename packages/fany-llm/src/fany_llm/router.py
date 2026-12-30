@@ -175,12 +175,20 @@ def _prefers_completion_tokens(model: str) -> bool:
     return name.startswith(("gpt-5", "gpt-6", "o1", "o3", "o4"))
 
 
-def _swap_token_param(kwargs: dict[str, Any], exc: BaseException) -> bool:
-    """Swap max_tokens<->max_completion_tokens on unsupported_parameter.
+def _adapt_unsupported_param(kwargs: dict[str, Any], exc: BaseException) -> bool:
+    """Adapt kwargs after a provider rejects a parameter/value.
 
+    Handles, generically:
+    - max_tokens <-> max_completion_tokens (unsupported_parameter)
+    - temperature dropped (unsupported_value: reasoning models such as
+      Azure gpt-6 only accept the default temperature 1; live probe
+      2026-12-30 failed HTTP 400 on temperature=0.0)
     Returns True when kwargs changed and the call is worth one retry.
     """
     text = str(exc).lower()
+    if "temperature" in kwargs and "temperature" in text and "unsupported" in text:
+        kwargs.pop("temperature")
+        return True
     if "max_completion_tokens" in kwargs and "max_completion_tokens" in text:
         kwargs["max_tokens"] = kwargs.pop("max_completion_tokens")
         return True
@@ -269,8 +277,12 @@ def chat_complete(
     kwargs: dict[str, Any] = {
         "model": cfg.model,
         "messages": list(messages),
-        "temperature": temperature,
     }
+    # Reasoning models (Azure Foundry, gpt-5/6, o-series) only accept the
+    # default temperature; sending 0.0 is HTTP 400 unsupported_value.
+    # Omit it there; the retry loop also drops it on rejection elsewhere.
+    if not (is_azure_host(cfg.base_url) or _prefers_completion_tokens(cfg.model)):
+        kwargs["temperature"] = temperature
     if max_tokens is not None:
         # Azure Foundry / newer OpenAI models (gpt-5/6, o-series) reject
         # max_tokens: "Unsupported parameter ... use max_completion_tokens"
@@ -286,16 +298,16 @@ def chat_complete(
 
     last_exc: BaseException | None = None
     attempt = 0
-    swapped = False
+    adaptations = 0
     while attempt < max(1, LLM_RETRY_MAX_ATTEMPTS):
         started = time.perf_counter()
         try:
             response = active_client.chat.completions.create(**kwargs)
         except Exception as exc:
             last_exc = exc
-            if not swapped and _swap_token_param(kwargs, exc):
-                swapped = True  # does not consume a retry attempt
-                log.warning("LLM %s token param rejected; retrying swapped", category)
+            if adaptations < 3 and _adapt_unsupported_param(kwargs, exc):
+                adaptations += 1  # does not consume a retry attempt
+                log.warning("LLM %s param rejected; retrying adapted", category)
                 continue
             attempt += 1
             if not _is_retryable(exc) or attempt >= LLM_RETRY_MAX_ATTEMPTS:
