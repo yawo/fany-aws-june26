@@ -698,7 +698,7 @@ def create_app(
             _deal_scoped(principal, str(real_deal))
         try:
             return _ingestion().get_extraction(document_ulid)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise HTTPException(404, "extraction not found") from exc
 
     # ------------------------------------------------------------- checklist

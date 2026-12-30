@@ -318,7 +318,7 @@ class AuthService:
             return self._store.update_user(
                 user.id, UserUpdate(organization_id=org)
             )
-        except Exception:  # noqa: BLE001 - login must not fail on backfill
+        except Exception:  # login must not fail on backfill
             log.warning("google org backfill failed for %s", user.id)
             return user
 
