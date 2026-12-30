@@ -132,3 +132,28 @@ def test_max_tokens_swaps_on_unsupported_parameter(monkeypatch) -> None:
     assert out == "pong"
     assert "max_tokens" in calls[0]
     assert calls[1]["max_completion_tokens"] == 10
+
+
+def test_temperature_dropped_on_unsupported_value(monkeypatch) -> None:
+    calls: list[dict[str, Any]] = []
+
+    class _Completions:
+        def create(self, **kwargs: Any) -> Any:
+            calls.append(dict(kwargs))
+            if "temperature" in kwargs:
+                raise Exception(
+                    "Unsupported value: 'temperature' does not support 0.0 "
+                    "with this model. Only the default (1) value is supported."
+                )
+            return _mock_response("pong")
+
+    class _Chat:
+        completions = _Completions()
+
+    class FakeOpenAI:
+        chat = _Chat()
+
+    out = chat_complete("judgment", [{"role": "user", "content": "hi"}], client=FakeOpenAI())  # type: ignore[arg-type]
+    assert out == "pong"
+    assert calls[0]["temperature"] == 0.0
+    assert "temperature" not in calls[1]
