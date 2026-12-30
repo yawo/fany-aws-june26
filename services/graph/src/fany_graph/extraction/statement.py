@@ -724,6 +724,7 @@ def _text_tables(payload: dict[str, Any]) -> list[dict[str, Any]]:
         if not isinstance(block, dict):
             continue
         page = int(block.get("page") or 1)
+        before = len(tables)
         rows: list[list[str]] = []
         caption: str | None = None
         pending_caption: str | None = None
@@ -756,7 +757,6 @@ def _text_tables(payload: dict[str, Any]) -> list[dict[str, Any]]:
                 flush()
                 if line.strip():
                     pending_caption = line.strip()
-        before = len(tables)
         flush()
         if len(tables) == before:
             tables.extend(_flat_text_tables(str(block.get("text") or ""), page))
