@@ -34,6 +34,7 @@ COPY data/ifrs ./data/ifrs
 COPY data/rules ./data/rules
 COPY data/datasets/damodaran/fixtures ./data/datasets/damodaran/fixtures
 COPY infra/ ./infra/
+COPY demo/ ./demo/
 
 RUN uv sync --frozen --no-dev --all-extras --all-packages \
  && .venv/bin/python -c "import cv2, docling.document_converter"
