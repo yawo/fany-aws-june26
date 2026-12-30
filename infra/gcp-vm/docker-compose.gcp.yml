@@ -25,6 +25,13 @@ services:
     ports: !override
       - "127.0.0.1:8089:8089"
     environment:
+      # Live 30 Dec 2026: audit/feedback streams logged
+      # 'connecting to redis:6379 Name or service not known' -- the
+      # service-name alias was not resolving for the app, while the
+      # container_name alias (fany-redis) always does on the bridge.
+      REDIS_URL: redis://fany-redis:6379/0
+      AUTH_REDIS_URL: redis://fany-redis:6379/0
+      FANY_REDIS_URL: redis://fany-redis:6379/0
       FANY_PORTAL_DIST: /app/portal-dist
       FANY_DILIGENCE_ENABLED_WORKSTREAMS: data_room,financial_dd,commercial_dd,lbo_review,spa_review
       FANY_DILIGENCE_EXTERNAL_RESEARCH_ENABLED: "false"
@@ -41,6 +48,10 @@ services:
       - ${FANY_PORTAL_DIST_HOST:-../portal/dist}:/app/portal-dist:ro
 
   worker:
+    environment:
+      REDIS_URL: redis://fany-redis:6379/0
+      AUTH_REDIS_URL: redis://fany-redis:6379/0
+      FANY_REDIS_URL: redis://fany-redis:6379/0
     # Same image as app, built locally; without this compose tries to
     # pull fany/app:latest from Docker Hub and first boot fails.
     pull_policy: never

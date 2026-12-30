@@ -609,6 +609,107 @@ def parse_line_item_pairs(rows: list[list[str]]) -> list[tuple[str, float | None
     return [(r.label, r.value) for r in parse_table(rows).rows]
 
 
+_YEAR_TOKEN = re.compile(r"^(?:19|20)\d{2}$")
+_AMOUNT_TOKEN = re.compile(r"^\(?-?\d[\d.,']*\)?$")
+
+
+def _segment_amounts(tokens: list[str], count: int) -> list[str] | None:
+    """Split numeric tokens into exactly ``count`` amounts.
+
+    Flattened text loses column alignment, and French thousands use a
+    space (``38 400``), so one amount may span several tokens: a head
+    token (1-3 integer digits, optional sign/decimal) followed by any
+    number of exact 3-digit thousands groups. Returns the joined amount
+    strings, or None when no exact segmentation exists.
+    """
+    if count <= 0 or len(tokens) < count:
+        return None
+    # DP over (token index, amounts left); prefer fewer groups per amount
+    # only when forced -- exact cover is what matters.
+    memo: dict[tuple[int, int], list[str] | None] = {}
+
+    def rec(i: int, left: int) -> list[str] | None:
+        if left == 0:
+            return [] if i == len(tokens) else None
+        if i >= len(tokens):
+            return None
+        key = (i, left)
+        if key in memo:
+            return memo[key]
+        out: list[str] | None = None
+        head = tokens[i].strip("()")
+        int_part = re.split(r"[.,]", head.lstrip("-"))[0]
+        if int_part.isdigit() and len(int_part) <= 3:
+            j = i + 1
+            while True:
+                rest = rec(j, left - 1)
+                if rest is not None:
+                    out = [" ".join(tokens[i:j]), *rest]
+                    break
+                if j < len(tokens) and re.fullmatch(r"\d{3}", tokens[j]):
+                    j += 1
+                else:
+                    break
+        memo[key] = out
+        return out
+
+    return rec(0, count)
+
+
+def _flat_text_tables(text: str, page: int) -> list[dict[str, Any]]:
+    """Tables from a flattened text block (Docling paragraph shape).
+
+    Live Docling joins a borderless statement into one paragraph block:
+    single spaces everywhere, no line breaks, no column alignment
+    (``... 2022 2023 2024 Chiffre d'affaires net 38 400 42 100 ...``),
+    so the aligned-line fallback sees one giant line and yields nothing.
+    Anchor on a run of >=2 bare year tokens (the header), then read
+    ``label + exactly len(years) amounts`` repeatedly until a label or
+    amount run no longer fits (notes prose ends the table).
+    """
+    tokens = text.split()
+    tables: list[dict[str, Any]] = []
+    i = 0
+    while i < len(tokens):
+        if not _YEAR_TOKEN.match(tokens[i]):
+            i += 1
+            continue
+        j = i
+        while j < len(tokens) and _YEAR_TOKEN.match(tokens[j]):
+            j += 1
+        years = tokens[i:j]
+        if len(years) < 2 or len(set(years)) != len(years):
+            i = j
+            continue
+        caption = " ".join(tokens[max(0, i - 12) : i]) or None
+        rows: list[list[str]] = [["", *years]]
+        k = j
+        while k < len(tokens):
+            label_tokens: list[str] = []
+            while k < len(tokens) and not _AMOUNT_TOKEN.match(tokens[k]) and len(label_tokens) < 8:
+                label_tokens.append(tokens[k])
+                k += 1
+            numeric: list[str] = []
+            while (
+                k < len(tokens)
+                and _AMOUNT_TOKEN.match(tokens[k])
+                and not (_YEAR_TOKEN.match(tokens[k]) and numeric)
+            ):
+                numeric.append(tokens[k])
+                k += 1
+            amounts = _segment_amounts(numeric, len(years)) if numeric else None
+            label = " ".join(label_tokens).strip(" :")
+            if amounts is None or not label or not _LETTERS_RE.search(label) or label.endswith("."):
+                break
+            rows.append([label, *amounts])
+        if len(rows) >= 3:  # header + at least two data rows
+            tables.append({"rows": rows, "page": page, "caption": caption})
+            i = k
+        else:
+            i = j
+    return tables
+
+
 def _text_tables(payload: dict[str, Any]) -> list[dict[str, Any]]:
     """Synthesise tables from aligned text lines (no Docling table detected).
 
@@ -655,7 +756,10 @@ def _text_tables(payload: dict[str, Any]) -> list[dict[str, Any]]:
                 flush()
                 if line.strip():
                     pending_caption = line.strip()
+        before = len(tables)
         flush()
+        if len(tables) == before:
+            tables.extend(_flat_text_tables(str(block.get("text") or ""), page))
     return tables
 
 

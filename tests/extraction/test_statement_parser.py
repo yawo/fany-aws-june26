@@ -105,3 +105,44 @@ def test_text_fallback_not_used_when_tables_parse() -> None:
     tables = parse_document_tables(payload)
     assert len(tables) == 1
     assert tables[0][1].rows[0].value == 9999.0
+
+
+def test_flat_docling_paragraph_fallback() -> None:
+    """Live Docling shape: statement joined into one paragraph block.
+
+    Single spaces everywhere, no line breaks or column alignment, French
+    thousands split across tokens. The aligned-line fallback yields zero
+    rows on this shape (observed live 30 Dec 2026: tables=0,
+    text_blocks=10, 'no statement rows parsed').
+    """
+    from fany_graph.extraction.statement import parse_document_tables
+
+    text = (
+        "COMPTE DE RESULTAT (en milliers d'euros, kEUR) 2022 2023 2024 "
+        "Chiffre d'affaires net 38 400 42 100 45 600 "
+        "Production stockee 210 340 890 "
+        "Achats consommes -17 900 -19 650 -21 300 "
+        "EBITDA reporte 4 280 4 980 6 815 "
+        "Resultat net 1 720 2 140 3 310 "
+        "Notes annexes: 1. EBITDA 2024 inclut une indemnite de 1 200 kEUR."
+    )
+    payload = {
+        "kind": "annual_report",
+        "text_blocks": [{"text": text, "page": 1}],
+        "tables": [],
+    }
+    [(page, table)] = parse_document_tables(payload)
+    assert page == 1
+    assert table.statement_kind == "pl"
+    assert table.scale == 1000.0
+    assert table.period == "2024"
+    rows = {r.label: r for r in table.rows}
+    assert rows["Chiffre d'affaires net"].value == 45_600_000.0
+    assert rows["Chiffre d'affaires net"].comparatives == {
+        "2022": 38_400_000.0,
+        "2023": 42_100_000.0,
+    }
+    assert rows["Production stockee"].value == 890_000.0
+    assert rows["Achats consommes"].value == -21_300_000.0
+    assert rows["EBITDA reporte"].value == 6_815_000.0
+    assert "Notes annexes" not in rows
