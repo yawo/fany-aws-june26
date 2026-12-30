@@ -65,6 +65,11 @@ class IngestionClient:
         resp.raise_for_status()
         return cast(dict[str, Any], resp.json())
 
+    def get_extraction(self, document_ulid: str) -> dict[str, Any]:
+        resp = self._client.get(f"/documents/{document_ulid}/extraction")
+        resp.raise_for_status()
+        return cast(dict[str, Any], resp.json())
+
     def set_checklist(self, deal_id: str, types: list[str]) -> dict[str, Any]:
         resp = self._client.post(f"/documents/{deal_id}/checklist", json={"types": types})
         resp.raise_for_status()

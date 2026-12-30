@@ -5,6 +5,7 @@ import {
   dashboardRecent,
   dashboardSummary,
   dashboardUsage,
+  getDiligence,
   type ActiveDeal,
   type DashboardPipeline,
   type DashboardRecent,
@@ -42,6 +43,9 @@ export function Dashboard({ onNewDeal, onUpload, onSelectDeal }: Props) {
   const [usage, setUsage] = useState<DashboardUsage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [teamId, setTeamId] = useState<string | null>(null);
+  const [dealMeta, setDealMeta] = useState<
+    Record<string, { findings: number; reliability: string; readiness: string }>
+  >({});
   const { push } = useToast();
 
   const load = useCallback(async () => {
@@ -55,6 +59,26 @@ export function Dashboard({ onNewDeal, onUpload, onSelectDeal }: Props) {
       ]);
       setSummary(s);
       setPipeline(p);
+      // Enrich deal cards with diligence headline (findings/reliability/
+      // readiness) from each deal's latest run; failures stay silent.
+      const cards = p.columns.flatMap((c) => c.deals).filter((d) => d.latest_run_id);
+      void Promise.all(
+        cards.map(async (d) => {
+          try {
+            const body = await getDiligence(d.deal_id, d.latest_run_id as string);
+            const r = body.diligence_result;
+            return [d.deal_id, {
+              findings: r.findings.length,
+              reliability: r.reconciliation_assessment?.reliability ?? "not assessed",
+              readiness: r.ingestion_assessment?.readiness ?? "not assessed",
+            }] as const;
+          } catch {
+            return null;
+          }
+        }),
+      ).then((rows) =>
+        setDealMeta(Object.fromEntries(rows.filter(Boolean) as [string, { findings: number; reliability: string; readiness: string }][])),
+      );
       setRecent(r);
       setUsage(u);
     } catch (err) {
@@ -112,6 +136,18 @@ export function Dashboard({ onNewDeal, onUpload, onSelectDeal }: Props) {
         </div>
       </div>
 
+      {summary.deals_total === 0 && (
+        <div className="fany-empty fade-in">
+          <p className="fany-empty__text">
+            No deals in your organization yet. Create a deal and upload its
+            data room — findings, citations and readiness will appear here.
+          </p>
+          <button onClick={() => onNewDeal?.()} className="fany-btn fany-btn--primary">
+            Create your first deal
+          </button>
+        </div>
+      )}
+
       {/* Quick actions */}
       <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
         <button onClick={() => onNewDeal?.()} className="fany-btn fany-btn--primary">
@@ -166,6 +202,13 @@ export function Dashboard({ onNewDeal, onUpload, onSelectDeal }: Props) {
                       <span>EBITDA Δ {pct(d.ebitda_delta_pct)}</span>
                       {d.latest_signal && <span className="fany-badge fany-badge--neutral">{d.latest_signal}</span>}
                     </div>
+                    {dealMeta[d.deal_id] && (
+                      <div className="deal-card__meta">
+                        <span>{dealMeta[d.deal_id].findings} findings</span>
+                        <span>reliability {dealMeta[d.deal_id].reliability.replace(/_/g, " ")}</span>
+                        <span>readiness {dealMeta[d.deal_id].readiness.replace(/_/g, " ")}</span>
+                      </div>
+                    )}
                   </button>
                 ))}
               </div>

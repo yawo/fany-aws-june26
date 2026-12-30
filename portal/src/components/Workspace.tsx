@@ -1,11 +1,9 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import {
   BffError,
   buildPack,
   getRun,
-  listDocuments,
   startRun,
-  type DocumentRef,
   type OutputBundle,
   type RunSummary,
 } from "../lib/bff";
@@ -18,6 +16,7 @@ import { StageTracker } from "./StageTracker";
 import { DealQA } from "./DealQA";
 import { EvidencePanel } from "./EvidencePanel";
 import { DiligencePanel } from "./DiligencePanel";
+import { DocumentList } from "./DocumentList";
 import { ShareManager } from "./ShareManager";
 import { fetchEvidencePagePng, downloadMeetingPack } from "../lib/bff";
 import { confidenceBand } from "../lib/format";
@@ -28,7 +27,7 @@ interface Props {
 }
 
 export function Workspace({ dealId, clientId }: Props) {
-  const [docs, setDocs] = useState<DocumentRef[]>([]);
+  const [docsRefresh, setDocsRefresh] = useState(0);
   const [runId, setRunId] = useState<string | null>(null);
   const [pack, setPack] = useState<OutputBundle | null>(null);
   const [busy, setBusy] = useState<"run" | "pack" | null>(null);
@@ -36,11 +35,6 @@ export function Workspace({ dealId, clientId }: Props) {
   const [evidenceId, setEvidenceId] = useState<string | null>(null);
   const { push } = useToast();
 
-  const loadDocs = useCallback(async () => {
-    const body = await listDocuments(dealId);
-    setDocs(body.documents);
-    return body;
-  }, [dealId]);
 
   const { data: run, loading: runLoading } = usePolling<RunSummary>(
     async () => {
@@ -51,7 +45,7 @@ export function Workspace({ dealId, clientId }: Props) {
     [runId],
   );
 
-  const refreshDocs = () => void loadDocs().catch(() => undefined);
+  const refreshDocs = () => setDocsRefresh((n) => n + 1);
 
   const startDealRun = async () => {
     setBusy("run");
@@ -121,22 +115,10 @@ export function Workspace({ dealId, clientId }: Props) {
       </div>
 
       <div>
-        <h2 className="fany-section-title" style={{ marginBottom: "0.75rem" }}>Documents</h2>
-        {docs.length === 0 ? (
-          <p style={{ color: "var(--text-tertiary)", fontSize: "0.85rem" }}>No documents yet.</p>
-        ) : (
-          <div className="fany-list">
-            {docs.map((d) => (
-              <div key={d.ulid ?? d.document_ulid} className="fany-list__item">
-                <span style={{ fontWeight: 600, fontSize: "0.85rem" }}>{d.filename ?? "document"}</span>
-                <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
-                  <span className="fany-badge fany-badge--neutral">{d.kind ?? "other"}</span>
-                  {d.status && <span style={{ fontSize: "0.72rem", color: "var(--text-tertiary)" }}>{d.status}</span>}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        <h2 className="fany-section-title" style={{ marginBottom: "0.75rem" }}>
+          Documents — click one to inspect its extraction
+        </h2>
+        <DocumentList dealId={dealId} refreshKey={docsRefresh} />
       </div>
 
       <div className="fany-card fany-stack">

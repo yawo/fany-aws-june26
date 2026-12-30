@@ -78,8 +78,31 @@ export interface DocumentRef {
   ulid?: string;
   deal_id?: string;
   kind?: string;
+  effective_kind?: string;
   filename?: string;
   status?: string;
+  lifecycle_status?: string;
+  classification_confidence?: number | null;
+  classification_via?: string | null;
+  entity_name?: string | null;
+  period?: string | null;
+  created_at?: string | null;
+}
+
+export interface ExtractionPayload {
+  document_ulid?: string;
+  text_blocks?: { text?: string; page?: number }[] | string[];
+  tables?: unknown[];
+  [k: string]: unknown;
+}
+
+export function getDocumentExtraction(
+  documentUlid: string,
+  dealId: string,
+): Promise<ExtractionPayload> {
+  return request(
+    `/bff/documents/${encodeURIComponent(documentUlid)}/extraction?deal_id=${encodeURIComponent(dealId)}`,
+  );
 }
 
 export interface CoverageMap {

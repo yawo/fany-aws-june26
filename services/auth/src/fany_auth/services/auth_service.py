@@ -304,15 +304,33 @@ class AuthService:
 
     # --------------------------------------------------------------- OAuth
 
+    def _ensure_google_org(self, user: User) -> User:
+        """Backfill org for Google users provisioned before default-org.
+
+        Without an org the BFF scopes the principal to the user id, so the
+        dashboard (filtered by client_id=org) renders empty even though
+        deals exist under the seeded org.
+        """
+        org = self._settings.google_default_org_id
+        if user.organization_id or not org:
+            return user
+        try:
+            return self._store.update_user(
+                user.id, UserUpdate(organization_id=org)
+            )
+        except Exception:  # login must not fail on backfill
+            log.warning("google org backfill failed for %s", user.id)
+            return user
+
     def find_or_create_user_from_google(self, info: GoogleUserInfo) -> tuple[User, bool]:
         """Find or create a user from a verified Google identity (§3.2)."""
         existing = self._store.get_user_by_provider(provider="google", provider_id=info.sub)
         if existing is not None:
-            return existing, False
+            return self._ensure_google_org(existing), False
         # Fall back to email match: the existing user keeps their role/org.
         by_email = self._store.get_user_by_email(info.email)
         if by_email is not None:
-            return by_email, False
+            return self._ensure_google_org(by_email), False
         # Unknown identity: auto-provision only when allowlisted
         # (FANY_GOOGLE_ALLOWED_EMAILS / _DOMAINS). Default empty = deny,
         # so Google login never opens self-registration by accident.
@@ -332,7 +350,7 @@ class AuthService:
                 email=info.email,
                 name=info.name,
                 role="analyst",
-                organization_id=None,
+                organization_id=self._settings.google_default_org_id or None,
                 auth_provider="google",
                 provider_id=info.sub,
                 avatar_url=info.picture,

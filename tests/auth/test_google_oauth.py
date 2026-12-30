@@ -336,3 +336,18 @@ def test_google_unverified_email_rejected() -> None:
     resp = client.get("/auth/google/callback", params={"code": "c", "state": _state(client)})
     assert resp.status_code == 400
     assert "not verified" in resp.json()["detail"]
+
+
+def test_google_allowlisted_user_joins_default_org() -> None:
+    """Org-less Google principal = empty dashboard; must join seeded org."""
+    client = _client_with(
+        allowed_emails="founder@elsewhere.example", email="founder@elsewhere.example"
+    )
+    resp = client.get("/auth/google/callback", params={"code": "c", "state": _state(client)})
+    assert resp.status_code == 200, resp.text
+    import base64
+    import json
+
+    payload = resp.json()["access_token"].split(".")[1]
+    claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+    assert claims.get("org_id") == "01HK153X000000000000000009"
