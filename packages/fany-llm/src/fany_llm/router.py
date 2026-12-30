@@ -170,6 +170,26 @@ def _is_retryable(exc: BaseException) -> bool:
     return False
 
 
+def _prefers_completion_tokens(model: str) -> bool:
+    name = model.lower().rsplit("/", 1)[-1]
+    return name.startswith(("gpt-5", "gpt-6", "o1", "o3", "o4"))
+
+
+def _swap_token_param(kwargs: dict[str, Any], exc: BaseException) -> bool:
+    """Swap max_tokens<->max_completion_tokens on unsupported_parameter.
+
+    Returns True when kwargs changed and the call is worth one retry.
+    """
+    text = str(exc).lower()
+    if "max_completion_tokens" in kwargs and "max_completion_tokens" in text:
+        kwargs["max_tokens"] = kwargs.pop("max_completion_tokens")
+        return True
+    if "max_tokens" in kwargs and "max_completion_tokens" in text:
+        kwargs["max_completion_tokens"] = kwargs.pop("max_tokens")
+        return True
+    return False
+
+
 def _retry_after(exc: BaseException) -> float | None:
     """Honour a ``Retry-After`` header on a 429/503 if present (seconds).
 
@@ -252,18 +272,33 @@ def chat_complete(
         "temperature": temperature,
     }
     if max_tokens is not None:
-        kwargs["max_tokens"] = max_tokens
+        # Azure Foundry / newer OpenAI models (gpt-5/6, o-series) reject
+        # max_tokens: "Unsupported parameter ... use max_completion_tokens"
+        # (live probe 2026-12-30, gpt-6-luna). Send the new name there;
+        # the retry loop below also swaps on unsupported_parameter so a
+        # provider we misclassify self-heals in one extra call.
+        if is_azure_host(cfg.base_url) or _prefers_completion_tokens(cfg.model):
+            kwargs["max_completion_tokens"] = max_tokens
+        else:
+            kwargs["max_tokens"] = max_tokens
     if extra:
         kwargs.update(extra)
 
     last_exc: BaseException | None = None
-    for attempt in range(max(1, LLM_RETRY_MAX_ATTEMPTS)):
+    attempt = 0
+    swapped = False
+    while attempt < max(1, LLM_RETRY_MAX_ATTEMPTS):
         started = time.perf_counter()
         try:
             response = active_client.chat.completions.create(**kwargs)
         except Exception as exc:
             last_exc = exc
-            if not _is_retryable(exc) or attempt + 1 >= LLM_RETRY_MAX_ATTEMPTS:
+            if not swapped and _swap_token_param(kwargs, exc):
+                swapped = True  # does not consume a retry attempt
+                log.warning("LLM %s token param rejected; retrying swapped", category)
+                continue
+            attempt += 1
+            if not _is_retryable(exc) or attempt >= LLM_RETRY_MAX_ATTEMPTS:
                 breaker.record_failure()
                 log.warning(
                     "Circuit breaker failure recorded for %s (consecutive: %d/%d)",
@@ -272,11 +307,11 @@ def chat_complete(
                     LLM_CIRCUIT_BREAKER_FAILURE_THRESHOLD,
                 )
                 raise
-            sleep_for = _backoff_seconds(attempt, exc)
+            sleep_for = _backoff_seconds(attempt - 1, exc)
             log.warning(
                 "LLM %s call failed (attempt %d/%d: %s); retrying in %.2fs",
                 category,
-                attempt + 1,
+                attempt,
                 LLM_RETRY_MAX_ATTEMPTS,
                 exc,
                 sleep_for,

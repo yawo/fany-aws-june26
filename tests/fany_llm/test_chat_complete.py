@@ -105,3 +105,30 @@ def test_chat_complete_uses_injected_client() -> None:
     assert fake.received["model"] == "judgment-mock"
     assert fake.received["temperature"] == 0.2
     assert fake.received["max_tokens"] == 10
+
+
+def test_max_tokens_swaps_on_unsupported_parameter(monkeypatch) -> None:
+    calls: list[dict[str, Any]] = []
+
+    class _Completions:
+        def create(self, **kwargs: Any) -> Any:
+            calls.append(dict(kwargs))
+            if "max_tokens" in kwargs:
+                raise Exception(
+                    "Unsupported parameter: 'max_tokens' is not supported "
+                    "with this model. Use 'max_completion_tokens' instead."
+                )
+            return _mock_response("pong")
+
+    class _Chat:
+        completions = _Completions()
+
+    class FakeOpenAI:
+        chat = _Chat()
+
+    out = chat_complete(
+        "judgment", [{"role": "user", "content": "hi"}], max_tokens=10, client=FakeOpenAI()
+    )  # type: ignore[arg-type]
+    assert out == "pong"
+    assert "max_tokens" in calls[0]
+    assert calls[1]["max_completion_tokens"] == 10
