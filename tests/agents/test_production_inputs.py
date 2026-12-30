@@ -120,3 +120,5 @@ def test_zero_agents_dispatched_fails_visibly(sqlite_checkpointer: Any) -> None:
     assert "notes" in state.error and "UnmappedThing" in state.error
     assert not any(e.get("event") == "run.finished" for e in bus.events)
     assert any(e.get("event") == "run.failed" and e.get("error") for e in bus.events)
+
+# ci: retrigger (python failure, annotations rate-limited)
