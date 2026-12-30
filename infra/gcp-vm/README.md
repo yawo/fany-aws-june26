@@ -272,3 +272,5 @@ first if anything matters.
 - HTTP-on-IP mode sends credentials unencrypted — test only.
 - Secrets exist only in `infra/.env` + `/root/fany-admin-password.txt`
   on the VM. Losing the disk loses them; snapshots cover this.
+
+<!-- ci retrigger: portal timing flake -->
