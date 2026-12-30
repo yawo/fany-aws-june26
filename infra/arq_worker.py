@@ -225,6 +225,11 @@ class WorkerSettings:
     ]
     redis_settings = parse_redis_settings(REDIS_URL)
     cron_jobs = _cron_jobs()
+    # Docling extraction is heavy: cap concurrency (arq default 10
+    # would thrash/OOM the worker) and allow long documents
+    # (arq default job_timeout is 300s).
+    max_jobs = int(os.environ.get("INGESTION_WORKER_CONCURRENCY", "2"))
+    job_timeout = int(os.environ.get("INGESTION_JOB_TIMEOUT_SECONDS", "900"))
 
 
 if __name__ == "__main__":

@@ -44,6 +44,19 @@ services:
     # Same image as app, built locally; without this compose tries to
     # pull fany/app:latest from Docker Hub and first boot fails.
     pull_policy: never
+    # Extraction worker (arq ingestion_extract_document, Docling):
+    # needs real memory/CPU on the e2-standard-4 VM (16G total;
+    # app 6G + postgres 2G + stores 3G + worker 4G fits).
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 4G
+    healthcheck:
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
 
   # Healthcheck windows widened vs base compose (5s x 12 retries, no
   # start_period = ~60s total). On VM reboot compose recreates the

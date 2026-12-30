@@ -113,6 +113,18 @@ def test_merged_compose_renders() -> None:
         str(p.get("host_ip")) == "127.0.0.1" for p in app_ports
     ), f"app must bind localhost only, got {app_ports}"
     assert services["worker"].get("pull_policy") == "never"
+    # Extraction worker must fit Docling/torch: the old prod limit
+    # (0.5 CPU / 512M) OOM-killed every extraction job live
+    # (30 Dec 2026), leaving documents `uploaded` + extraction 404.
+    limits = (
+        services["worker"].get("deploy", {}).get("resources", {}).get("limits", {})
+    )
+    memory = limits.get("memory")
+    memory_bytes = int(memory) if str(memory).isdigit() else None
+    assert memory in ("4G", "4294967296") or (
+        memory_bytes is not None and memory_bytes >= 4 * 1024**3
+    ), f"worker memory limit too small for Docling: {memory!r}"
+    assert float(limits.get("cpus", 0)) >= 2.0
     assert services["minio"]["image"] == "pgsty/silo:latest"
     # Reboot healthcheck windows: base compose gives ~60s total and
     # TimescaleDB recovery overran it live (30 Dec 2026), aborting
@@ -199,7 +211,7 @@ def test_reboot_healthcheck_windows_and_up_retry() -> None:
     assert "retries: 36" in override
     assert "start_period: 60s" in override
     # Lighter stores widened too; they gate app/worker the same way.
-    assert override.count("start_period: 30s") == 3
+    assert override.count("start_period: 30s") == 4  # 3 stores + worker
     assert override.count("retries: 24") == 3
     # Startup script retries compose up once instead of dying on a
     # dependency that turns healthy seconds after its window closes.
@@ -222,3 +234,11 @@ def test_rebuild_when_checkout_changed() -> None:
     assert script.rindex(".deploy-built-sha") > script.index("app healthy")
 
 # ci retrigger: known flakes (EvidencePanel, duplicate-workbook)
+
+
+def test_worker_extraction_capacity() -> None:
+    prod = (REPO_ROOT / "infra" / "docker-compose.prod.yml").read_text()
+    assert "memory: 512M" not in prod
+    arq = (REPO_ROOT / "infra" / "arq_worker.py").read_text()
+    assert "ingestion_extract_document" in arq
+    assert "max_jobs" in arq and "job_timeout" in arq

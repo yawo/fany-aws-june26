@@ -84,6 +84,11 @@ services:
       - fany.internal
       - fany.edge
 
+  # The worker runs Docling extraction (torch + RapidOCR) off the
+  # request path (ASYNC_EXTRACTION=1): importing that stack alone
+  # exceeds 512M, so the old 0.5 CPU / 512M limit OOM-killed every
+  # extraction job and documents stayed `uploaded` forever with
+  # GET /documents/{id}/extraction 404 (observed live 30 Dec 2026).
   worker:
     restart: unless-stopped
     env_file: .env
@@ -92,8 +97,8 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '0.5'
-          memory: 512M
+          cpus: '2.0'
+          memory: 4G
     networks:
       - fany.internal
 
