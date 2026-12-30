@@ -71,3 +71,70 @@ def test_legacy_docker_hostname_base_urls_rewritten_to_loopback(monkeypatch) -> 
     assert os.environ["AUTH_BASE_URL"] == "http://127.0.0.1:8093"
     assert os.environ["AGENTS_BASE_URL"] == "http://127.0.0.1:8085"
     assert os.environ["RULES_BASE_URL"] == "https://rules.example.com"
+
+
+def test_preload_imports_factories_sequentially_and_fails_fast(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Concurrent service imports raced on fany_config (partial __init__ /
+    module-lock deadlock) and the ingestion thread died silently. Preload
+    must import in the main thread, in order, and propagate failures."""
+    import types
+
+    app_main = _app_main()
+    order: list[str] = []
+    plain = types.ModuleType("fake_plain_service")
+    plain.app = object()  # type: ignore[attr-defined]
+    factory = types.ModuleType("fake_factory_service")
+
+    def create_app() -> object:
+        order.append("factory")
+        return object()
+
+    factory.create_app = create_app  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "fake_plain_service", plain)
+    monkeypatch.setitem(sys.modules, "fake_factory_service", factory)
+    entries = (
+        ("PLAIN", "fake_plain_service:app", 19001),
+        ("FACTORY", "*fake_factory_service:create_app", 19002),
+    )
+    apps = app_main.preload_services(entries)
+    assert apps["PLAIN"] is plain.app  # type: ignore[attr-defined]
+    assert order == ["factory"]
+    assert apps["FACTORY"] is not None
+
+    broken = types.ModuleType("fake_broken_service")
+    monkeypatch.setitem(sys.modules, "fake_broken_service", broken)
+    import pytest
+
+    with pytest.raises(AttributeError):
+        app_main.preload_services((("BROKEN", "fake_broken_service:app", 19003),))
+
+
+def test_dead_service_thread_exits_process() -> None:
+    """A crashed/stopped service must not hide behind a healthy portal."""
+    app_main = _app_main()
+    exits: list[int] = []
+
+    class Crashing:
+        def run(self) -> None:
+            raise RuntimeError("boom")
+
+    class Stopping:
+        def run(self) -> None:
+            return None
+
+    app_main._run_service("INGESTION", Crashing(), exit_process=exits.append)
+    app_main._run_service("INGESTION", Stopping(), exit_process=exits.append)
+    assert exits == [1, 1]
+
+
+def test_every_service_factory_imports_sequentially(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Regression: importing every deployed service app (incl. the models
+    factory) one after another, as boot now does, must succeed — this is
+    the exact sequence that died on fany_config exports when threaded."""
+    app_main = _app_main()
+    for prefix, _, _ in [*app_main.SERVICES, app_main.PORTAL]:
+        monkeypatch.delenv(f"{prefix}_BASE_URL", raising=False)
+    app_main.configure_env()
+    apps = app_main.preload_services((*app_main.SERVICES, app_main.PORTAL))
+    assert set(apps) == {prefix for prefix, _, _ in [*app_main.SERVICES, app_main.PORTAL]}
+    assert all(app is not None for app in apps.values())
