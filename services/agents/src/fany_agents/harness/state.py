@@ -44,6 +44,10 @@ class RunState:
     # absent/None on legacy runs so their payload shape is unchanged.
     diligence_request: dict[str, Any] | None = None
     diligence_result: dict[str, Any] | None = None
+    # Failure reason, persisted in the payload: a failed/interrupted run must
+    # never be silent about why (live demo run failed with dispatched=[] and
+    # no error anywhere in the payload).
+    error: str | None = None
     transitions: list[dict[str, Any]] = field(default_factory=list)
 
     def record_transition(self, event: str, **extra: Any) -> dict[str, Any]:
@@ -63,6 +67,7 @@ class RunState:
             "results_count": len(self.results),
             "adjusted_financials": self.adjusted_financials,
             "confidence": self.confidence,
+            "error": self.error,
             "transitions": list(self.transitions),
         }
         if self.diligence_request is not None:
@@ -332,6 +337,7 @@ def _run_state_from_payload(payload: dict[str, Any]) -> RunState:
         confidence=payload.get("confidence"),
         diligence_request=payload.get("diligence_request"),
         diligence_result=payload.get("diligence_result"),
+        error=payload.get("error"),
     )
     for t in payload.get("transitions", []):
         state.transitions.append(dict(t))

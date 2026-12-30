@@ -136,18 +136,12 @@ class AgentsRunner:
                     # statements in them). Fail visibly: a "completed" run here
                     # published run.finished, and billing debited a deal credit
                     # for an empty analysis.
-                    error = "no financial statements extracted for this deal yet"
-                    self.run_store.finish(run_id, "failed")
-                    state.record_transition("run.failed", error=error)
-                    self.audit_bus.publish(
-                        {
-                            "event": "run.failed",
-                            "run_id": run_id,
-                            "deal_id": deal_id,
-                            "error": error,
-                        }
+                    nodes = graph_slice.get("nodes", [])
+                    error = (
+                        "no financial statements extracted for this deal yet "
+                        f"(graph slice: {len(nodes)} nodes, 0 LineItem)"
                     )
-                    state.status = "failed"
+                    self._record_failure(state, "failed", error)
                     return state
             if rule_adjustments is None or rule_flags is None:
                 loaded = self._load_rule_outputs(deal_id, graph_slice)
@@ -155,9 +149,7 @@ class AgentsRunner:
                 rule_flags = rule_flags if rule_flags is not None else loaded[1]
         except Exception as exc:
             log.exception("run %s: inputs unavailable", run_id)
-            self.run_store.finish(run_id, "interrupted")
-            state.record_transition("run.interrupted", error=str(exc))
-            state.status = "interrupted"
+            self._record_failure(state, "interrupted", f"inputs unavailable: {exc}")
             raise
 
         state.graph_slice = graph_slice
@@ -197,6 +189,29 @@ class AgentsRunner:
             adjusted = final_state.get("adjusted_financials") or {}
             confidence = float(final_state.get("confidence", 0.0))
             status = str(final_state.get("status", "completed"))
+            if not final_state.get("dispatched"):
+                # Zero agents dispatched is never a success: the plan matched
+                # nothing (e.g. only notes-kind line items with unmapped
+                # canonical names). Fail visibly with diagnostics instead of
+                # completing an empty analysis (and billing it).
+                line_items = [
+                    n
+                    for n in graph_slice.get("nodes", [])
+                    if isinstance(n, dict) and n.get("label") == "LineItem"
+                ]
+                kinds = sorted({str(n.get("statement_kind") or "?") for n in line_items})
+                canonicals = sorted(
+                    {str(n.get("canonical_ifrs") or "?") for n in line_items}
+                )[:10]
+                error = (
+                    "no specialist dispatched: plan matched no line item "
+                    f"({len(line_items)} LineItem nodes, statement_kinds={kinds}, "
+                    f"canonical_ifrs={canonicals})"
+                )
+                state.dispatched = []
+                state.failed_agents = list(final_state.get("failed_agents", []))
+                self._record_failure(state, "failed", error)
+                return state
             state.adjusted_financials = adjusted
             state.confidence = confidence
             state.dispatched = list(final_state.get("dispatched", []))
@@ -240,19 +255,40 @@ class AgentsRunner:
                 state.finished_at = finished.finished_at
         except Exception as exc:
             log.exception("run %s failed", run_id)
-            self.run_store.finish(run_id, "interrupted")
-            state.record_transition("run.interrupted", error=str(exc))
-            self.audit_bus.publish(
-                {
-                    "event": "run.interrupted",
-                    "run_id": run_id,
-                    "deal_id": deal_id,
-                    "error": str(exc),
-                }
-            )
-            state.status = "interrupted"
+            self._record_failure(state, "interrupted", str(exc))
             raise
         return state
+
+    def _record_failure(self, state: RunState, status: str, error: str) -> None:
+        """Persist a failure reason everywhere it is read: payload + transitions.
+
+        Order matters: record the transition and error on the state BEFORE
+        finish() persists it — the old order persisted first, so the payload
+        carried status=failed with no error and no run.failed transition.
+        """
+        log.warning("run %s %s: %s", state.run_id, status, error)
+        state.error = error
+        state.status = status
+        state.record_transition(f"run.{status}", error=error)
+        self.run_store.update(
+            state.run_id,
+            error=error,
+            status=status,
+            transitions=list(state.transitions),
+            dispatched=list(state.dispatched),
+            failed_agents=list(state.failed_agents),
+        )
+        finished = self.run_store.finish(state.run_id, status)
+        if finished is not None:
+            state.finished_at = finished.finished_at
+        self.audit_bus.publish(
+            {
+                "event": f"run.{status}",
+                "run_id": state.run_id,
+                "deal_id": state.deal_id,
+                "error": error,
+            }
+        )
 
     def _run_diligence(
         self,

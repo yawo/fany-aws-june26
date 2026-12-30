@@ -154,6 +154,18 @@ class RouterGraph:
                     ulids.append(ulid)
         if has_management:
             plan.setdefault("management", [])
+        log.info(
+            "run %s plan: %s (nodes=%d)",
+            state.get("run_id", ""),
+            {k: len(v) for k, v in plan.items()},
+            len(nodes),
+        )
+        if not plan:
+            log.warning(
+                "run %s plan is EMPTY: no specialist matched (nodes=%d)",
+                state.get("run_id", ""),
+                len(nodes),
+            )
         return {"plan": plan, "status": "dispatching"}
 
     @staticmethod
