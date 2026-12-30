@@ -140,8 +140,10 @@ def _flat_tables(text: str) -> list[list[list[str]]]:
                 label_tokens.append(tokens[k])
                 k += 1
             numeric: list[str] = []
-            while k < len(tokens) and _AMOUNT.match(tokens[k]) and not (
-                _YEAR.match(tokens[k]) and numeric
+            while (
+                k < len(tokens)
+                and _AMOUNT.match(tokens[k])
+                and not (_YEAR.match(tokens[k]) and numeric)
             ):
                 numeric.append(tokens[k])
                 k += 1
@@ -529,8 +531,7 @@ def _render_pdf_pages(content: bytes, max_pages: int) -> tuple[list[bytes], int]
         images.append(pix.tobytes("png"))
     if total > max_pages:
         log.warning(
-            "cohere parse fallback: PDF has %d pages, parsing first %d "
-            "(FANY_DOC_PARSE_MAX_PAGES)",
+            "cohere parse fallback: PDF has %d pages, parsing first %d (FANY_DOC_PARSE_MAX_PAGES)",
             total,
             max_pages,
         )

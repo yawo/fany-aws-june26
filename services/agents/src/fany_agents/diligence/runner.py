@@ -134,7 +134,8 @@ def _reconciliation_gate(
                     workstream=WorkstreamId.DATA_ROOM,
                     category="reconciliation",
                     title="Figures do not tie out",
-                    description=check.exception or "The workbook and the annual accounts disagree on this figure.",
+                    description=check.exception
+                    or "The workbook and the annual accounts disagree on this figure.",
                     period=check.period,
                     amount=float(check.difference),
                     currency=check.currency,
@@ -154,7 +155,8 @@ def _reconciliation_gate(
             OpenItem(
                 id=deterministic_id(run_id, "open", "reconciliation", check.check_id),
                 title="Explain why these figures do not tie out",
-                why_it_matters=check.exception or "Until the difference is explained, figures built on this workbook cannot be trusted.",
+                why_it_matters=check.exception
+                or "Until the difference is explained, figures built on this workbook cannot be trusted.",
                 blocking_workstreams=[WorkstreamId.DATA_ROOM, WorkstreamId.FINANCIAL_DD],
                 related_finding_ids=[finding_id]
                 if findings and findings[-1].id == finding_id
