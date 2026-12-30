@@ -131,11 +131,15 @@ function Shell() {
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: "var(--bg-app)", transition: "background var(--transition-slow)" }}>
+    <div className="fany-shell">
       <a href="#main" className="fany-skip-link">Skip to main content</a>
       <header className="fany-header">
         <div className="fany-header__inner">
-          <span className="fany-header__brand">Fany</span>
+          <span className="fany-header__brand">
+            <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6" fill="currentColor"/><path d="M10 8h12M10 8v16M10 16h9" stroke="var(--bg-app)" strokeWidth="3" strokeLinecap="round" fill="none"/></svg>
+            Fany
+            <span className="fany-header__tagline">Deal diligence</span>
+          </span>
           <DealSwitcher activeDeal={activeDeal} onSelect={selectDeal} open={switcherOpen} onOpenChange={setSwitcherOpen} />
           <div className="fany-header__actions">
             <span className="fany-header__user">{user.user_id}</span>
@@ -145,13 +149,13 @@ function Shell() {
         </div>
       </header>
 
-      <main id="main" aria-label="Deal workspace" style={{ maxWidth: "76rem", margin: "0 auto", padding: "1.5rem" }}>
+      <main id="main" aria-label="Deal workspace" className="fany-main">
         {activeDeal && (
           <div className="fany-deal-context fade-in">
             <span className="fany-deal-context__label">Active deal</span>
             <span className="fany-deal-context__company">{activeDeal.company}</span>
             <span className="fany-badge fany-badge--info">{activeDeal.status}</span>
-            <span style={{ color: "var(--text-tertiary)", fontSize: "0.78rem" }}>
+            <span className="fany-deal-context__delta">
               EBITDA Δ {pct(activeDeal.ebitda_delta_pct)}
             </span>
             <span className="fany-deal-context__spacer" />
