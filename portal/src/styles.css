@@ -1,5 +1,6 @@
 /* Fany Portal — Global styles */
 @import "./styles/design-system.css";
+@import "./styles/utilities.css";
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body, #root { height: 100%; }
