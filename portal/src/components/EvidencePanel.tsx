@@ -97,8 +97,8 @@ export function EvidencePanel({ adjustmentId, dealId, onClose }: Props) {
       {evidence && !loading && (
         <>
           <dl className="evidence-panel__rule">
-            <dt>Rule</dt>
-            <dd>{evidence.rule_id ?? "—"}</dd>
+            <dt>Check applied</dt>
+            <dd title={evidence.rule_id ?? undefined}>{evidence.rule_id ? evidence.rule_id.replace(/^cfi\./, "").replace(/[._]/g, " ") : "—"}</dd>
             <dt>Version</dt>
             <dd>{evidence.rule_version ?? "—"}</dd>
             <dt>Confidence</dt>

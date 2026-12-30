@@ -133,8 +133,8 @@ def _reconciliation_gate(
                     run_id=run_id,
                     workstream=WorkstreamId.DATA_ROOM,
                     category="reconciliation",
-                    title=f"Tie-out failed: {check.check_id}",
-                    description=check.exception or "deterministic tie-out difference",
+                    title="Figures do not tie out",
+                    description=check.exception or "The workbook and the annual accounts disagree on this figure.",
                     period=check.period,
                     amount=float(check.difference),
                     currency=check.currency,
@@ -142,8 +142,8 @@ def _reconciliation_gate(
                     status=FindingStatus.PROPOSED,
                     price_destination=PriceDestination.NOT_ASSESSED,
                     rationale=(
-                        f"left={check.left} right={check.right} "
-                        f"difference={check.difference} tolerance={check.tolerance_abs}"
+                        f"Workbook: {check.left}; accounts: {check.right}; "
+                        f"difference: {check.difference} (tolerance {check.tolerance_abs})"
                     ),
                     source_refs=refs,
                     rule_id=check.kind,
@@ -153,8 +153,8 @@ def _reconciliation_gate(
         open_items.append(
             OpenItem(
                 id=deterministic_id(run_id, "open", "reconciliation", check.check_id),
-                title=f"Resolve failed tie-out {check.check_id}",
-                why_it_matters=check.exception or "unexplained tie-out difference",
+                title="Explain why these figures do not tie out",
+                why_it_matters=check.exception or "Until the difference is explained, figures built on this workbook cannot be trusted.",
                 blocking_workstreams=[WorkstreamId.DATA_ROOM, WorkstreamId.FINANCIAL_DD],
                 related_finding_ids=[finding_id]
                 if findings and findings[-1].id == finding_id
@@ -165,8 +165,8 @@ def _reconciliation_gate(
         open_items.append(
             OpenItem(
                 id=deterministic_id(run_id, "open", "reconciliation", "review_queue"),
-                title=f"Review {len(recon.review_queue)} unmapped/low-confidence account(s)",
-                why_it_matters="Unmapped records are excluded from category tie-outs",
+                title=f"Review {len(recon.review_queue)} account(s) we could not map",
+                why_it_matters="Unmapped accounts are left out of the cross-checks, so totals may be incomplete.",
                 blocking_workstreams=[WorkstreamId.DATA_ROOM],
             )
         )

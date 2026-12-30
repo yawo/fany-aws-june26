@@ -9,6 +9,7 @@ import {
   type RejectionReason,
 } from "../lib/bff";
 import { confidenceBand } from "../lib/format";
+import { categoryInfo, categoryLabel, cleanMessage } from "../lib/labels";
 import { useToast } from "../hooks/useToast";
 
 interface Props {
@@ -130,11 +131,11 @@ export function RedFlags({ dealId, analystId }: Props) {
             >
               <div className="flex items-center justify-between">
                 <span className="font-medium">
-                  {flag.category ?? flag.rule_id ?? "Flag"}
+                  {flag.category ? categoryLabel(flag.category) : "Point to verify"}
                 </span>
                 {flag.materiality && (
                   <span className="text-xs px-2 py-0.5 rounded bg-red-100 text-red-800">
-                    {flag.materiality}
+                    {flag.materiality === "material" ? "Material" : cleanMessage(flag.materiality)}
                   </span>
                 )}
               </div>
@@ -143,12 +144,14 @@ export function RedFlags({ dealId, analystId }: Props) {
                   confidence {confidenceBand(flag.confidence)}
                 </p>
               )}
+              {flag.category && <p className="text-sm text-gray-600"><strong>Why it matters:</strong> {categoryInfo(flag.category).why}</p>}
               <p className="text-sm text-gray-600">
+                <strong>Next step:</strong>{" "}
                 {typeof flag.extra === "object" && flag.extra
-                  ? String(
+                  ? cleanMessage(String(
                       (flag.extra as Record<string, unknown>).recommended_verification ??
-                        "Verify against source documents.",
-                    )
+                        (flag.category ? categoryInfo(flag.category).next : "Verify against source documents."),
+                    ))
                   : "Verify against source documents."}
               </p>
               <div className="flex flex-wrap gap-2 pt-1">

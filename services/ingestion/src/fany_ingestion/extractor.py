@@ -23,6 +23,7 @@ import io
 import logging
 import mimetypes
 import os
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -69,6 +70,134 @@ def table_to_markdown(rows: list[list[str]], caption: str | None = None) -> str:
     return "\n".join(lines)
 
 
+_YEAR = re.compile(r"^(?:19|20)\d{2}$")
+_AMOUNT = re.compile(r"^\(?-?\d[\d\s.,]*\)?%?$")
+_LETTERS = re.compile(r"[A-Za-zÀ-ÿ]{2,}")
+
+
+def _segment_amounts(tokens: list[str], count: int) -> list[str] | None:
+    """Split numeric tokens into exactly ``count`` amounts (French
+    thousands use a space: ``38 400`` is one amount)."""
+    if count <= 0 or len(tokens) < count:
+        return None
+    memo: dict[tuple[int, int], list[str] | None] = {}
+
+    def rec(i: int, left: int) -> list[str] | None:
+        if left == 0:
+            return [] if i == len(tokens) else None
+        if i >= len(tokens):
+            return None
+        key = (i, left)
+        if key in memo:
+            return memo[key]
+        out: list[str] | None = None
+        head = tokens[i].strip("()")
+        int_part = re.split(r"[.,]", head.lstrip("-"))[0]
+        if int_part.isdigit() and len(int_part) <= 3:
+            j = i + 1
+            while True:
+                rest = rec(j, left - 1)
+                if rest is not None:
+                    out = [" ".join(tokens[i:j]), *rest]
+                    break
+                if j < len(tokens) and re.fullmatch(r"\d{3}", tokens[j]):
+                    j += 1
+                else:
+                    break
+        memo[key] = out
+        return out
+
+    return rec(0, count)
+
+
+def _flat_tables(text: str) -> list[list[list[str]]]:
+    """Statement tables from a flattened paragraph block.
+
+    Docling joins a borderless statement into one paragraph (single
+    spaces, no alignment) and reports tables=[] — the Nordwind demo
+    shape. Anchor on >=2 bare year tokens, then read
+    ``label + exactly len(years) amounts`` until prose ends the table.
+    """
+    tokens = text.split()
+    tables: list[list[list[str]]] = []
+    i = 0
+    while i < len(tokens):
+        if not _YEAR.match(tokens[i]):
+            i += 1
+            continue
+        j = i
+        while j < len(tokens) and _YEAR.match(tokens[j]):
+            j += 1
+        years = tokens[i:j]
+        if len(years) < 2 or len(set(years)) != len(years):
+            i = j
+            continue
+        rows: list[list[str]] = [["", *years]]
+        k = j
+        while k < len(tokens):
+            label_tokens: list[str] = []
+            while k < len(tokens) and not _AMOUNT.match(tokens[k]) and len(label_tokens) < 8:
+                label_tokens.append(tokens[k])
+                k += 1
+            numeric: list[str] = []
+            while k < len(tokens) and _AMOUNT.match(tokens[k]) and not (
+                _YEAR.match(tokens[k]) and numeric
+            ):
+                numeric.append(tokens[k])
+                k += 1
+            amounts = _segment_amounts(numeric, len(years)) if numeric else None
+            label = " ".join(label_tokens).strip(" :")
+            if amounts is None or not label or not _LETTERS.search(label) or label.endswith("."):
+                break
+            rows.append([label, *amounts])
+        if len(rows) >= 3:
+            tables.append(rows)
+            i = k
+        else:
+            i = j
+    return tables
+
+
+def _aligned_tables(text: str) -> list[list[list[str]]]:
+    """Statement tables from aligned text lines (label + 2+ values)."""
+    tables: list[list[list[str]]] = []
+    rows: list[list[str]] = []
+
+    def flush() -> None:
+        nonlocal rows
+        if len([r for r in rows if len(r) > 1 and _LETTERS.search(r[0])]) >= 2:
+            tables.append(rows)
+        rows = []
+
+    for line in text.splitlines():
+        cells = [c.strip() for c in re.split(r"\t|\s{2,}", line.strip()) if c.strip()]
+        is_header = len(cells) >= 2 and all(_YEAR.match(c) for c in cells)
+        is_data = (
+            len(cells) >= 3
+            and _LETTERS.search(cells[0]) is not None
+            and not _AMOUNT.match(cells[0])
+            and sum(bool(_AMOUNT.match(c)) for c in cells[1:]) >= 2
+        )
+        if is_header:
+            flush()
+            rows = [["", *cells]]
+        elif is_data:
+            rows.append(cells)
+        else:
+            flush()
+    flush()
+    return tables
+
+
+def text_tables(blocks: list[TextBlock]) -> list[Table]:
+    """Reconstruct statement tables from text when extraction found none."""
+    out: list[Table] = []
+    for block in blocks:
+        found = _aligned_tables(block.text) or _flat_tables(block.text)
+        out.extend(Table(rows=r, page=block.page) for r in found)
+    return out
+
+
 def build_markdown(
     text_blocks: list[TextBlock],
     tables: list[Table],
@@ -79,6 +208,10 @@ def build_markdown(
     Cohere parse blocks already carry markdown tables, so tables parsed
     from the same page are not appended twice.
     """
+    if not tables and text_blocks:
+        # Borderless statements: Docling/pypdf give flat text, tables=[].
+        # Reconstruct so the portal shows tables, not a wall of text.
+        tables = text_tables(text_blocks)
     parts: list[str] = []
     pages = sorted({b.page for b in text_blocks} | {t.page for t in tables})
     for page in pages:
@@ -115,7 +248,7 @@ def payload_markdown(payload: dict[str, Any]) -> str:
     """Markdown for a stored payload, synthesising it for legacy payloads
     extracted before the markdown field existed."""
     existing = payload.get("markdown")
-    if isinstance(existing, str) and existing.strip():
+    if isinstance(existing, str) and existing.strip() and "|---" in existing.replace(" ", ""):
         return existing
     blocks = [
         TextBlock(text=str(b.get("text") or ""), page=int(b.get("page") or 1))

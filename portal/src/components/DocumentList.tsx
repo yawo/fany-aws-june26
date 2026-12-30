@@ -6,14 +6,13 @@ import {
   type ExtractionPayload,
 } from "../lib/bff";
 import { Markdown } from "./Markdown";
+import { docKindLabel, statusLabel } from "../lib/labels";
 
 function docId(d: DocumentRef): string {
   return d.ulid ?? d.document_ulid ?? "";
 }
 
-function humanize(v: string): string {
-  return v.replace(/_/g, " ");
-}
+const humanize = statusLabel;
 
 function blockText(b: unknown): string {
   if (typeof b === "string") return b;
@@ -75,7 +74,7 @@ function DocumentDetail({
   return (
     <div className="doc-detail">
       <dl className="doc-detail__meta">
-        <div><dt>Kind</dt><dd>{humanize(doc.effective_kind ?? doc.kind ?? "other")}</dd></div>
+        <div><dt>Document type</dt><dd>{docKindLabel(doc.effective_kind ?? doc.kind)}</dd></div>
         <div><dt>Status</dt><dd>{humanize(doc.lifecycle_status ?? doc.status ?? "—")}</dd></div>
         <div>
           <dt>Classification</dt>
@@ -83,7 +82,7 @@ function DocumentDetail({
             {doc.classification_confidence != null
               ? `${Math.round(doc.classification_confidence * 100)}%`
               : "—"}
-            {doc.classification_via ? ` · ${doc.classification_via}` : ""}
+            {doc.classification_via ? ` · identified by ${doc.classification_via === "rule" ? "document rules" : doc.classification_via === "llm" ? "AI reading" : "fallback"}` : ""}
           </dd>
         </div>
         {doc.entity_name && <div><dt>Entity</dt><dd>{doc.entity_name}</dd></div>}
@@ -94,15 +93,13 @@ function DocumentDetail({
       )}
       {state === "none" && (
         <p className="doc-detail__hint">
-          No extraction yet — this document has not been parsed, or parsing
-          produced no payload.
+          Not read yet — this document has not been analysed, or reading it produced nothing usable.
         </p>
       )}
       {state === "ready" && (
         <>
           <p className="doc-detail__hint">
-            {blocks.length} text block{blocks.length === 1 ? "" : "s"} ·{" "}
-            {tables.length} table{tables.length === 1 ? "" : "s"} extracted
+            Read as {blocks.length} text section{blocks.length === 1 ? "" : "s"}{tables.length ? ` and ${tables.length} table${tables.length === 1 ? "" : "s"}` : ""} — financial tables are shown as tables below.
           </p>
           {markdown ? (
             <div className="doc-detail__md">
@@ -173,7 +170,7 @@ export function DocumentList({
             >
               <span className="doc-row__name">{d.filename ?? "document"}</span>
               <span className="fany-badge fany-badge--neutral">
-                {humanize(d.effective_kind ?? d.kind ?? "other")}
+                {docKindLabel(d.effective_kind ?? d.kind)}
               </span>
               <span className="doc-row__status">
                 {humanize(d.lifecycle_status ?? d.status ?? "")}
