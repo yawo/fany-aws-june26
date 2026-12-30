@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS deals (
 	created_at TIMESTAMP WITH TIME ZONE NOT NULL, 
 	completed_at TIMESTAMP WITH TIME ZONE, 
 	PRIMARY KEY (id), 
+	CONSTRAINT uq_deals_ulid UNIQUE (ulid), 
 	CONSTRAINT ck_deals_status CHECK (status IN ('pending','in_progress','completed'))
 );
 
@@ -52,6 +53,7 @@ CREATE TABLE IF NOT EXISTS documents (
 	corrected_kind VARCHAR(32), 
 	classification_via VARCHAR(16), 
 	PRIMARY KEY (id), 
+	CONSTRAINT uq_documents_ulid UNIQUE (ulid), 
 	CONSTRAINT uq_documents_deal_sha256 UNIQUE (deal_id, sha256), 
 	FOREIGN KEY(deal_id) REFERENCES deals (ulid), 
 	FOREIGN KEY(superseded_by_ulid) REFERENCES documents (ulid)

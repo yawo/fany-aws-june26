@@ -47,3 +47,29 @@ def test_no_migration_indexes_a_table_it_only_altered_if_exists() -> None:
                 assert f"to_regclass('{table}')" in before, (
                     f"{path.name}: index on {table} without existence guard"
                 )
+
+
+def test_009_ensures_auth_tables_idempotently() -> None:
+    """Live 30 Dec 2026: initdb aborted before auth_schema.sql, so the
+    GCP VM had no users table and Google callback 500'd. 009 must create
+    every auth table the repository queries, idempotently."""
+    sql = _sql("009_auth_tables_ensure.py")
+    assert 'down_revision: str | None = "008"' in sql
+    for table in ("users", "sessions", "password_resets", "user_mfa"):
+        assert f"CREATE TABLE IF NOT EXISTS {table}" in sql, table
+    assert "ON CONFLICT (id) DO NOTHING" in sql  # seed is idempotent
+    assert "'disabled'" in sql  # startup script disables seeded analyst
+    # sso_configurations only when organizations exists (admin-owned FK).
+    assert "to_regclass('organizations') IS NOT NULL" in sql
+
+
+def test_ingestion_init_ulid_unique_before_foreign_keys() -> None:
+    """documents self-FK references ulid: the unique constraint must be
+    inline in CREATE TABLE, not a later index, or initdb aborts and
+    every subsequent init script (auth included) never runs."""
+    init = VERSIONS.parents[1] / "init" / "01-ingestion_schema.sql"
+    sql = init.read_text(encoding="utf-8")
+    for table in ("deals", "documents"):
+        block = re.search(rf"CREATE TABLE IF NOT EXISTS {table} \((.*?)\)\s*;", sql, re.S)
+        assert block, table
+        assert f"CONSTRAINT uq_{table}_ulid UNIQUE (ulid)" in block.group(1), table
