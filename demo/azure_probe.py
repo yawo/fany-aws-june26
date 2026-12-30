@@ -36,7 +36,7 @@ def probe_chat() -> str:
     out = chat_complete(
         "fast_extract",
         [{"role": "user", "content": "Reply with the single word: pong"}],
-        max_tokens=16,
+        max_tokens=256,  # reasoning models burn tokens before replying
     )
     if not out.strip():
         raise ValueError("empty chat completion")
@@ -69,10 +69,9 @@ def probe_rerank() -> str:
 
 
 def probe_parse() -> str:
-    from fany_ingestion.extractor import extract_with_cohere_parse
-
     # 1-page PDF generated with PyMuPDF (present in the app image).
     import fitz
+    from fany_ingestion.extractor import extract_with_cohere_parse
 
     doc = fitz.open()
     page = doc.new_page()
@@ -124,7 +123,7 @@ def run_probes(probes: Any = PROBES) -> int:
     for name, fn in probes:
         try:
             detail = fn()
-        except Exception as exc:  # noqa: BLE001 - probe reports, never crashes
+        except Exception as exc:
             failures += 1
             print(f"FAIL {name}: {_err(exc)}")
         else:

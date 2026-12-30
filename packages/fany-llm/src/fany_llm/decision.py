@@ -8,7 +8,7 @@ Configured via the decision capability slot (canonical
 ``AZURE_OPENAI_DECISION_ENDPOINT/_MODEL/_API_KEY`` alias still works).
 
 Honest status: there is **no call site** for decision/JEV in the
-platform yet, and the wire shape below is **unverified live** — the
+platform yet, and the wire shape below follows the documented systemone contract — the
 probe keys available during development were masked/truncated and
 every endpoint returned Azure ``401 invalid subscription key``, so no
 real request/response pair has been observed. The client is therefore
@@ -59,13 +59,20 @@ class DecisionQuestion:
     choices: tuple[str, ...] = ()
 
     def to_wire(self) -> dict[str, Any]:
+        # Documented systemone shape (Microsoft Learn, Decision-1.1):
+        # questions is a MAP id -> {type, instructions, criteria};
+        # choice criteria is a dict option->description, score criteria
+        # an ordered list, noul criteria optional {true,false}. The
+        # previous list-of-{id,question,choices} shape got HTTP 422 live.
         payload: dict[str, Any] = {
-            "id": self.id,
-            "question": self.question,
             "type": self.kind,
+            "instructions": self.question,
         }
         if self.choices:
-            payload["choices"] = list(self.choices)
+            if self.kind == "score":
+                payload["criteria"] = list(self.choices)
+            else:
+                payload["criteria"] = {choice: choice for choice in self.choices}
         return payload
 
 
@@ -102,8 +109,7 @@ def _resolve_slot(slot: ProviderSlot | None) -> ProviderSlot:
         raise DecisionNotConfiguredError(str(exc)) from exc
     if resolved is None:
         raise DecisionNotConfiguredError(
-            "decision slot not configured; set "
-            "FANY_DECISION_BASE_URL/_MODEL/_API_KEY"
+            "decision slot not configured; set " "FANY_DECISION_BASE_URL/_MODEL/_API_KEY"
         )
     return resolved
 
@@ -112,7 +118,7 @@ def _parse_answer(question_id: str, item: Any) -> DecisionAnswer:
     if not isinstance(item, Mapping):
         return DecisionAnswer(id=question_id, value=item)
     value: Any = None
-    for key in ("value", "choice", "answer", "decision", "label"):
+    for key in ("value", "choice", "answer", "decision", "label", "noul", "score"):
         if item.get(key) is not None:
             value = item[key]
             break
@@ -192,17 +198,19 @@ def decide(
     payload = {
         "model": resolved.model,
         "state": state,
-        "questions": [q.to_wire() for q in questions],
+        "questions": {q.id: q.to_wire() for q in questions},
     }
     try:
         with httpx.Client(timeout=timeout, transport=transport) as client:
-            response = client.post(
-                resolved.endpoint(), json=payload, headers=resolved.headers()
-            )
+            response = client.post(resolved.endpoint(), json=payload, headers=resolved.headers())
     except httpx.HTTPError as exc:
         raise DecisionError(f"transport error: {type(exc).__name__}") from exc
     if response.status_code != 200:
-        raise DecisionError(f"HTTP {response.status_code}")
+        # Include a body excerpt: a bare "HTTP 422" hid the schema
+        # error during the live probe. Provider error bodies name the
+        # offending field; they do not echo the API key.
+        excerpt = response.text.strip().replace("\n", " ")[:500]
+        raise DecisionError(f"HTTP {response.status_code}: {excerpt}")
     try:
         data = response.json()
     except Exception as exc:
