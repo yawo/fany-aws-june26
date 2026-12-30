@@ -27,7 +27,7 @@ from fastapi.responses import JSONResponse, Response
 from starlette.middleware.base import RequestResponseEndpoint
 
 from fany_ingestion.classifier import classify
-from fany_ingestion.extractor import extract
+from fany_ingestion.extractor import extract, payload_markdown
 from fany_ingestion.models import DOCUMENT_KINDS
 from fany_ingestion.presidio import anonymise as presidio_anonymise
 from fany_ingestion.registry import DocumentRegistry, serialize_document
@@ -411,6 +411,8 @@ def create_app(registry: DocumentRegistry | None = None) -> FastAPI:
             payload: dict[str, Any] = reg.extraction_payload(document_ulid)
         except KeyError:
             raise HTTPException(404, "extraction not found") from None
+        if not payload.get("markdown"):
+            payload = {**payload, "markdown": payload_markdown(payload)}
         return payload
 
     @app.post("/documents/{document_ulid}/anonymise")

@@ -5,6 +5,7 @@ import {
   type DocumentRef,
   type ExtractionPayload,
 } from "../lib/bff";
+import { Markdown } from "./Markdown";
 
 function docId(d: DocumentRef): string {
   return d.ulid ?? d.document_ulid ?? "";
@@ -50,6 +51,26 @@ function DocumentDetail({
 
   const blocks = (payload?.text_blocks ?? []).map(blockText).filter(Boolean);
   const tables = payload?.tables ?? [];
+  const markdown =
+    payload?.markdown?.trim() ||
+    [
+      ...blocks,
+      ...tables.map((t) => {
+        const rows =
+          t && typeof t === "object" && "rows" in t
+            ? ((t as { rows?: string[][] }).rows ?? [])
+            : [];
+        if (!rows.length) return "";
+        const [head, ...rest] = rows;
+        return [
+          `| ${head.join(" | ")} |`,
+          `| ${head.map(() => "---").join(" | ")} |`,
+          ...rest.map((r) => `| ${r.join(" | ")} |`),
+        ].join("\n");
+      }),
+    ]
+      .filter(Boolean)
+      .join("\n\n");
 
   return (
     <div className="doc-detail">
@@ -83,21 +104,12 @@ function DocumentDetail({
             {blocks.length} text block{blocks.length === 1 ? "" : "s"} ·{" "}
             {tables.length} table{tables.length === 1 ? "" : "s"} extracted
           </p>
-          {blocks.slice(0, 12).map((t, i) => (
-            <p key={i} className="doc-detail__block">{t}</p>
-          ))}
-          {blocks.length > 12 && (
-            <p className="doc-detail__hint">
-              …and {blocks.length - 12} more blocks
-            </p>
-          )}
-          {tables.length > 0 && (
-            <details>
-              <summary>Extracted tables (JSON)</summary>
-              <pre className="doc-detail__json">
-                {JSON.stringify(tables.slice(0, 3), null, 2).slice(0, 6000)}
-              </pre>
-            </details>
+          {markdown ? (
+            <div className="doc-detail__md">
+              <Markdown source={markdown} />
+            </div>
+          ) : (
+            <p className="doc-detail__hint">Extraction produced no readable content.</p>
           )}
         </>
       )}
