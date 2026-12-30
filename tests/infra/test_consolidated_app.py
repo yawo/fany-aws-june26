@@ -55,3 +55,19 @@ def test_base_urls_point_at_the_in_process_servers(monkeypatch) -> None:  # type
 
     assert os.environ["AGENTS_BASE_URL"] == "http://127.0.0.1:8085"
     assert os.environ["RULES_BASE_URL"] == "http://explicit:1"
+
+
+def test_legacy_docker_hostname_base_urls_rewritten_to_loopback(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Old .env files carry http://auth:8093 etc.; those containers are gone."""
+    app_main = _app_main()
+    for prefix, _, _ in [*app_main.SERVICES, app_main.PORTAL]:
+        monkeypatch.delenv(f"{prefix}_BASE_URL", raising=False)
+    monkeypatch.setenv("AUTH_BASE_URL", "http://auth:8093")
+    monkeypatch.setenv("AGENTS_BASE_URL", "http://agents:8085")
+    monkeypatch.setenv("RULES_BASE_URL", "https://rules.example.com")
+    app_main.configure_env()
+    import os
+
+    assert os.environ["AUTH_BASE_URL"] == "http://127.0.0.1:8093"
+    assert os.environ["AGENTS_BASE_URL"] == "http://127.0.0.1:8085"
+    assert os.environ["RULES_BASE_URL"] == "https://rules.example.com"

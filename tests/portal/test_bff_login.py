@@ -59,3 +59,16 @@ def test_google_callback_sets_token_and_redirects(bff) -> None:
 def test_google_callback_missing_code_is_400(bff) -> None:
     resp = bff.get("/auth/google/callback")
     assert resp.status_code == 400
+
+
+def test_google_login_auth_unreachable_is_503_not_500(bff, monkeypatch) -> None:
+    import httpx
+    from fany_portal.clients import AuthClient
+
+    def _boom(self, *, state=None):  # type: ignore[no-untyped-def]
+        raise httpx.ConnectError("Name or service not known")
+
+    monkeypatch.setattr(AuthClient, "google_authorize_location", _boom)
+    resp = bff.get("/auth/google", follow_redirects=False)
+    assert resp.status_code == 503
+    assert resp.json()["detail"] == "auth service unavailable"
