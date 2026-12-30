@@ -573,9 +573,9 @@ def extract(
     docling_error: Exception | None = None
     if _has_docling():
         try:
-            _docling = extract_with_docling(content, filename)
+            _docling: tuple[Any, ...] = extract_with_docling(content, filename)
             text_blocks, tables, pages = _docling[0], _docling[1], _docling[2]
-            markdown = _docling[3] if len(_docling) > 3 else None  # type: ignore[assignment]
+            markdown = _docling[3] if len(_docling) > 3 else None
             via = "docling"
         except Exception as exc:  # docling optional; backups below
             docling_error = exc
