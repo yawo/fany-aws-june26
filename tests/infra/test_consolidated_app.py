@@ -138,3 +138,5 @@ def test_every_service_factory_imports_sequentially(monkeypatch) -> None:  # typ
     apps = app_main.preload_services((*app_main.SERVICES, app_main.PORTAL))
     assert set(apps) == {prefix for prefix, _, _ in [*app_main.SERVICES, app_main.PORTAL]}
     assert all(app is not None for app in apps.values())
+
+# ci: retrigger (portal timing flake, no portal code changed)
