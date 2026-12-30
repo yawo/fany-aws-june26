@@ -14,6 +14,7 @@ a valid (empty) AdjustedFinancials.
 
 from __future__ import annotations
 
+import logging
 import os
 from typing import Annotated, Any, cast
 
@@ -151,6 +152,9 @@ class RunDetailResponse(BaseModel):
     diligence_result: dict[str, Any] | None = None
 
 
+log = logging.getLogger("fany_agents.api")
+
+
 class FindingReviewRequest(BaseModel):
     """DD M5 internal review body (portal-supplied reviewer; never browser).
 
@@ -203,9 +207,22 @@ class _GraphService:
 
         # ponytail: extraction runs inside the agents run (one call, up to 15 min);
         # trigger it on document.extracted instead if runs outgrow that.
-        httpx.post(
-            f"{self._base}/extraction/run", json={"deal_id": deal_id}, timeout=900
-        ).raise_for_status()
+        resp = httpx.post(f"{self._base}/extraction/run", json={"deal_id": deal_id}, timeout=900)
+        resp.raise_for_status()
+        try:
+            body = resp.json()
+        except Exception:
+            body = {}
+        counts = body.get("counts") or {}
+        if not counts.get("line_items"):
+            log.warning(
+                "extraction for deal %s produced 0 line items "
+                "(documents=%s counts=%s errors=%s)",
+                deal_id,
+                body.get("documents"),
+                counts,
+                body.get("errors"),
+            )
         # Every page: one 500-node page silently dropped most of a real deal.
         nodes: dict[str, Any] = {}
         edges: dict[tuple[Any, ...], Any] = {}

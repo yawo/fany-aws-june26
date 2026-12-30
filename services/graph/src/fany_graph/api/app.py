@@ -13,6 +13,7 @@ AGENTS_03 surface (mounted on the same graph service):
 
 from __future__ import annotations
 
+import logging
 import os
 import re
 from datetime import UTC
@@ -38,6 +39,8 @@ from fany_graph.run import (
     get_run_tracker,
 )
 from fany_graph.schema import SCHEMA_VERSION, STATEMENT_KINDS, NodeLabel
+
+log = logging.getLogger("fany_graph.api")
 
 # --------------------------------------------------------------------------- models
 
@@ -125,6 +128,9 @@ class ExtractionRunResponse(BaseModel):
     deal_id: str
     run_id: str
     status: str
+    documents: int = 0
+    counts: dict[str, int] = Field(default_factory=dict)
+    errors: list[str] = Field(default_factory=list)
 
 
 class ExtractionRunProgress(BaseModel):
@@ -539,8 +545,14 @@ def create_app(
                 for doc in body.documents
             ]
         progress = pipeline.run(deal_id, documents=records, run_id=run_id)
+        data = progress.to_dict()
         return ExtractionRunResponse(
-            deal_id=progress.deal_id, run_id=progress.run_id, status=progress.status
+            deal_id=progress.deal_id,
+            run_id=progress.run_id,
+            status=progress.status,
+            documents=data["documents"],
+            counts=data["counts"],
+            errors=data["errors"],
         )
 
     @app.get("/extraction/runs/{run_id}", response_model=ExtractionRunProgress)
@@ -594,14 +606,17 @@ class _HttpDocumentLoader:
                 import json
 
                 data = json.loads(resp.read().decode("utf-8"))
-        except (urllib.error.URLError, OSError, ValueError):
+        except (urllib.error.URLError, OSError, ValueError) as exc:
+            log.warning("document list for deal %s failed: %s", deal_id, exc)
             return []
         docs = data.get("documents", []) if isinstance(data, dict) else []
         return [
             {
                 "document_ulid": d.get("ulid"),
                 "deal_id": d.get("deal_id", deal_id),
-                "kind": d.get("kind", "other"),
+                "kind": d.get("effective_kind") or d.get("kind", "other"),
+                "status": d.get("status") or d.get("lifecycle_status"),
+                "filename": d.get("filename"),
                 "payload": self.load_document(str(d.get("ulid"))),
             }
             for d in docs
@@ -617,7 +632,10 @@ class _HttpDocumentLoader:
         try:
             with urllib.request.urlopen(url, timeout=10) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
-        except (urllib.error.URLError, OSError, ValueError):
+        except (urllib.error.URLError, OSError, ValueError) as exc:
+            # 404 here means async extraction has not landed yet; log it so
+            # a 0-LineItem run is traceable instead of silently empty.
+            log.warning("extraction payload for %s unavailable: %s", document_ulid, exc)
             return {}
         return data if isinstance(data, dict) else {}
 
