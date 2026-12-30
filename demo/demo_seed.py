@@ -280,9 +280,10 @@ def make_xlsx():
         ["164000", "Emprunts", 0, 10400, "detail"],
         ["101000", "Capitaux propres", 0, 15250, "detail"],
         ["467000", "Autres dettes", 0, 5080, "detail"],
-        ["TOTAL", "Total balance", 33840, 35340, "total"],
+        ["TOTAL", "Total balance", 35340, 35340, "total"],
     ]
-    # balance the TB detail sums: debit 33840, credit 35340 -> add 1500 debit line
+    # balance the TB detail sums: debit 33840, credit 35340 -> add 1500 debit
+    # line; stated totals above already include it (35340 = 35340)
     tb.insert(-1, ["486000", "Charges constatees d'avance", 1500, 0, "detail"])
     months = [f"2024-{m:02d}" for m in range(1, 13)]
     rev = [3400, 3500, 3800, 3700, 3900, 4000, 3600, 2900, 4100, 4200, 4300, 4200]
