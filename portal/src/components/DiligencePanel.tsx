@@ -612,6 +612,9 @@ export function DiligencePanel({ dealId, runId }: Props) {
                   {amount ? ` · ${amount}` : ""}
                 </p>
                 {f.description && <p className="diligence-finding__desc">{f.description}</p>}
+                {f.rationale && f.rationale !== f.description && (
+                  <p className="diligence-finding__desc"><strong>Why:</strong> {f.rationale}</p>
+                )}
                 {f.source_refs.length > 0 ? (
                   <ul className="diligence-finding__citations" aria-label="Sources">
                     {f.source_refs.map((r) => (

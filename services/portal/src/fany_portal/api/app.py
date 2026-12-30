@@ -683,6 +683,24 @@ def create_app(
             _deal_scoped(principal, doc["deal_id"])
         return doc
 
+    @app.get("/bff/documents/{document_ulid}/extraction")
+    async def get_document_extraction(
+        principal: Annotated[Principal, Depends(_principal)],
+        document_ulid: str,
+        deal_id: Annotated[str | None, Query()] = None,
+    ) -> dict[str, Any]:
+        """Extraction payload (text blocks/tables) for document detail view."""
+        doc = _ingestion().get_document(document_ulid)
+        real_deal = doc.get("deal_id")
+        if deal_id and real_deal and real_deal != deal_id:
+            raise HTTPException(404, "document not found for this deal")
+        if real_deal:
+            _deal_scoped(principal, str(real_deal))
+        try:
+            return _ingestion().get_extraction(document_ulid)
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(404, "extraction not found") from exc
+
     # ------------------------------------------------------------- checklist
 
     @app.post("/bff/documents/{deal_id}/checklist", status_code=201)

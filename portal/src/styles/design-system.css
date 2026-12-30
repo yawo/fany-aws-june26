@@ -1347,3 +1347,20 @@ body {
 .diligence-citation-link:focus-visible {
   outline: 2px solid var(--border-focus, currentColor); outline-offset: 2px;
 }
+
+/* UX overhaul: document detail + dashboard deal meta */
+.doc-row { border: 1px solid var(--border-default); border-radius: var(--radius-lg); background: var(--bg-surface); }
+.doc-row__head { display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.7rem 0.95rem; background: none; border: none; cursor: pointer; font: inherit; color: var(--text-primary); text-align: left; }
+.doc-row__head:focus-visible { outline: 2px solid var(--border-focus, currentColor); outline-offset: -2px; }
+.doc-row__name { font-weight: 600; font-size: 0.85rem; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-row__status { font-size: 0.72rem; color: var(--text-tertiary); }
+.doc-detail { padding: 0 0.95rem 0.9rem; border-top: 1px solid var(--border-default); }
+.doc-detail__meta { display: flex; flex-wrap: wrap; gap: 1.2rem; margin: 0.7rem 0; }
+.doc-detail__meta dt { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-tertiary); }
+.doc-detail__meta dd { margin: 0.15rem 0 0; font-size: 0.82rem; font-weight: 600; }
+.doc-detail__hint { font-size: 0.78rem; color: var(--text-tertiary); }
+.doc-detail__block { font-size: 0.82rem; line-height: 1.55; color: var(--text-secondary); white-space: pre-wrap; margin: 0.45rem 0; }
+.doc-detail__json { font-size: 0.72rem; overflow-x: auto; background: var(--bg-app); padding: 0.7rem; border-radius: var(--radius-lg); }
+.deal-card__meta { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.45rem; font-size: 0.7rem; color: var(--text-secondary); }
+.deal-card__meta span { border: 1px solid var(--border-default); border-radius: 999px; padding: 0.1rem 0.5rem; }
+@media (max-width: 40rem) { .doc-row__status { display: none; } }

@@ -1,0 +1,177 @@
+import { useEffect, useState } from "react";
+import {
+  getDocumentExtraction,
+  listDocuments,
+  type DocumentRef,
+  type ExtractionPayload,
+} from "../lib/bff";
+
+function docId(d: DocumentRef): string {
+  return d.ulid ?? d.document_ulid ?? "";
+}
+
+function humanize(v: string): string {
+  return v.replace(/_/g, " ");
+}
+
+function blockText(b: unknown): string {
+  if (typeof b === "string") return b;
+  if (b && typeof b === "object" && "text" in b)
+    return String((b as { text?: unknown }).text ?? "");
+  return "";
+}
+
+function DocumentDetail({
+  doc,
+  dealId,
+}: {
+  doc: DocumentRef;
+  dealId: string;
+}) {
+  const [payload, setPayload] = useState<ExtractionPayload | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "none">("loading");
+
+  useEffect(() => {
+    let cancelled = false;
+    setState("loading");
+    getDocumentExtraction(docId(doc), dealId)
+      .then((p) => {
+        if (cancelled) return;
+        setPayload(p);
+        setState("ready");
+      })
+      .catch(() => {
+        if (!cancelled) setState("none");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [doc, dealId]);
+
+  const blocks = (payload?.text_blocks ?? []).map(blockText).filter(Boolean);
+  const tables = payload?.tables ?? [];
+
+  return (
+    <div className="doc-detail">
+      <dl className="doc-detail__meta">
+        <div><dt>Kind</dt><dd>{humanize(doc.effective_kind ?? doc.kind ?? "other")}</dd></div>
+        <div><dt>Status</dt><dd>{humanize(doc.lifecycle_status ?? doc.status ?? "—")}</dd></div>
+        <div>
+          <dt>Classification</dt>
+          <dd>
+            {doc.classification_confidence != null
+              ? `${Math.round(doc.classification_confidence * 100)}%`
+              : "—"}
+            {doc.classification_via ? ` · ${doc.classification_via}` : ""}
+          </dd>
+        </div>
+        {doc.entity_name && <div><dt>Entity</dt><dd>{doc.entity_name}</dd></div>}
+        {doc.period && <div><dt>Period</dt><dd>{doc.period}</dd></div>}
+      </dl>
+      {state === "loading" && (
+        <p className="doc-detail__hint" aria-busy="true">Loading extraction…</p>
+      )}
+      {state === "none" && (
+        <p className="doc-detail__hint">
+          No extraction yet — this document has not been parsed, or parsing
+          produced no payload.
+        </p>
+      )}
+      {state === "ready" && (
+        <>
+          <p className="doc-detail__hint">
+            {blocks.length} text block{blocks.length === 1 ? "" : "s"} ·{" "}
+            {tables.length} table{tables.length === 1 ? "" : "s"} extracted
+          </p>
+          {blocks.slice(0, 12).map((t, i) => (
+            <p key={i} className="doc-detail__block">{t}</p>
+          ))}
+          {blocks.length > 12 && (
+            <p className="doc-detail__hint">
+              …and {blocks.length - 12} more blocks
+            </p>
+          )}
+          {tables.length > 0 && (
+            <details>
+              <summary>Extracted tables (JSON)</summary>
+              <pre className="doc-detail__json">
+                {JSON.stringify(tables.slice(0, 3), null, 2).slice(0, 6000)}
+              </pre>
+            </details>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function DocumentList({
+  dealId,
+  refreshKey,
+}: {
+  dealId: string;
+  refreshKey: number;
+}) {
+  const [docs, setDocs] = useState<DocumentRef[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    listDocuments(dealId)
+      .then((body) => {
+        if (!cancelled) setDocs(body.documents);
+      })
+      .catch((err) => {
+        if (!cancelled)
+          setError(err instanceof Error ? err.message : "Failed to load documents");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [dealId, refreshKey]);
+
+  if (error) return <p role="alert">{error}</p>;
+  if (docs === null)
+    return (
+      <p className="doc-detail__hint" aria-busy="true">Loading documents…</p>
+    );
+  if (docs.length === 0)
+    return (
+      <div className="fany-empty">
+        <p className="fany-empty__text">
+          No documents yet. Upload the annual report, audit opinion and
+          interim accounts to start the diligence.
+        </p>
+      </div>
+    );
+
+  return (
+    <div className="fany-list">
+      {docs.map((d) => {
+        const id = docId(d);
+        const open = openId === id;
+        return (
+          <div key={id} className="doc-row">
+            <button
+              type="button"
+              className="doc-row__head"
+              aria-expanded={open}
+              onClick={() => setOpenId(open ? null : id)}
+            >
+              <span className="doc-row__name">{d.filename ?? "document"}</span>
+              <span className="fany-badge fany-badge--neutral">
+                {humanize(d.effective_kind ?? d.kind ?? "other")}
+              </span>
+              <span className="doc-row__status">
+                {humanize(d.lifecycle_status ?? d.status ?? "")}
+              </span>
+              <span aria-hidden="true">{open ? "▾" : "▸"}</span>
+            </button>
+            {open && <DocumentDetail doc={d} dealId={dealId} />}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

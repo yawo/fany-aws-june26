@@ -49,6 +49,7 @@ class AuthSettings:
         oidc_redirect_uri: str | None = None,
         google_allowed_emails: str | None = None,
         google_allowed_domains: str | None = None,
+        google_default_org_id: str | None = None,
     ) -> None:
         self.jwt_secret = (
             jwt_secret
@@ -101,6 +102,16 @@ class AuthSettings:
             google_allowed_domains
             if google_allowed_domains is not None
             else os.environ.get("FANY_GOOGLE_ALLOWED_DOMAINS", "")
+        )
+        # Allowlisted Google users join this org (default: seeded Fany org,
+        # same client_id as admin/demo deals) so their dashboard is scoped
+        # to real deals instead of an empty personal client_id.
+        self.google_default_org_id = (
+            google_default_org_id
+            if google_default_org_id is not None
+            else os.environ.get(
+                "FANY_GOOGLE_DEFAULT_ORG_ID", "01HK153X000000000000000009"
+            )
         )
 
         self.database_url = (
