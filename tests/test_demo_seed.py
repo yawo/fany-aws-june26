@@ -22,3 +22,25 @@ def test_wait_for_extraction_polls_until_terminal() -> None:
     assert result == {"a.pdf": "extracted"}
 
 # ci: retrigger (EvidencePanel timing flake)
+
+
+def test_xlsx_is_byte_identical_across_runs() -> None:
+    # Ingestion dedupes by sha256 per deal; zip timestamps must not vary,
+    # or every seed rerun stacks another copy of the workbook.
+    import hashlib
+    import io
+    import zipfile
+
+    first, second = demo_seed.make_xlsx(), demo_seed.make_xlsx()
+    assert hashlib.sha256(first).hexdigest() == hashlib.sha256(second).hexdigest()
+    dates = {i.date_time for i in zipfile.ZipFile(io.BytesIO(first)).infolist()}
+    assert dates == {(2024, 1, 1, 0, 0, 0)}
+
+
+def test_audit_and_interim_docs_classify_for_readiness() -> None:
+    from fany_ingestion.classifier import classify
+
+    assert classify(demo_seed.AUDIT_OPINION).kind == "audit_opinion"
+    assert classify(demo_seed.INTERIM).kind == "interim"
+    assert "FICTIF" in demo_seed.AUDIT_OPINION
+    assert "FICTIF" in demo_seed.INTERIM
