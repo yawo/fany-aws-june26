@@ -204,6 +204,46 @@ Projet: cession majoritaire, valorisation visee 8,5x EBITDA reporte.
 """
 
 
+AUDIT_OPINION = """NORDWIND COMPONENTS SAS - Audit opinion (FICTIF / DEMO)
+Rapport de l'auditeur independant - exercice clos le 31 decembre 2024.
+Document fictif de demonstration Fany. Aucune donnee reelle, aucun cabinet reel.
+
+Opinion: a notre avis, les etats financiers presentes donnent une image
+fidele du patrimoine, de la situation financiere et du resultat de la
+societe fictive Nordwind Components SAS pour l'exercice 2024, conformement
+au referentiel comptable francais (PCG). Opinion sans reserve.
+
+Points d'attention de l'auditeur (fictifs):
+- Indemnite d'assurance exceptionnelle de 1 200 kEUR comptabilisee en autres
+  produits d'exploitation: presentation conforme, caractere non recurrent
+  signale en annexe.
+- Creances clients: delai moyen passe a 94 jours; provision de 180 kEUR
+  jugee faible au regard des creances echues a plus de 90 jours (2 150 kEUR).
+- Goodwill de 4 100 kEUR: aucun test de depreciation documente depuis 2022;
+  recommandation de formaliser le test avant toute operation.
+- Bail avec la SCI Nordwind Immo (partie liee): loyer de 980 kEUR, au-dessus
+  de l'estimation de marche citee en annexe (environ 540 kEUR).
+
+Fait a Lyon, le 28 mars 2025. Cabinet fictif: Demo Audit & Associes.
+"""
+
+INTERIM = """NORDWIND COMPONENTS SAS - Interim half-year accounts (FICTIF / DEMO)
+Comptes semestriels au 30 juin 2025, non audites. Document fictif de
+demonstration Fany. Aucune donnee reelle.
+
+Activite du premier semestre 2025: chiffre d'affaires de 23,9 M EUR
+(+4,8% vs premier semestre 2024), EBITDA semestriel de 2,6 M EUR hors
+elements exceptionnels. Le carnet de commandes reste a 13,8 M EUR.
+Tresorerie au 30 juin 2025: 0,9 M EUR. Dette financiere brute: 10,1 M EUR.
+Delai moyen de reglement clients: 97 jours, toujours en degradation;
+creances echues a plus de 90 jours: 2,4 M EUR. Stocks: 7,3 M EUR.
+Aucun element exceptionnel au premier semestre. Le loyer verse a la SCI
+Nordwind Immo reste de 490 kEUR pour le semestre (partie liee).
+Perspectives second semestre: le management maintient son budget, avec un
+risque signale sur le renouvellement du contrat du plus gros client en 2026.
+"""
+
+
 def make_xlsx():
     """Trial balance + monthly PL in the supported reconciliation shape."""
 
@@ -257,7 +297,17 @@ def make_xlsx():
     ]
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr(
+
+        def writestr(name, data):
+            # Fixed timestamp: ingestion dedupes by sha256 per deal, so the
+            # workbook must be byte-identical across seed runs (zip entries
+            # otherwise embed the current time and stack duplicates).
+            info = zipfile.ZipInfo(name, date_time=(2024, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o600 << 16
+            z.writestr(info, data)
+
+        writestr(
             "[Content_Types].xml",
             '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
             '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
@@ -266,25 +316,25 @@ def make_xlsx():
             '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
             '<Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
         )
-        z.writestr(
+        writestr(
             "_rels/.rels",
             '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
         )
-        z.writestr(
+        writestr(
             "xl/workbook.xml",
             '<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
             'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
             '<sheet name="TB" sheetId="1" r:id="rId1"/><sheet name="PL" sheetId="2" r:id="rId2"/></sheets></workbook>',
         )
-        z.writestr(
+        writestr(
             "xl/_rels/workbook.xml.rels",
             '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
             '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/></Relationships>',
         )
-        z.writestr("xl/worksheets/sheet1.xml", sheet(tb))
-        z.writestr("xl/worksheets/sheet2.xml", sheet(pl))
+        writestr("xl/worksheets/sheet1.xml", sheet(tb))
+        writestr("xl/worksheets/sheet2.xml", sheet(pl))
     return buf.getvalue()
 
 
@@ -331,6 +381,16 @@ def main():
         (
             "nordwind_management_presentation.pdf",
             make_pdf(PRESENTATION.splitlines()),
+            "application/pdf",
+        ),
+        (
+            "nordwind_audit_opinion_2024.pdf",
+            make_pdf(AUDIT_OPINION.splitlines()),
+            "application/pdf",
+        ),
+        (
+            "nordwind_interim_h1_2025.pdf",
+            make_pdf(INTERIM.splitlines()),
             "application/pdf",
         ),
         (

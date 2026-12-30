@@ -1,7 +1,7 @@
 # Fany — démo Nordwind Components
 
 Script de démonstration : il crée un deal entièrement fictif
-(« Nordwind Components SAS », société qui n'existe pas), génère trois
+(« Nordwind Components SAS », société qui n'existe pas), génère cinq
 documents synthétiques, les envoie dans Fany et lance un run complet
 avec les cinq workstreams de diligence.
 
@@ -13,11 +13,13 @@ avec les cinq workstreams de diligence.
 
 `demo_seed.py` (Python stdlib only, no dependencies):
 
-1. Generates two synthetic PDFs (annual accounts 2022–2024 with planted
+1. Generates four synthetic PDFs (annual accounts 2022–2024 with planted
    red flags — one-off insurance income, related-party rent above
-   market, rising DSO, untested goodwill — and a management
-   presentation) plus an .xlsx trial balance + monthly P&L in the
-   supported reconciliation shape.
+   market, rising DSO, untested goodwill — a management presentation, an
+   audit opinion and interim half-year accounts, so data-room readiness
+   can unblock) plus an .xlsx trial balance + monthly P&L in the
+   supported reconciliation shape. All documents are byte-identical
+   across runs, so ingestion sha256 dedupe makes reruns idempotent.
 2. Logs in as the seeded admin (password read from
    `/root/fany-admin-password.txt` on the VM, never printed or stored
    in this repo), uploads the documents to deal
