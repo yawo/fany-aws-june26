@@ -49,6 +49,92 @@ class Table:
     caption: str | None = None
 
 
+def _md_cell(value: object) -> str:
+    return str(value if value is not None else "").replace("|", "\\|").replace("\n", " ").strip()
+
+
+def table_to_markdown(rows: list[list[str]], caption: str | None = None) -> str:
+    """One extracted table as a GitHub-flavoured markdown table."""
+    clean = [[_md_cell(c) for c in row] for row in rows if any(str(c).strip() for c in row)]
+    if not clean:
+        return ""
+    width = max(len(r) for r in clean)
+    clean = [r + [""] * (width - len(r)) for r in clean]
+    lines = []
+    if caption:
+        lines += [f"**{_md_cell(caption)}**", ""]
+    lines.append("| " + " | ".join(clean[0]) + " |")
+    lines.append("| " + " | ".join("---" for _ in range(width)) + " |")
+    lines += ["| " + " | ".join(r) + " |" for r in clean[1:]]
+    return "\n".join(lines)
+
+
+def build_markdown(
+    text_blocks: list[TextBlock],
+    tables: list[Table],
+    reconciliation: dict[str, Any] | None = None,
+) -> str:
+    """Readable markdown for the portal: prose + real tables, page by page.
+
+    Cohere parse blocks already carry markdown tables, so tables parsed
+    from the same page are not appended twice.
+    """
+    parts: list[str] = []
+    pages = sorted({b.page for b in text_blocks} | {t.page for t in tables})
+    for page in pages:
+        blocks = [b.text.strip() for b in text_blocks if b.page == page and b.text.strip()]
+        parts.extend(blocks)
+        if any("|---" in b.replace(" ", "") for b in blocks):
+            continue
+        for table in tables:
+            if table.page == page:
+                md = table_to_markdown(table.rows, table.caption)
+                if md:
+                    parts.append(md)
+    if not parts and reconciliation:
+        records = reconciliation.get("records") or []
+        if records:
+            rows = [["Account", "Label", "Period", "Amount"]]
+            for r in records[:200]:
+                if isinstance(r, dict):
+                    rows.append(
+                        [
+                            str(r.get("account") or r.get("account_code") or ""),
+                            str(r.get("label") or r.get("name") or ""),
+                            str(r.get("period") or ""),
+                            str(r.get("amount") if r.get("amount") is not None else ""),
+                        ]
+                    )
+            md = table_to_markdown(rows)
+            if md:
+                parts.append(md)
+    return "\n\n".join(parts)
+
+
+def payload_markdown(payload: dict[str, Any]) -> str:
+    """Markdown for a stored payload, synthesising it for legacy payloads
+    extracted before the markdown field existed."""
+    existing = payload.get("markdown")
+    if isinstance(existing, str) and existing.strip():
+        return existing
+    blocks = [
+        TextBlock(text=str(b.get("text") or ""), page=int(b.get("page") or 1))
+        for b in payload.get("text_blocks") or []
+        if isinstance(b, dict)
+    ]
+    tables = [
+        Table(
+            rows=[[str(c) for c in row] for row in t.get("rows") or []],
+            page=int(t.get("page") or 1),
+            caption=t.get("caption"),
+        )
+        for t in payload.get("tables") or []
+        if isinstance(t, dict)
+    ]
+    recon = payload.get("reconciliation")
+    return build_markdown(blocks, tables, recon if isinstance(recon, dict) else None)
+
+
 @dataclass
 class ExtractionResult:
     text_blocks: list[TextBlock] = field(default_factory=list)
@@ -57,6 +143,9 @@ class ExtractionResult:
     kind: str = "other"
     confidence: float = 0.0
     via: str = "fallback"
+    # Native markdown when the extractor produces it (Docling
+    # export_to_markdown); otherwise synthesised in to_dict().
+    markdown: str | None = None
     # M7 additive key: normalized workbook records + exceptions for .xlsx
     # (and an explicit unsupported-format exception for .xls/.xlsm).
     reconciliation: dict[str, Any] | None = None
@@ -72,6 +161,8 @@ class ExtractionResult:
             "kind": self.kind,
             "confidence": self.confidence,
             "via": self.via,
+            "markdown": self.markdown
+            or build_markdown(self.text_blocks, self.tables, self.reconciliation),
         }
         if self.reconciliation is not None:
             payload["reconciliation"] = self.reconciliation
@@ -143,7 +234,20 @@ def extract_with_docling(
     page_range: tuple[int, int] | None = None,
     force_ocr: bool = False,
 ) -> tuple[list[TextBlock], list[Table], int]:
-    """Docling text blocks + tables (with header rows and captions), page-numbered."""
+    return extract_with_docling_markdown(  # type: ignore[return-value]
+        content, filename, page_range=page_range, force_ocr=force_ocr
+    )
+
+
+def extract_with_docling_markdown(
+    content: bytes,
+    filename: str,
+    *,
+    page_range: tuple[int, int] | None = None,
+    force_ocr: bool = False,
+) -> tuple[list[TextBlock], list[Table], int, str | None]:
+    """Docling text blocks + tables (with header rows and captions), page-numbered,
+    plus Docling's native markdown export (tables stay tables)."""
     from docling_core.types.io import DocumentStream
 
     converter = _docling_converter(force_ocr)
@@ -192,7 +296,12 @@ def extract_with_docling(
             elif len(text) < 90:
                 short = (page_no, text)
     pages = max([b.page for b in blocks] + [t.page for t in tables] + [1])
-    return blocks, tables, pages
+    markdown: str | None = None
+    try:
+        markdown = doc.export_to_markdown() or None
+    except Exception:  # markdown is a display aid, never fatal
+        markdown = None
+    return blocks, tables, pages, markdown
 
 
 # --- Cohere parse backup ----------------------------------------------------
@@ -381,9 +490,7 @@ def extract_with_cohere_parse(
     ext = os.path.splitext(filename.lower())[1]
     if ext == ".pdf":
         try:
-            max_pages = int(
-                os.environ.get("FANY_DOC_PARSE_MAX_PAGES", DOC_PARSE_DEFAULT_MAX_PAGES)
-            )
+            max_pages = int(os.environ.get("FANY_DOC_PARSE_MAX_PAGES", DOC_PARSE_DEFAULT_MAX_PAGES))
         except ValueError:
             max_pages = DOC_PARSE_DEFAULT_MAX_PAGES
         images, total_pages = _render_pdf_pages(content, max(1, max_pages))
@@ -397,9 +504,7 @@ def extract_with_cohere_parse(
     blocks: list[TextBlock] = []
     tables: list[Table] = []
     for page_no, (image, mime) in enumerate(page_images, start=1):
-        markdown = _parse_one_image(
-            resolved, image, mime, transport=transport, sleep=sleep
-        )
+        markdown = _parse_one_image(resolved, image, mime, transport=transport, sleep=sleep)
         blocks.append(TextBlock(text=markdown, page=page_no))
         rows = _parse_markdown_table(markdown)
         if rows:
@@ -438,6 +543,7 @@ def extract(
     tables: list[Table] = []
     pages = 0
     via = "fallback"
+    markdown: str | None = None
 
     # M7: workbooks go through the deterministic reconciliation parser,
     # never Docling guessing. Unknown shape / unsupported extension is
@@ -467,7 +573,9 @@ def extract(
     docling_error: Exception | None = None
     if _has_docling():
         try:
-            text_blocks, tables, pages = extract_with_docling(content, filename)
+            _docling: tuple[Any, ...] = extract_with_docling(content, filename)
+            text_blocks, tables, pages = _docling[0], _docling[1], _docling[2]
+            markdown = _docling[3] if len(_docling) > 3 else None
             via = "docling"
         except Exception as exc:  # docling optional; backups below
             docling_error = exc
@@ -483,6 +591,7 @@ def extract(
     ):
         try:
             text_blocks, tables, pages = extract_with_cohere_parse(content, filename)
+            markdown = None  # blocks already carry Cohere markdown
             via = "cohere_parse_fallback"
             docling_error = None
         except DocParseError as exc:
@@ -515,4 +624,5 @@ def extract(
         kind=kind,
         confidence=confidence,
         via=f"{via}/{classifier_via}",
+        markdown=markdown,
     )

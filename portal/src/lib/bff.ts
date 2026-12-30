@@ -91,6 +91,7 @@ export interface DocumentRef {
 
 export interface ExtractionPayload {
   document_ulid?: string;
+  markdown?: string;
   text_blocks?: { text?: string; page?: number }[] | string[];
   tables?: unknown[];
   [k: string]: unknown;
