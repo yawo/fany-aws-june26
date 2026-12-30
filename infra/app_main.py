@@ -20,9 +20,12 @@ Deferred (not started, off the deploy path): teams, integrations, branding
 
 from __future__ import annotations
 
+import importlib
 import logging
 import os
 import threading
+from collections.abc import Callable
+from typing import Any
 
 #: (env prefix, ASGI import path, loopback port). ``*`` marks an app factory.
 SERVICES: tuple[tuple[str, str, int], ...] = (
@@ -72,32 +75,94 @@ def configure_env() -> None:
     os.environ.setdefault("FANY_SPECIALIST_LLM", "1")
 
 
-def _server(target: str, host: str, port: int) -> object:
+def load_app(target: str) -> Any:
+    """Import one service target and return its ASGI app (calling factories).
+
+    Must only be called sequentially from the main thread before any service
+    thread starts: importing service modules concurrently races on shared
+    packages (``fany_config`` & friends) — one thread sees a partially
+    initialised ``__init__`` (``ImportError: cannot import AnonymiseFinding
+    from fany_config``) or deadlocks on a module lock, the thread dies, and
+    the container stays "healthy" with nothing listening on that port.
+    """
+    factory = target.startswith("*")
+    module_name, _, attr = target.lstrip("*").partition(":")
+    module = importlib.import_module(module_name)
+    app = getattr(module, attr)
+    return app() if factory else app
+
+
+def preload_services(
+    entries: tuple[tuple[str, str, int], ...] = SERVICES,
+) -> dict[str, Any]:
+    """Import every service app sequentially; fail fast on any error.
+
+    An import failure here raises in the main thread, so the process exits
+    non-zero and the container healthcheck/restart policy sees it — instead
+    of a dead daemon thread behind a healthy portal.
+    """
+    apps: dict[str, Any] = {}
+    for prefix, target, _port in entries:
+        apps[prefix] = load_app(target)
+        log.info("loaded %s (%s)", prefix.lower(), target)
+    return apps
+
+
+def _server(app: Any, host: str, port: int) -> Any:
     import uvicorn
 
-    factory = target.startswith("*")
     config = uvicorn.Config(
-        target.lstrip("*"),
+        app,
         host=host,
         port=port,
-        factory=factory,
         log_level=os.environ.get("FANY_LOG_LEVEL", "info").lower(),
     )
     return uvicorn.Server(config)
 
 
+def _run_service(
+    prefix: str,
+    server: Any,
+    *,
+    exit_process: Callable[[int], None] = os._exit,
+) -> None:
+    """Run one service server; a dead service must kill the process.
+
+    Service threads are daemons behind the portal, so an exception (or an
+    unexpected clean return) would otherwise leave a healthy-looking
+    container with a dead port. Log loudly and exit non-zero so Docker
+    marks the container unhealthy and restarts it.
+    """
+    try:
+        server.run()
+    except BaseException:
+        log.exception("service %s crashed; exiting process", prefix.lower())
+        exit_process(1)
+        return
+    log.error("service %s stopped unexpectedly; exiting process", prefix.lower())
+    exit_process(1)
+
+
 def main() -> None:
     configure_env()
-    for prefix, target, port in SERVICES:
-        server = _server(target, "127.0.0.1", port)
-        thread = threading.Thread(target=server.run, name=f"fany-{prefix.lower()}", daemon=True)  # type: ignore[attr-defined]
+    # Sequential preload in the main thread: no concurrent imports, and any
+    # broken service fails the boot visibly instead of dying in a thread.
+    apps = preload_services((*SERVICES, PORTAL))
+    for prefix, _target, port in SERVICES:
+        server = _server(apps[prefix], "127.0.0.1", port)
+        thread = threading.Thread(
+            target=_run_service,
+            args=(prefix, server),
+            name=f"fany-{prefix.lower()}",
+            daemon=True,
+        )
         thread.start()
         log.info("started %s on 127.0.0.1:%d", prefix.lower(), port)
-    _prefix, target, port = PORTAL
+    _prefix, _target, port = PORTAL
     public_port = int(os.environ.get("PORTAL_PORT", port))
     # The portal runs in the main thread: it owns signal handling, and the
     # process exits (taking the daemon service threads with it) when it stops.
-    _server(target, "0.0.0.0", public_port).run()  # type: ignore[attr-defined]
+    _server(apps[PORTAL[0]], "0.0.0.0", public_port).run()
 
 
 if __name__ == "__main__":
