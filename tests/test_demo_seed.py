@@ -20,3 +20,5 @@ def test_wait_for_extraction_polls_until_terminal() -> None:
     ]
     result = demo_seed.wait_for_extraction("tok", fetch=lambda: states.pop(0), sleep=lambda _: None)
     assert result == {"a.pdf": "extracted"}
+
+# ci: retrigger (EvidencePanel timing flake)
