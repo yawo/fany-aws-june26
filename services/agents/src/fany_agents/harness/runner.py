@@ -200,9 +200,7 @@ class AgentsRunner:
                     if isinstance(n, dict) and n.get("label") == "LineItem"
                 ]
                 kinds = sorted({str(n.get("statement_kind") or "?") for n in line_items})
-                canonicals = sorted(
-                    {str(n.get("canonical_ifrs") or "?") for n in line_items}
-                )[:10]
+                canonicals = sorted({str(n.get("canonical_ifrs") or "?") for n in line_items})[:10]
                 error = (
                     "no specialist dispatched: plan matched no line item "
                     f"({len(line_items)} LineItem nodes, statement_kinds={kinds}, "
