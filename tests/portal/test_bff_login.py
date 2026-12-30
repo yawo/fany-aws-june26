@@ -63,7 +63,6 @@ def test_google_callback_missing_code_is_400(bff) -> None:
 
 def test_google_login_auth_unreachable_is_503_not_500(bff, monkeypatch) -> None:
     import httpx
-
     from fany_portal.clients import AuthClient
 
     def _boom(self, *, state=None):  # type: ignore[no-untyped-def]

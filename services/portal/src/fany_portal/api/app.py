@@ -21,7 +21,8 @@ import asyncio
 import logging
 import os
 from collections import deque
-from typing import Annotated, Any, Literal, cast
+from collections.abc import Callable
+from typing import Annotated, Any, Literal, TypeVar, cast
 
 import httpx
 from fany_config import AuditEvent, AuditEventType, DealMode, FindingStatus, ScreeningPolicy
@@ -398,14 +399,14 @@ def create_app(
             app.state.auth_client = AuthClient(_settings().auth_base_url)
         return app.state.auth_client  # type: ignore[no-any-return]
 
-    def _auth_call(fn):  # type: ignore[no-untyped-def]
+    _T = TypeVar("_T")
+
+    def _auth_call(fn: Callable[[], _T]) -> _T:
         """Auth upstream unreachable -> clean 503, never a bare 500."""
         try:
             return fn()
         except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
-            raise HTTPException(
-                status_code=503, detail="auth service unavailable"
-            ) from exc
+            raise HTTPException(status_code=503, detail="auth service unavailable") from exc
 
     def _billing() -> BillingClient:
         if app.state.billing_client is None:
