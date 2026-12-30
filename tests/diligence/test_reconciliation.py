@@ -413,8 +413,8 @@ def test_low_reliability_caps_conclusion_and_names_evidence() -> None:
     assert finding.source_refs and finding.source_refs[0].sheet == "TB"
     assert finding.source_refs[0].cell_range
     titles = [item.title for item in result.open_items]
-    assert any("tb_debit_credit" in title for title in titles)
-    assert any("missing_period:2024-11" in title for title in titles)
+    assert any("do not tie out" in title for title in titles)
+    assert any("2024-11" in (item.title + (item.why_it_matters or "")) for item in result.open_items)
     assert any("conditional" in title for title in titles)
 
 

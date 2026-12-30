@@ -154,7 +154,9 @@ def _reconciliation_gate(
         open_items.append(
             OpenItem(
                 id=deterministic_id(run_id, "open", "reconciliation", check.check_id),
-                title="Explain why these figures do not tie out",
+                title=f"Explain why these figures do not tie out ({check.period})"
+                if check.period
+                else "Explain why these figures do not tie out",
                 why_it_matters=check.exception
                 or "Until the difference is explained, figures built on this workbook cannot be trusted.",
                 blocking_workstreams=[WorkstreamId.DATA_ROOM, WorkstreamId.FINANCIAL_DD],
