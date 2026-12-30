@@ -111,8 +111,8 @@ PY
   # compose the hosts are service names and the password is the one above.
   sed -i "s/fany_dev_password/$PG_PASS/g; s/@localhost:/@postgres:/g" infra/.env
   set_env FALKORDB_URL "redis://falkordb:6379/0"
-  set_env REDIS_URL "redis://redis:6379/0"
-  set_env FANY_REDIS_URL "redis://redis:6379/0"
+  set_env REDIS_URL "redis://fany-redis:6379/0"
+  set_env FANY_REDIS_URL "redis://fany-redis:6379/0"
   set_env MINIO_ENDPOINT "minio:9000"
   set_env DOCUMENT_ENCRYPTION_KEY "$(openssl rand -base64 32)"
   set_env AUTH_JWT_SECRET "$(rand)$(rand)"

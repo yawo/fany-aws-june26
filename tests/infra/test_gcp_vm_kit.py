@@ -242,3 +242,15 @@ def test_worker_extraction_capacity() -> None:
     arq = (REPO_ROOT / "infra" / "arq_worker.py").read_text()
     assert "ingestion_extract_document" in arq
     assert "max_jobs" in arq and "job_timeout" in arq
+
+
+def test_redis_url_uses_container_name_alias() -> None:
+    """Live 30 Dec 2026: 'connecting to redis:6379 Name or service not
+    known' in app logs; pin redis URLs to the fany-redis container_name
+    alias in the GCP override (app + worker) and generated .env."""
+    override = OVERRIDE.read_text()
+    assert override.count("redis://fany-redis:6379/0") >= 6
+    assert "redis://redis:6379" not in override
+    script = SCRIPT.read_text()
+    assert 'set_env REDIS_URL "redis://fany-redis:6379/0"' in script
+    assert 'set_env FANY_REDIS_URL "redis://fany-redis:6379/0"' in script
