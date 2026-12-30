@@ -205,3 +205,18 @@ def test_reboot_healthcheck_windows_and_up_retry() -> None:
     # dependency that turns healthy seconds after its window closes.
     assert "retrying once in 30s" in script
     assert script.count('"${COMPOSE[@]}" up -d') == 2
+
+
+def test_rebuild_when_checkout_changed() -> None:
+    script = SCRIPT.read_text()
+    # Builds must not be gated on the first-boot marker alone: a reset
+    # pulls new master, and without a rebuild the old image keeps
+    # running merged-away code (observed live 30 Dec 2026, PR #32).
+    assert '[ ! -f "$MARKER" ] && NEED_BUILD=1' in script
+    assert '[ "$HEAD_SHA" != "$BUILT_SHA" ] && NEED_BUILD=1' in script
+    assert 'if [ "$NEED_BUILD" = 1 ]; then' in script
+    assert 'if [ ! -f portal/dist/index.html ] || [ "$NEED_BUILD" = 1 ]' in script
+    # Built SHA recorded only at the end (after build + up + health),
+    # so a failed build retries next boot despite unchanged HEAD.
+    assert script.index(".deploy-built-sha") < script.index("building app image")
+    assert script.rindex(".deploy-built-sha") > script.index("app healthy")

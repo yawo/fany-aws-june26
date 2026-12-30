@@ -72,6 +72,18 @@ fi
 cd "$APP_DIR"
 git fetch origin "$BRANCH" && git reset --hard "origin/$BRANCH" || \
   echo "WARN: git update failed, continuing with checkout as-is"
+# Rebuild when the checkout moved since the last successful build.
+# Gating builds on the first-boot marker alone meant merged fixes
+# were pulled on reset but never built, so the old image kept
+# running (observed 30 Dec 2026, PR #32). The built-SHA file is
+# written only after build + compose up succeed, so a failed build
+# retries next boot even though HEAD no longer changes.
+HEAD_SHA="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
+BUILT_SHA="$(cat "$APP_DIR/.deploy-built-sha" 2>/dev/null || true)"
+NEED_BUILD=0
+[ ! -f "$MARKER" ] && NEED_BUILD=1
+[ "$HEAD_SHA" != "$BUILT_SHA" ] && NEED_BUILD=1
+echo "checkout $HEAD_SHA built ${BUILT_SHA:-<none>} need_build=$NEED_BUILD"
 
 # --- generate infra/.env once; never overwrite (secrets live only here) ---
 if [ ! -f infra/.env ]; then
@@ -161,7 +173,7 @@ EOF
 fi
 
 # --- portal SPA build (node in a container; nothing installed on host) ---
-if [ ! -f portal/dist/index.html ] || [ ! -f "$MARKER" ]; then
+if [ ! -f portal/dist/index.html ] || [ "$NEED_BUILD" = 1 ]; then
   echo "building portal SPA"
   docker run --rm -v "$APP_DIR/portal:/app" -w /app node:22-slim \
     sh -c "npm ci && npm run build"
@@ -172,8 +184,8 @@ fi
 # into pulling it from Docker Hub (pull access denied) and aborts.
 # Marker is only touched at the very end, after health + migrations +
 # admin password, so a failed first boot retries fully on re-run. ---
-if [ ! -f "$MARKER" ]; then
-  echo "first boot: building app image (Docling/torch layer is large, be patient)"
+if [ "$NEED_BUILD" = 1 ]; then
+  echo "building app image for $HEAD_SHA (layer cache makes small changes fast)"
   "${COMPOSE[@]}" build app
 fi
 # Retry once on dependency failure: on reboot a data store can still
@@ -224,5 +236,6 @@ SQL
   echo "admin password generated -> /root/fany-admin-password.txt (root only)"
 fi
 
+printf '%s\n' "$HEAD_SHA" >"$APP_DIR/.deploy-built-sha"
 touch "$MARKER"
 echo "=== fany deploy done $(date -Is) domain=${DOMAIN:-<vm-ip>} ==="
