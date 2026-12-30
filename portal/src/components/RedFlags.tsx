@@ -9,6 +9,7 @@ import {
   type RejectionReason,
 } from "../lib/bff";
 import { confidenceBand } from "../lib/format";
+import TechCode from "./TechCode";
 import { categoryInfo, categoryLabel, cleanMessage } from "../lib/labels";
 import { useToast } from "../hooks/useToast";
 
@@ -131,7 +132,7 @@ export function RedFlags({ dealId, analystId }: Props) {
             >
               <div className="flex items-center justify-between">
                 <span className="font-medium">
-                  {flag.category ? categoryLabel(flag.category) : "Point to verify"}
+                  {flag.category ? categoryLabel(flag.category) : "Point to verify"}<TechCode code={flag.category ?? flag.rule_id} />
                 </span>
                 {flag.materiality && (
                   <span className="text-xs px-2 py-0.5 rounded bg-red-100 text-red-800">

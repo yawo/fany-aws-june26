@@ -1023,3 +1023,4 @@ button.bridge-panel__step {
     scroll-behavior: auto !important;
   }
 }
+.fany-tech-code { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 0.72em; font-weight: 400; color: var(--text-tertiary); letter-spacing: -0.01em; }
