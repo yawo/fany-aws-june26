@@ -22,6 +22,7 @@ import {
   type WorkstreamId,
 } from "../lib/bff";
 import { confidenceBand } from "../lib/format";
+import { categoryInfo, categoryLabel, cleanMessage, docKindLabel, findingTitle, gradeLabel, readinessLabel, reliabilityLabel, reliabilityMeaning, statusLabel, workstreamLabel, WORKSTREAM_INFO } from "../lib/labels";
 import { useToast } from "../hooks/useToast";
 
 interface Props {
@@ -30,13 +31,9 @@ interface Props {
   runId?: string | null;
 }
 
-const WORKSTREAMS: { id: WorkstreamId; label: string }[] = [
-  { id: "data_room", label: "Data room" },
-  { id: "financial_dd", label: "Financial DD" },
-  { id: "commercial_dd", label: "Commercial DD" },
-  { id: "lbo_review", label: "LBO review" },
-  { id: "spa_review", label: "SPA review" },
-];
+const WORKSTREAMS: { id: WorkstreamId; label: string }[] = (
+  ["data_room", "financial_dd", "commercial_dd", "lbo_review", "spa_review"] as WorkstreamId[]
+).map((id) => ({ id, label: workstreamLabel(id) }));
 
 const REVIEW_STATUSES = [
   "proposed",
@@ -47,9 +44,7 @@ const REVIEW_STATUSES = [
   "not_assessed",
 ];
 
-function humanize(value: string): string {
-  return value.replace(/_/g, " ");
-}
+const humanize = statusLabel;
 
 function statusBadge(status: string): string {
   if (
@@ -97,7 +92,7 @@ function sortOpenItems(list: DiligenceOpenItem[]): DiligenceOpenItem[] {
 }
 
 function wsLabel(id: string): string {
-  return WORKSTREAMS.find((w) => w.id === id)?.label ?? humanize(id);
+  return workstreamLabel(id);
 }
 
 /** Plain-text seller request list (copy only — nothing is sent). */
@@ -145,11 +140,11 @@ function citation(ref: DiligenceSourceRef): string {
         : ref.sheet
           ? `${ref.sheet}!${ref.cell_range ?? ""}`
           : "";
-    return `document ${ref.document_id ?? ""} ${loc}`.trim();
+    return `Source document${loc ? `, ${loc}` : ""}`;
   }
   if (ref.kind === "external") return ref.external_title ?? ref.external_url ?? "external";
   if (ref.kind === "assumption") return `assumption: ${ref.label ?? ""}`;
-  return ref.label ?? ref.document_id ?? ref.id;
+  return cleanMessage(ref.label) || "Source";
 }
 
 function amountLabel(f: DiligenceFinding): string | null {
@@ -282,8 +277,8 @@ export function DiligencePanel({ dealId, runId }: Props) {
       push(
         "success",
         outcome.changed
-          ? `Finding ${status} — recorded in audit trail`
-          : `Finding already ${status}`,
+          ? `Finding ${statusLabel(status).toLowerCase()} — recorded in the audit trail`
+          : `Finding already ${statusLabel(status).toLowerCase()}`,
       );
       await load();
     } catch (err) {
@@ -334,15 +329,19 @@ export function DiligencePanel({ dealId, runId }: Props) {
         }}
       >
         <span style={{ fontSize: "0.82rem", color: "var(--text-secondary)" }}>
-          Conclusion{" "}
+          Overall conclusion{" "}
           <span className={statusBadge(result.conclusion_status)}>
-            {humanize(result.conclusion_status)}
+            {statusLabel(result.conclusion_status)}
           </span>{" "}
-          · reliability{" "}
-          <strong>
-            {humanize(result.reconciliation_assessment?.reliability ?? "not_assessed")}
+          · figures reliability{" "}
+          <strong title={reliabilityMeaning(result.reconciliation_assessment?.reliability ?? "not_assessed")}>
+            {reliabilityLabel(result.reconciliation_assessment?.reliability ?? "not_assessed")}
           </strong>{" "}
-          · {openItems.length} open item{openItems.length === 1 ? "" : "s"}
+          · {openItems.length} item{openItems.length === 1 ? "" : "s"} still to resolve
+          <span className="diligence-finding__meta" style={{ display: "block", marginTop: "0.25rem" }}>
+            {reliabilityMeaning(result.reconciliation_assessment?.reliability ?? "not_assessed")}{" "}
+            Only findings you accept become conclusions.
+          </span>
         </span>
         <button type="button" className="fany-btn fany-btn--ghost fany-btn--sm" onClick={() => void load()}>
           Refresh
@@ -372,11 +371,12 @@ export function DiligencePanel({ dealId, runId }: Props) {
               <header>
                 <strong>{label}</strong>
                 <span className={statusBadge(status)}>
-                  {notEnabled ? "not enabled" : humanize(status)}
+                  {notEnabled ? "Not enabled" : humanize(status)}
                 </span>
               </header>
+              <p className="diligence-ws__reason">{WORKSTREAM_INFO[id]?.checks}</p>
               {stage?.reason && !notEnabled && (
-                <p className="diligence-ws__reason">{stage.reason}</p>
+                <p className="diligence-ws__reason">{cleanMessage(stage.reason)}</p>
               )}
               {notEnabled && (
                 <p className="diligence-ws__reason">
@@ -386,18 +386,18 @@ export function DiligencePanel({ dealId, runId }: Props) {
               <dl>
                 <div>
                   <dt>Conclusion</dt>
-                  <dd>{humanize(conclusionFor(result, id))}</dd>
+                  <dd>{statusLabel(conclusionFor(result, id))}</dd>
                 </div>
                 <div>
                   <dt>Reliability</dt>
-                  <dd>{humanize(reliabilityFor(result, id))}</dd>
+                  <dd>{reliabilityFor(result, id) === "—" ? "—" : reliabilityLabel(reliabilityFor(result, id))}</dd>
                 </div>
                 <div>
                   <dt>Findings</dt>
                   <dd>
                     {wsFindings.length}
                     {byStatus.length > 0 &&
-                      ` (${byStatus.map((x) => `${x.n} ${humanize(x.s)}`).join(", ")})`}
+                      ` (${byStatus.map((x) => `${x.n} ${statusLabel(x.s).toLowerCase()}`).join(", ")})`}
                   </dd>
                 </div>
                 <div>
@@ -415,7 +415,7 @@ export function DiligencePanel({ dealId, runId }: Props) {
           Data room readiness{" "}
           {readiness && (
             <span className={statusBadge(readiness.readiness)}>
-              {humanize(readiness.readiness)}
+              {readinessLabel(readiness.readiness)}
             </span>
           )}
         </h3>
@@ -428,7 +428,7 @@ export function DiligencePanel({ dealId, runId }: Props) {
           <p className="diligence-finding__meta">
             Readiness unavailable — run conclusion above still applies
             {result.ingestion_assessment?.readiness
-              ? ` (run readiness: ${humanize(String(result.ingestion_assessment.readiness))})`
+              ? ` (at run time: ${readinessLabel(String(result.ingestion_assessment.readiness))})`
               : ""}
             .
           </p>
@@ -438,7 +438,7 @@ export function DiligencePanel({ dealId, runId }: Props) {
             <ul className="diligence-readiness">
               {(readiness.groups ?? []).map((g) => (
                 <li key={g.group}>
-                  <span>{humanize(g.group)}</span>
+                  <span>{workstreamLabel(g.group) === g.group ? statusLabel(g.group) : g.group === "annual_report" || g.group === "audit_opinion" || g.group === "interim" ? ({annual_report:"Annual report",audit_opinion:"Audit opinion",interim:"Interim accounts"} as Record<string,string>)[g.group] : statusLabel(g.group)}</span>
                   <span className={statusBadge(g.status)}>
                     {humanize(g.status)}
                     {g.status === "present" &&
@@ -451,14 +451,13 @@ export function DiligencePanel({ dealId, runId }: Props) {
               <p className="diligence-finding__meta">
                 Missing periods:{" "}
                 {(readiness.missing_periods ?? [])
-                  .map((m) => `${humanize(m.group)} ${m.period}`)
+                  .map((m) => `${docKindLabel(m.group)} ${m.period}`)
                   .join(", ")}
               </p>
             )}
             <p className="diligence-finding__meta">
               {readiness.counts?.documents ?? 0} documents ·{" "}
-              {readiness.counts?.unknown_classifications ?? 0} unknown
-              classification
+              {readiness.counts?.unknown_classifications ?? 0} unclassified document
               {(readiness.counts?.unknown_classifications ?? 0) === 1 ? "" : "s"} ·{" "}
               {readiness.counts?.review_required ?? 0} review required ·{" "}
               {readiness.counts?.failed ?? 0} extraction failed
@@ -515,7 +514,7 @@ export function DiligencePanel({ dealId, runId }: Props) {
               return (
                 <li key={i.id} className="diligence-open-item">
                   <div className="diligence-finding__head">
-                    <strong>{i.title}</strong>
+                    <strong>{cleanMessage(i.title)}</strong>
                     <span className={statusBadge(i.status)}>
                       {humanize(i.status)}
                     </span>
@@ -526,10 +525,10 @@ export function DiligencePanel({ dealId, runId }: Props) {
                     )}
                   </div>
                   {i.why_it_matters && (
-                    <p className="diligence-finding__desc">{i.why_it_matters}</p>
+                    <p className="diligence-finding__desc"><strong>Why it matters:</strong> {cleanMessage(i.why_it_matters)}</p>
                   )}
                   <p className="diligence-finding__meta">
-                    Owner: {i.owner ?? "unassigned"}
+                    Owner: {i.owner ? cleanMessage(i.owner) : "not assigned yet"}
                     {related.length > 0 &&
                       ` · linked finding: ${related.join(", ")}`}
                   </p>
@@ -590,31 +589,33 @@ export function DiligencePanel({ dealId, runId }: Props) {
             return (
               <li key={f.id} className="diligence-finding">
                 <div className="diligence-finding__head">
-                  <strong>{f.title}</strong>
+                  <strong title={f.title}>{findingTitle(f.title, f.category)}</strong>
                   <span className={statusBadge(f.status)}>{humanize(f.status)}</span>
                   <span
                     className="fany-badge fany-badge--neutral"
                     title="Evidence support grade (B precise citation, C system-only, D uncited)"
                   >
-                    Grade {f.support_grade ?? "—"}
+                    {gradeLabel(f.support_grade)}
                   </span>
                   {f.is_material && (
                     <span className="fany-badge fany-badge--warning">Material</span>
                   )}
                 </div>
                 <p className="diligence-finding__meta">
-                  {WORKSTREAMS.find((w) => w.id === f.workstream)?.label ?? f.workstream}
+                  {workstreamLabel(f.workstream)}
                   {" · "}
-                  {humanize(f.category)}
+                  <span title={f.category}>{categoryLabel(f.category)}</span>
                   {f.entity ? ` · ${f.entity}` : ""}
                   {f.period ? ` · ${f.period}` : ""}
                   {` · confidence ${confidenceBand(f.confidence)}`}
                   {amount ? ` · ${amount}` : ""}
                 </p>
-                {f.description && <p className="diligence-finding__desc">{f.description}</p>}
-                {f.rationale && f.rationale !== f.description && (
-                  <p className="diligence-finding__desc"><strong>Why:</strong> {f.rationale}</p>
+                <p className="diligence-finding__desc"><strong>What we checked:</strong> {categoryInfo(f.category).checked}</p>
+                {f.description && cleanMessage(f.description) && (
+                  <p className="diligence-finding__desc"><strong>What we found:</strong> {cleanMessage(f.description)}</p>
                 )}
+                <p className="diligence-finding__desc"><strong>Why it matters:</strong> {categoryInfo(f.category).why}</p>
+                <p className="diligence-finding__desc"><strong>Next step:</strong> {categoryInfo(f.category).next}</p>
                 {f.source_refs.length > 0 ? (
                   <ul className="diligence-finding__citations" aria-label="Sources">
                     {f.source_refs.map((r) => (
@@ -639,7 +640,7 @@ export function DiligencePanel({ dealId, runId }: Props) {
                 )}
                 {f.status === "disputed" && (
                   <p className="diligence-finding__hint">
-                    Disputed — conclusion capped at partial until resolved.
+                    You disputed this — the overall conclusion stays “partly complete” until it is resolved.
                   </p>
                 )}
                 {f.reviewer && (
@@ -652,7 +653,7 @@ export function DiligencePanel({ dealId, runId }: Props) {
                   <input
                     type="text"
                     className="fany-input"
-                    placeholder="Reviewer note (required to accept without rationale)…"
+                    placeholder="Your note (required to accept without evidence)…"
                     aria-label={`Reviewer note for ${f.title}`}
                     value={notes[f.id] ?? ""}
                     onChange={(e) =>

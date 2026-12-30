@@ -17,7 +17,7 @@ vi.mock("../lib/bff", async () => {
       completed: 1,
       credits_used: 3,
       credits_remaining: 7,
-      license_tier: "professional",
+      license_tier: "Professional",
       generated_at: "2026-01-01T00:00:00Z",
       degraded: [],
     })),
@@ -63,7 +63,7 @@ vi.mock("../lib/bff", async () => {
     })),
     dashboardUsage: vi.fn(async () => ({
       principal_id: "analyst-1",
-      license_tier: "professional",
+      license_tier: "Professional",
       deals_this_quarter: 2,
       deals_included: 10,
       overage_deals: 0,
@@ -102,14 +102,14 @@ describe("Dashboard", () => {
       expect(dashboardUsage).toHaveBeenCalled();
     });
     expect(screen.getByText("3")).toBeInTheDocument();
-    expect(screen.getByText("professional")).toBeInTheDocument();
+    expect(screen.getByText("Professional")).toBeInTheDocument();
   });
 
   it("renders the deal pipeline column with the EBITDA delta", async () => {
     setup();
     // "Acme GmbH" appears in both the pipeline card and the recent-analyses
     // list, so scope to the in-progress pipeline column.
-    const col = await screen.findByLabelText("Pipeline in_progress");
+    const col = await screen.findByLabelText("Pipeline In progress");
     expect(col).toHaveTextContent("Acme GmbH");
     expect(col).toHaveTextContent(/EBITDA Δ \+10\.0%/);
   });
@@ -134,7 +134,7 @@ describe("Dashboard", () => {
   it("opens a deal (no ULID typing) by clicking a pipeline card", async () => {
     const onSelectDeal = vi.fn();
     setup(undefined, undefined, onSelectDeal);
-    const col = await screen.findByLabelText("Pipeline in_progress");
+    const col = await screen.findByLabelText("Pipeline In progress");
     const card = within(col).getByText("Acme GmbH").closest("button");
     expect(card).toBeTruthy();
     fireEvent.click(card!);

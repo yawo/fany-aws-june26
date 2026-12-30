@@ -47,3 +47,37 @@ def test_workbook_reconciliation_markdown():
         },
     )
     assert "| 701000 | Ventes | 2024 | 45600 |" in md
+
+
+def test_legacy_flat_nordwind_payload_renders_statement_tables():
+    # Exact live shape: Docling flattened the borderless Nordwind
+    # statement into one paragraph block, tables=[], and PR #47 stored
+    # that flat text as markdown. It must render as a table now.
+    flat = (
+        "COMPTE DE RESULTAT (en milliers d'euros, kEUR) 2022 2023 2024 "
+        "Chiffre d'affaires net 38 400 42 100 45 600 "
+        "Production stockee 210 340 890 "
+        "EBITDA reporte 4 280 4 980 6 815 "
+        "Resultat net 1 720 2 140 3 310 "
+        "Notes annexes: EBITDA inclut une indemnite d'assurance."
+    )
+    legacy = {
+        "markdown": flat,
+        "text_blocks": [{"text": flat, "page": 1}],
+        "tables": [],
+    }
+    md = payload_markdown(legacy)
+    assert "|  | 2022 | 2023 | 2024 |" in md
+    assert "| Chiffre d'affaires net | 38 400 | 42 100 | 45 600 |" in md
+    assert "| EBITDA reporte | 4 280 | 4 980 | 6 815 |" in md
+
+
+def test_aligned_text_statement_renders_table():
+    aligned = (
+        "COMPTE DE RESULTAT\n"
+        "                               2022      2023      2024\n"
+        "Chiffre d'affaires net       38 400    42 100    45 600\n"
+        "EBITDA reporte                4 280     4 980     6 815\n"
+    )
+    md = payload_markdown({"text_blocks": [{"text": aligned, "page": 1}], "tables": []})
+    assert "| EBITDA reporte | 4 280 | 4 980 | 6 815 |" in md

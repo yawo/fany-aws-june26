@@ -19,7 +19,7 @@ describe("EvidencePanel", () => {
     (getEvidence as ReturnType<typeof vi.fn>).mockResolvedValue({
       adjustment_id: "adj1",
       deal_id: "d1",
-      rule_id: "cfi.lease.capitalisation",
+      rule_id: "lease capitalisation",
       rule_version: "1.0.0",
       confidence: 0.9,
       source_refs: [
@@ -32,7 +32,7 @@ describe("EvidencePanel", () => {
     render(<EvidencePanel adjustmentId="adj1" dealId="d1" />);
 
     await waitFor(() =>
-      expect(screen.getByText("cfi.lease.capitalisation")).toBeInTheDocument(),
+      expect(screen.getByText("lease capitalisation")).toBeInTheDocument(),
     );
     expect(screen.getByText("90%")).toBeInTheDocument();
     // The source page is fetched WITH auth (not a raw <img src> that would 401)

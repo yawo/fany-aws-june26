@@ -347,8 +347,8 @@ def test_e2e_financial_dd_acceptance_scenario() -> None:
     assert recon_row.status == "proposed" and recon_row.eligible_as_conclusion is False
     assert any("TB!" in c for c in recon_row.citations)
     open_titles = " ".join(item.title for item in section.open_items)
-    assert "tb_debit_credit" in open_titles
-    assert "missing_period:2024-11" in open_titles
+    assert "do not tie out" in open_titles
+    assert "2024-11" in open_titles
     for row in section.findings:
         if row.amount is not None:
             assert row.citations, row.title

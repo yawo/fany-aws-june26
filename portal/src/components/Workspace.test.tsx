@@ -31,7 +31,7 @@ vi.mock("../lib/bff", async () => {
     getEvidence: vi.fn().mockResolvedValue({
       adjustment_id: "01J0FLG1",
       deal_id: "d1",
-      rule_id: "cfi.related_party.acquirer",
+      rule_id: "related party acquirer",
       rule_version: "1.0.0",
       confidence: 0.9,
       source_refs: [],
@@ -56,7 +56,7 @@ describe("Workspace evidence flow", () => {
 
     // ...clicking it drills into the evidence (the rule that fired).
     await waitFor(() =>
-      expect(screen.getByText("cfi.related_party.acquirer")).toBeInTheDocument(),
+      expect(screen.getByText("related party acquirer")).toBeInTheDocument(),
     );
   });
 });

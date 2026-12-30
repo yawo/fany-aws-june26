@@ -18,6 +18,7 @@ import { OpenFlagsWidget } from "./OpenFlagsWidget";
 import { RulesChangelog } from "./RulesChangelog";
 import { Tooltip } from "./Tooltip";
 import { confidenceBand, pct } from "../lib/format";
+import { categoryLabel, reliabilityLabel, readinessLabel, statusLabel } from "../lib/labels";
 
 interface Props {
   onNewDeal?: () => void;
@@ -31,7 +32,7 @@ function DegradedBadge({ names }: { names: string[] }) {
   if (!names.length) return null;
   return (
     <span className="fany-badge fany-badge--warning" title={`Partial data: ${names.join(", ")}`}>
-      degraded
+      partial data
     </span>
   );
 }
@@ -184,9 +185,9 @@ export function Dashboard({ onNewDeal, onUpload, onSelectDeal }: Props) {
           {PIPELINE_ORDER.map((status) => {
             const col = pipeline.columns.find((c) => c.status === status) ?? { status, deals: [] };
             return (
-              <div key={status} className="fany-pipeline-col" aria-label={`Pipeline ${status}`}>
+              <div key={status} className="fany-pipeline-col" aria-label={`Pipeline ${statusLabel(status)}`}>
                 <div className="fany-pipeline-col__header">
-                  {status.replace("_", " ")} ({col.deals.length})
+                  {statusLabel(status)} ({col.deals.length})
                 </div>
                 {col.deals.length === 0 && (
                   <p style={{ fontSize: "0.75rem", color: "var(--text-tertiary)", margin: 0 }}>No deals</p>
@@ -200,13 +201,13 @@ export function Dashboard({ onNewDeal, onUpload, onSelectDeal }: Props) {
                     <div style={{ fontWeight: 600, fontSize: "0.82rem", marginBottom: "0.25rem", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.company}</div>
                     <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.72rem", color: "var(--text-tertiary)" }}>
                       <span>EBITDA Δ {pct(d.ebitda_delta_pct)}</span>
-                      {d.latest_signal && <span className="fany-badge fany-badge--neutral">{d.latest_signal}</span>}
+                      {d.latest_signal && <span className="fany-badge fany-badge--neutral">{categoryLabel(d.latest_signal)}</span>}
                     </div>
                     {dealMeta[d.deal_id] && (
                       <div className="deal-card__meta">
-                        <span>{dealMeta[d.deal_id].findings} findings</span>
-                        <span>reliability {dealMeta[d.deal_id].reliability.replace(/_/g, " ")}</span>
-                        <span>readiness {dealMeta[d.deal_id].readiness.replace(/_/g, " ")}</span>
+                        <span>{dealMeta[d.deal_id].findings} finding{dealMeta[d.deal_id].findings===1?"":"s"} to review</span>
+                        <span>Figures: {reliabilityLabel(dealMeta[d.deal_id].reliability)}</span>
+                        <span>Data room: {readinessLabel(dealMeta[d.deal_id].readiness)}</span>
                       </div>
                     )}
                   </button>
@@ -246,12 +247,12 @@ export function Dashboard({ onNewDeal, onUpload, onSelectDeal }: Props) {
               <div>
                 <div style={{ fontWeight: 600, fontSize: "0.85rem" }}>{a.company}</div>
                 <div style={{ fontSize: "0.72rem", color: "var(--text-tertiary)" }}>
-                  {a.finished_at ?? a.run_id}
+                  {a.finished_at ? new Date(a.finished_at).toLocaleString("en-GB") : "Analysis"}
                   {a.confidence !== null && <> · confidence {confidenceBand(a.confidence)}</>}
                 </div>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                {a.signal && <span className="fany-badge fany-badge--info">{a.signal}</span>}
+                {a.signal && <span className="fany-badge fany-badge--info">{categoryLabel(a.signal)}</span>}
                 {a.one_page_pdf_url && (
                   <a
                     className="fany-btn fany-btn--ghost fany-btn--sm"
@@ -279,7 +280,7 @@ export function Dashboard({ onNewDeal, onUpload, onSelectDeal }: Props) {
         </h2>
         <div className="fany-card">
           <div style={{ fontSize: "0.85rem" }}>
-            License tier: <strong>{usage.license_tier}</strong>
+            Plan: <strong>{statusLabel(usage.license_tier)}</strong>
           </div>
           <div style={{ fontSize: "0.82rem", color: "var(--text-secondary)", marginTop: "0.35rem" }}>
             Deals this quarter: {usage.deals_this_quarter} / {usage.deals_included}

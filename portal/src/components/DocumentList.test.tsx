@@ -32,6 +32,6 @@ describe("DocumentList", () => {
     fireEvent.click(row);
     expect(await screen.findByText(/Chiffre d'affaires/)).toBeTruthy();
     expect(screen.getByText(/90%/)).toBeTruthy();
-    expect(screen.getByText(/1 table extracted/)).toBeTruthy();
+    expect(screen.getByText(/shown as tables below/)).toBeTruthy();
   });
 });

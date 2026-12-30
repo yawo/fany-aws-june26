@@ -165,8 +165,8 @@ def build_finding_register(
             open_items.append(
                 OpenItem(
                     id=deterministic_id(run_id, "open", "missing_refs", adj.ulid),
-                    title="Source evidence missing for adjustment finding",
-                    why_it_matters="Accepted findings require document provenance",
+                    title="Source evidence missing for this adjustment",
+                    why_it_matters="A finding can only be accepted when it cites the document it came from.",
                     blocking_workstreams=[WorkstreamId.FINANCIAL_DD],
                     related_finding_ids=[finding_id],
                 )
@@ -185,7 +185,7 @@ def build_finding_register(
                 run_id=run_id,
                 workstream=WorkstreamId.FINANCIAL_DD,
                 category=flag.category,
-                title=f"Flag: {flag.category}",
+                title=flag.category.replace("_", " ").capitalize(),
                 description=flag.recommended_verification,
                 metric=None,
                 period=period,
@@ -210,8 +210,8 @@ def build_finding_register(
             open_items.append(
                 OpenItem(
                     id=deterministic_id(run_id, "open", "missing_refs", flag.ulid),
-                    title="Source evidence missing for flag finding",
-                    why_it_matters="Flag cannot be reviewed without provenance",
+                    title="Source evidence missing for this point",
+                    why_it_matters="This point cannot be reviewed until it cites its source document.",
                     blocking_workstreams=[WorkstreamId.FINANCIAL_DD],
                     related_finding_ids=[finding_id],
                 )

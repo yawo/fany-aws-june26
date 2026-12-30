@@ -31,7 +31,7 @@ const READINESS = {
   template: "financial_dd",
   groups: [
     { group: "annual_report", status: "present", document_ulids: ["d1", "d2"] },
-    { group: "audit_opinion", status: "missing", document_ulids: [] },
+    { group: "audit_opinion", status: "Missing", document_ulids: [] },
     { group: "interim", status: "not_applicable", document_ulids: [] },
   ],
   missing_periods: [
@@ -131,19 +131,19 @@ describe("DiligencePanel", () => {
   it("shows five workstreams, not-enabled honestly, grades and citations", async () => {
     (getDiligence as ReturnType<typeof vi.fn>).mockResolvedValue(RESULT);
     renderPanel();
-    await waitFor(() => expect(screen.getAllByText("Financial DD").length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText("Financial due diligence").length).toBeGreaterThan(0));
     expect(screen.getAllByText("Data room").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Commercial DD").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("LBO review").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("SPA review").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("not enabled")).toHaveLength(2);
-    expect(screen.getByText("Grade B")).toBeInTheDocument();
-    expect(screen.getByText(/document doc9 p\.12/)).toBeInTheDocument();
+    expect(screen.getAllByText("Commercial due diligence").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Buyout model review").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Sale agreement review").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Not enabled")).toHaveLength(2);
+    expect(screen.getByText("Evidence: cited")).toBeInTheDocument();
+    expect(screen.getByText(/Source document, p.12/)).toBeInTheDocument();
     expect(screen.getByText(/250,000 EUR/)).toBeInTheDocument();
     // Uncited amount withheld, disputed hint shown.
     expect(screen.queryByText(/999,999/)).not.toBeInTheDocument();
     expect(screen.getByText(/not assessed \(no source citation\)/)).toBeInTheDocument();
-    expect(screen.getByText(/conclusion capped at partial/)).toBeInTheDocument();
+    expect(screen.getByText(/overall conclusion stays/)).toBeInTheDocument();
   });
 
   it("accept sends status+note only and refetches", async () => {
@@ -209,11 +209,11 @@ describe("DiligencePanel", () => {
   it("shows readiness groups, missing periods and counts", async () => {
     (getDiligence as ReturnType<typeof vi.fn>).mockResolvedValue(RESULT);
     renderPanel();
-    await waitFor(() => expect(screen.getByText("annual report")).toBeInTheDocument());
-    expect(screen.getByText(/present · 2 docs/)).toBeInTheDocument();
-    expect(screen.getByText("missing")).toBeInTheDocument();
-    expect(screen.getByText(/Missing periods: audit opinion 2024/)).toBeInTheDocument();
-    expect(screen.getByText(/7 documents · 1 unknown classification/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("Annual report")).toBeInTheDocument());
+    expect(screen.getByText(/Received · 2 docs/)).toBeInTheDocument();
+    expect(screen.getByText("Missing")).toBeInTheDocument();
+    expect(screen.getByText(/Missing periods: Audit opinion 2024/)).toBeInTheDocument();
+    expect(screen.getByText(/7 documents · 1 unclassified document/)).toBeInTheDocument();
   });
 
   it("open items blocking-first, filterable, with owner and linked finding", async () => {
@@ -222,9 +222,9 @@ describe("DiligencePanel", () => {
     await waitFor(() => expect(screen.getByText("TB missing")).toBeInTheDocument());
     const items = screen.getAllByText(/TB missing|Covenant certificate/);
     expect(items[0]).toHaveTextContent("TB missing");
-    expect(screen.getByText(/Blocks Data room, Financial DD/)).toBeInTheDocument();
+    expect(screen.getByText(/Blocks Data room, Financial due diligence/)).toBeInTheDocument();
     expect(screen.getByText(/Owner: seller · linked finding: Owner salary add-back/)).toBeInTheDocument();
-    expect(screen.getByText(/Owner: unassigned/)).toBeInTheDocument();
+    expect(screen.getByText(/Owner: not assigned yet/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Blocking/), { target: { value: "data_room" } });
     expect(screen.getByText("TB missing")).toBeInTheDocument();
     expect(screen.queryByText("Covenant certificate")).not.toBeInTheDocument();
@@ -239,7 +239,7 @@ describe("DiligencePanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Copy request list" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     const text = writeText.mock.calls[0][0] as string;
-    expect(text).toContain("1. TB missing — Tie-out cannot run (blocks: Data room, Financial DD)");
+    expect(text).toContain("1. TB missing — Tie-out cannot run (blocks: Data room, Financial due diligence)");
     expect(text).toContain("2. Covenant certificate");
     await waitFor(() =>
       expect(screen.getByText(/Request list copied/)).toBeInTheDocument(),
